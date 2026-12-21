@@ -1,0 +1,85 @@
+using OpenPhonos.Sonos;
+using System.Globalization;
+using System.Xml.Linq;
+
+namespace SonoLyrics;
+
+public sealed class SonosSource : IPlaybackSource
+{
+    private readonly Dictionary<string, Player> players = [];
+    private Room[] rooms = [];
+    public string RawState { get; private set; } = "";
+    public string? MediaUri { get; private set; }
+
+    public async Task<Room[]> DiscoverAsync(CancellationToken token)
+    {
+        if (rooms.Length > 0) return rooms;
+        var found = await Household.FindAllHouseholdsAndPlayersAsync();
+        List<Room> result = [];
+        players.Clear();
+        foreach (var home in found.Households)
+        {
+            token.ThrowIfCancellationRequested();
+            await home.BuildGroupsAsync();
+            foreach (var group in home.Groups)
+                foreach (var player in group.VisiblePlayers)
+                {
+                    players[player.UniqueName] = player;
+                    result.Add(new(player.UniqueName, player.RoomName, group.Coordinator.UniqueName));
+                }
+        }
+        rooms = result.OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(x => x.Id, StringComparer.Ordinal).ToArray();
+        return rooms;
+    }
+
+    public void Refresh() => rooms = [];
+
+    public async Task<Snapshot> ReadAsync(Room room, CancellationToken token)
+    {
+        // OpenPhonos does not expose cancellation. Drain each call before starting another.
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            var topology = new ZoneGroupState(await players[room.Coordinator].GetZoneGroupStateAsync());
+            var group = topology.Groups.FirstOrDefault(g => g.Contains(room.Id));
+            if (group == null || !players.TryGetValue(group.Coordinator, out var leader))
+                throw new IOException("Room or coordinator went offline");
+            room = room with { Coordinator = group.Coordinator };
+            rooms = rooms.Select(r => r.Id == room.Id ? room : r).ToArray();
+            var transport = leader.AVTransport;
+            token.ThrowIfCancellationRequested();
+            var state = await transport.GetTransportInfo(0);
+            state.ThrowIfFailed();
+            token.ThrowIfCancellationRequested();
+            var pos = await transport.GetPositionInfo(0);
+            pos.ThrowIfFailed();
+            var at = Environment.TickCount64;
+            RawState = state.CurrentTransportState;
+            MediaUri = pos.TrackURI;
+            XElement? xml = null;
+            try { xml = XElement.Parse(pos.TrackMetaData ?? ""); }
+            catch (System.Xml.XmlException) { }
+            string Field(string name) => xml?.Descendants().FirstOrDefault(e => e.Name.LocalName == name)?.Value ?? "";
+            var artist = Field("creator");
+            var song = new Track(Field("title"), artist.Length > 0 ? artist : Field("artist"),
+                Field("album"), Ms(pos.TrackDuration));
+            var mode = RawState switch
+            {
+                "PLAYING" => Transport.Playing,
+                "PAUSED_PLAYBACK" or "TRANSITIONING" => Transport.Paused,
+                _ => Transport.Idle
+            };
+            return new(room, song, mode, Ms(pos.RelTime), at);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Refresh();
+            throw new IOException("Sonos read failed", ex);
+        }
+    }
+
+    private static int? Ms(string? value) =>
+        TimeSpan.TryParse(value, CultureInfo.InvariantCulture, out var time)
+        && time.TotalMilliseconds is >= 0 and <= int.MaxValue ? (int)time.TotalMilliseconds : null;
+}

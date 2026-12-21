@@ -1,0 +1,35 @@
+# 验证记录 · 2026-12-21
+
+## T01 构建
+
+Windows 10.0.26300 win-x64，.NET SDK 10.0.201，运行时 10.0.5，SDK MSBuild 18.3.0。未找到独立 msbuild 命令。已安装 x64 Windows App Runtime 1.8 和 2.7.2 等。未验证 WinUI XAML 工具链，Windows App SDK 和 CommunityToolkit.Mvvm 的项目引用留到 T06。
+
+- [OpenPhonos](https://github.com/amp64/openphonos/tree/cc5ee47d4aa2dba953ab3c964295e3778d33f0a1) 的 UPnP 和 Sonos 项目以源码引用，MIT，© 2024 Andy Pennell。保留 vendor/openphonos/LICENSE。按实际接口使用 Player.AVTransport、Group.VisiblePlayers 和 GetZoneGroupStateAsync。上游文档示例中的 AVTransport1 并非属性名。
+- [Lyricify.Lyrics.Helper 0.2.1](https://www.nuget.org/packages/Lyricify.Lyrics.Helper/0.2.1) 的 nuspec 指向 77e7acbcabb14502924fa1d74fa9d8a3a928c59f，Apache-2.0，标记需要接受许可。核对的仓库文档版本 3fc579b029c24a1f54ebb2fd002ee3624c85c7e7 较新。发布包含 README，未见独立 LICENSE、NOTICE 或 docs 目录。README 致谢 LyricParser (MIT) 和 163MusicLyrics (Apache-2.0)。发布前补齐许可和第三方声明。已编译并调用包内 Api.Search、CompareHelper.CompareTrack、ParseHelper.ParseLyrics。
+- 上游直接依赖包括 System.Text.Json 9.0.9、Microsoft.Extensions.Logging.Abstractions 9.0.9、CHTCHSConv 1.0.0、Newtonsoft.Json 13.0.3、SharpZipLib 1.4.2。测试工具版本见 Tests/Tests.csproj。
+- 重现命令见根目录 README。首次构建上游有 4 个未使用变量警告。采样中重建曾因 Probe.exe 被占用失败，退出采样后构建和测试通过。最终结果见 build.txt。
+
+## T02 实机
+
+单房间，当前四个可见房间各自为协调器。前三次独立进程发现耗时 3399、3440、3303 ms，不代表桌面应用冷启动。音箱型号及播放服务未从元数据独立确认。所有文件只含运行内编号、时间、状态和字段存在标记。
+
+| 样本 | 观察 |
+|---|---|
+| playback.ndjson | 41 次，首末相隔 60397 ms，位置 21000 → 81000 ms。平均间隔约 1510 ms，最小观测步长 1000 ms。两次串行读取共 12–17 ms。标题、歌手、专辑、URI 全部存在。 |
+| actions.ndjson | 28734–45318 ms 暂停，位置保持 123000。48351 ms 恢复播放。51419 ms 位置从 126000 跳至 173000，54392 ms 返回 PLAYING。缺操作端时间戳，无法计算用户操作到正确位置的延迟。 |
+| hold.ndjson | 61 次暂停采样均为 208000 ms。没有观察到切歌。 |
+
+以上长样本在抽取共享适配器之前录制。抽取后增加拓扑检查，另测 3 秒，三次读取 29、22、27 ms，位置均为 208000 ms。未验证分组成员、换歌、中外文曲目覆盖和后跳。重测时按 README 采样并同步记录操作时刻。
+
+## T03–T05
+
+Tests/PlaybackTests.cs 回放第一段实机样本。选房恢复、重组、断线退避、换歌清空和 A → B → A 用模拟源验证。每次 PollAsync 串行读取，调用方按 DelayMs 调度。上游请求不支持中途取消，需等当前调用退出。曲目键在没有可靠服务 ID 时使用元数据组合。
+
+| 歌词来源 | 结果与限制 |
+|---|---|
+| LRCLIB | 独立在线探测 Yellow / Coldplay / Parachutes，时长 266 秒。仅按标题和歌手搜索未匹配，加入专辑后 Perfect，解析 49 行。未保存歌词。未核实内容再分发和缓存条件，仅作显式探测。 |
+| QQ 音乐、网易云音乐 | 未接入，使用条件、可用性和翻译待核实。 |
+
+Tests/LyricsTests.cs 使用自制夹具测试中文、版本过滤、纯文本、翻译保留、超时回退、缓存修复和过期响应。缓存默认关闭，仅对明确允许的提供者启用。未把设备播放信息用于在线测试。
+
+Tests/PlaybackTests.cs 的模拟时钟以 50 ms 步长检查 101、501、17001 ms 的行边界，实测模拟偏差均为 49 ms。重复时间戳选最后一行。断线后最多推算两个采样周期。未测声音与窗口高亮的实机误差。

@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/vendor/" />
+  <Folder Name="/vendor/openphonos/" />
+  <Folder Name="/vendor/openphonos/src/">
+    <Project Path="vendor/openphonos/src/Sonos/Sonos.csproj" />
+    <Project Path="vendor/openphonos/src/UPnP/UPnP.csproj" />
+  </Folder>
+  <Project Path="Core/Core.csproj" />
+  <Project Path="Probe/Probe.csproj" />
+  <Project Path="SonosAdapter/SonosAdapter.csproj" />
+  <Project Path="Tests/Tests.csproj" />
+</Solution>
