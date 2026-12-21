@@ -16,6 +16,8 @@ public class LyricsTests
         var lyrics = provider.Match(Song, [item]);
         Assert.Equal(Status.Synced, lyrics.Status);
         Assert.Equal(1200, lyrics.Lines![0].StartMs);
+        item.SyncedLyrics = "[00:01.20]Moon\n[00:01.20]月光\n[00:04.00]Sun";
+        Assert.Equal("月光", provider.Match(Song, [item]).Lines![0].Translation);
         foreach (var other in new[] { Song with { Title = "月 (Live)" }, Song with { Artist = "乙" },
             Song with { Album = "冬" }, Song with { DurationMs = 180000 } })
             Assert.Equal(Status.Missing, provider.Match(other, [item]).Status);

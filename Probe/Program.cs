@@ -4,6 +4,33 @@ using System.Text.Json;
 
 try
 {
+    if (args is ["--providers"])
+    {
+        var library = new LrcLib();
+        foreach (var song in new Track[] {
+            new("Yellow", "Coldplay", "Parachutes", 266000),
+            new("Hello", "Adele", "25", 295000),
+            new("Shape of You", "Ed Sheeran", "÷ (Deluxe)", 234000),
+            new("晴天", "周杰倫", "葉惠美", 269000),
+            new("七里香", "周杰倫", "七里香", 299000) })
+        {
+            var watch = Stopwatch.StartNew();
+            var session = new LyricsSession([library], ".");
+            await session.ChangeAsync(song);
+            Console.WriteLine($"LRCLIB {song.Title} {session.Current?.Status} {watch.ElapsedMilliseconds} ms");
+        }
+        foreach (var provider in new Lyricify.Lyrics.Searchers.ISearcher[] {
+            new Lyricify.Lyrics.Searchers.QQMusicSearcher(), new Lyricify.Lyrics.Searchers.NeteaseSearcher() })
+        {
+            try
+            {
+                var hits = await provider.SearchForResults("Yellow Coldplay").WaitAsync(TimeSpan.FromSeconds(6));
+                Console.WriteLine($"{provider.Name}: {hits?.Count.ToString() ?? "unavailable"} search results");
+            }
+            catch (Exception ex) { Console.WriteLine($"{provider.Name}: {ex.GetType().Name}"); }
+        }
+        return 0;
+    }
     if (args is ["--lyrics-smoke"])
     {
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));

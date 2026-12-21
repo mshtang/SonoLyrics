@@ -3,6 +3,7 @@ using Lyricify.Lyrics.Models;
 using Lyricify.Lyrics.Providers.Web.LRCLIB;
 using Lyricify.Lyrics.Searchers;
 using Lyricify.Lyrics.Searchers.Helpers;
+using System.Net.Http.Json;
 
 namespace SonoLyrics;
 
@@ -20,13 +21,21 @@ public interface IProvider
 
 public sealed class LrcLib : IProvider
 {
+    private static readonly HttpClient Client = new() { BaseAddress = new Uri("https://lrclib.net/api/") };
     public string Name => "LRCLIB";
 
     public async Task<Lyrics> FindAsync(Track track, CancellationToken token)
     {
         if (string.IsNullOrWhiteSpace(track.Title) || string.IsNullOrWhiteSpace(track.Artist))
             return new(Status.Missing, Name);
-        var results = await new Api().Search(track.Title, track.Artist, track.Album).WaitAsync(token);
+        // The helper's Search cannot cancel an in-flight request. Keep its DTOs, matcher and parser.
+        var query = $"search?track_name={Uri.EscapeDataString(track.Title)}&artist_name={Uri.EscapeDataString(track.Artist)}";
+        if (!string.IsNullOrWhiteSpace(track.Album)) query += "&album_name=" + Uri.EscapeDataString(track.Album);
+        using var request = new HttpRequestMessage(HttpMethod.Get, query);
+        request.Headers.UserAgent.ParseAdd("SonoLyrics/0.1 (Windows desktop)");
+        using var response = await Client.SendAsync(request, token);
+        response.EnsureSuccessStatusCode();
+        var results = await response.Content.ReadFromJsonAsync<List<SearchResultItem>>(token);
         return results is null ? new(Status.Unavailable, Name) : Match(track, results);
     }
 
@@ -38,6 +47,7 @@ public sealed class LrcLib : IProvider
         Lyrics best = new(Status.Missing, Name);
         foreach (var item in items)
         {
+            if (item?.TrackName is null || item.ArtistName is null || item.AlbumName is null) continue;
             var score = CompareHelper.CompareTrack(meta, new LRCLIBSearchResult(item));
             if (score < CompareHelper.MatchType.High || !Same(track.Title, item.TrackName)
                 || !Same(track.Artist, item.ArtistName)
@@ -46,14 +56,27 @@ public sealed class LrcLib : IProvider
             if (!string.IsNullOrWhiteSpace(item.SyncedLyrics))
             {
                 var parsed = ParseHelper.ParseLyrics(item.SyncedLyrics, LyricsRawTypes.Lrc);
-                var lines = parsed?.Lines?.Where(l => l.StartTime >= 0)
-                    .Select(l => new Line(l.StartTime!.Value, l.Text)).OrderBy(l => l.StartMs).ToArray();
-                if (lines?.Length > 0) return new(Status.Synced, Name, lines, Match: score.ToString());
+                var lines = parsed?.Lines?.Where(l => l.StartTime >= 0 && !string.IsNullOrWhiteSpace(l.Text))
+                    .GroupBy(l => l.StartTime!.Value).OrderBy(g => g.Key)
+                    .Select(g => Combine(g.Key, g.Select(l => l.Text).Distinct().ToArray())).ToArray();
+                if (lines?.Length > 0)
+                {
+                    best = new(Status.Synced, Name, lines, Match: score.ToString());
+                    if (lines.Any(l => l.Translation != null)) return best;
+                }
             }
-            if (!string.IsNullOrWhiteSpace(item.PlainLyrics))
+            if (best.Status != Status.Synced && !string.IsNullOrWhiteSpace(item.PlainLyrics))
                 best = new(Status.Plain, Name, Text: item.PlainLyrics, Match: score.ToString());
         }
         return best;
+    }
+
+    private static Line Combine(int ms, string[] texts)
+    {
+        static bool Han(string text) => text.Any(c => c is >= '\u4e00' and <= '\u9fff');
+        if (texts.Length == 2 && Han(texts[0]) != Han(texts[1]))
+            return new(ms, texts.First(t => !Han(t)), texts.First(Han));
+        return new(ms, string.Join("\n", texts));
     }
 }
 
