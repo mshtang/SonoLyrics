@@ -1,0 +1,45 @@
+<Window x:Class="SonoLyrics.MainWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="SonoLyrics">
+ <Grid x:Name="Root" RequestedTheme="Dark" RowDefinitions="Auto,Auto,*,Auto">
+  <Grid.Background>
+   <LinearGradientBrush StartPoint="0,0" EndPoint=".45,1">
+    <GradientStop Color="#213D42" Offset="0"/>
+    <GradientStop Color="#142629" Offset=".45"/>
+    <GradientStop Color="#10191C" Offset="1"/>
+   </LinearGradientBrush>
+  </Grid.Background>
+  <Grid Padding="22,16" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+   <ComboBox x:Name="Rooms" HorizontalAlignment="Stretch" PlaceholderText="选择房间"
+             SelectionChanged="ChooseRoom" AutomationProperties.Name="房间"/>
+   <Button Grid.Column="1" Command="{x:Bind Rediscover}" ToolTipService.ToolTip="重新发现房间" AutomationProperties.Name="刷新">
+    <FontIcon Glyph="&#xE72C;" FontSize="15"/>
+   </Button>
+   <ToggleButton Grid.Column="2" x:Name="Pin" Click="TogglePin" ToolTipService.ToolTip="保持窗口置顶">
+    <StackPanel Orientation="Horizontal" Spacing="6">
+     <FontIcon Glyph="&#xE718;" FontSize="14"/><TextBlock Text="置顶"/>
+    </StackPanel>
+   </ToggleButton>
+  </Grid>
+  <StackPanel x:Name="Header" Grid.Row="1" Margin="26,4,26,16" Spacing="3">
+   <TextBlock x:Name="Song" FontSize="26" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="SonoLyrics"/>
+   <TextBlock x:Name="Artist" Foreground="#A5CBC7" FontSize="15" TextTrimming="CharacterEllipsis"/>
+  </StackPanel>
+  <Grid Grid.Row="2" BorderBrush="#224FE3CF" BorderThickness="0,1">
+   <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel x:Name="Lines" Margin="26,0" Spacing="16"/>
+   </ScrollViewer>
+   <StackPanel x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12" Margin="14">
+    <FontIcon Glyph="&#xE8D6;" Foreground="#86E4CE" FontSize="28"/>
+    <TextBlock x:Name="Message" Text="正在连接…" Foreground="#C3D7D5" TextWrapping="Wrap" TextAlignment="Center" FontSize="16"/>
+   </StackPanel>
+  </Grid>
+  <StackPanel Grid.Row="3" Padding="24,16,24,18" Spacing="9">
+   <ProgressBar x:Name="Progress" Foreground="#80E8CD" Background="#314648" Height="4"/>
+   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+    <TextBlock x:Name="State" FontSize="12" Foreground="#96CEBE" TextTrimming="CharacterEllipsis"/>
+    <TextBlock Grid.Column="1" x:Name="Time" Foreground="#C4D2D1" FontSize="12"/>
+   </Grid>
+  </StackPanel>
+ </Grid>
+</Window>

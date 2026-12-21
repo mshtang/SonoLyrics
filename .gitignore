@@ -5,3 +5,4 @@ vendor/
 TestResults/
 *.jsonl
 *.user
+artifacts/
