@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">SonoLyrics</title>
+  <desc id="desc">Three lyric lines and a mint musical note on a rounded midnight teal tile.</desc>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2=".72" y2="1">
+      <stop stop-color="#28555B"/>
+      <stop offset=".58" stop-color="#142E33"/>
+      <stop offset="1" stop-color="#0D1D23"/>
+    </linearGradient>
+    <linearGradient id="note" x1=".7" y1="0" x2=".3" y2="1">
+      <stop stop-color="#B2FFE2"/>
+      <stop offset="1" stop-color="#52DFC4"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="488" height="488" rx="112" fill="url(#tile)"/>
+  <g fill="none" stroke-width="42" stroke-linecap="round">
+    <path d="M104 158H242 M104 338H170" stroke="#99BEBF"/>
+    <path d="M104 248H263" stroke="#90F9D8"/>
+  </g>
+  <path fill="url(#note)" d="M323 313V132C323 116 340 106 354 114L418 150C446 166 447 203 425 223L367 190V346C367 378 341 402 304 408C270 414 240 398 237 371C233 339 271 306 323 313Z"/>
+</svg>

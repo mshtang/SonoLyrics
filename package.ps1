@@ -12,9 +12,9 @@ if ($LASTEXITCODE) { throw 'Publish failed' }
 # Only ship runtime binaries, compiled resources, application metadata and explicit notices.
 Get-ChildItem $publish -File | Where-Object {
     $_.Extension -in '.dll','.xbf','.pri' -or
-    $_.Name -in 'SonoLyrics.exe','SonoLyrics.runtimeconfig.json','SonoLyrics.deps.json'
+    $_.Name -in 'SonoLyrics.exe','SonoLyrics.ico','SonoLyrics.runtimeconfig.json','SonoLyrics.deps.json'
 } | Copy-Item -Destination $package
-foreach ($required in 'SonoLyrics.exe','SonoLyrics.dll','App.xbf','MainWindow.xbf','SonoLyrics.pri',
+foreach ($required in 'SonoLyrics.exe','SonoLyrics.ico','SonoLyrics.dll','App.xbf','MainWindow.xbf','SonoLyrics.pri',
     'SonoLyrics.runtimeconfig.json','SonoLyrics.deps.json','Core.dll','SonosAdapter.dll') {
     if (!(Test-Path (Join-Path $package $required))) { throw "Missing $required" }
 }

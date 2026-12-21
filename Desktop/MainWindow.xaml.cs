@@ -38,6 +38,7 @@ public sealed partial class MainWindow : Window
     {
         Rediscover = new RelayCommand(Refresh);
         InitializeComponent();
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "SonoLyrics.ico"));
         Root.SizeChanged += (_, e) =>
         {
             bool compact = e.NewSize.Height < 425;
