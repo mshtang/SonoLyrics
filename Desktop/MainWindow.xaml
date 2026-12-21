@@ -13,12 +13,10 @@
    <ComboBox x:Name="Rooms" HorizontalAlignment="Stretch" PlaceholderText="选择房间"
              SelectionChanged="ChooseRoom" AutomationProperties.Name="房间"/>
    <Button Grid.Column="1" Command="{x:Bind Rediscover}" ToolTipService.ToolTip="重新发现房间" AutomationProperties.Name="刷新">
-    <FontIcon Glyph="&#xE72C;" FontSize="15"/>
+    <FontIcon Glyph="&#xE72C;" FontSize="16"/>
    </Button>
    <ToggleButton Grid.Column="2" x:Name="Pin" Click="TogglePin" ToolTipService.ToolTip="保持窗口置顶">
-    <StackPanel Orientation="Horizontal" Spacing="6">
-     <FontIcon Glyph="&#xE718;" FontSize="14"/><TextBlock Text="置顶"/>
-    </StackPanel>
+     <FontIcon Glyph="&#xE718;" FontSize="16"/>
    </ToggleButton>
    <Button x:Name="Find" Grid.Column="3" Click="OpenSearch" ToolTipService.ToolTip="手动搜索歌词" AutomationProperties.Name="手动搜索歌词" IsEnabled="False">
     <FontIcon Glyph="&#xE721;" FontSize="16"/>
@@ -32,7 +30,7 @@
    <TextBlock x:Name="Artist" Foreground="#A5CBC7" FontSize="15" TextTrimming="CharacterEllipsis"/>
   </StackPanel>
   <Grid Grid.Row="2" BorderBrush="#224FE3CF" BorderThickness="0,1">
-   <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+   <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
     <StackPanel x:Name="Lines" Margin="26,0" Spacing="16"/>
    </ScrollViewer>
    <StackPanel x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12" Margin="14">
