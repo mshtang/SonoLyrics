@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace SonoLyrics;
 
-public sealed class LyricsSession(IEnumerable<IProvider> providers, string cachePath, int timeoutMs = 4500)
+public sealed partial class LyricsSession(IEnumerable<IProvider> providers, string cachePath, int timeoutMs = 4500)
 {
     private record Entry(int Version, string Key, Lyrics Result);
     private readonly object gate = new();
@@ -22,6 +22,7 @@ public sealed class LyricsSession(IEnumerable<IProvider> providers, string cache
         {
             ticket = ++revision;
             Current = null;
+            pending = null;
             active?.Cancel();
             active = request;
         }
@@ -57,11 +58,11 @@ public sealed class LyricsSession(IEnumerable<IProvider> providers, string cache
                 catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
             }
 
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-            timeout.CancelAfter(timeoutMs);
             try
             {
-                var result = await provider.FindAsync(track, timeout.Token).WaitAsync(timeout.Token);
+                var result = provider is SearchProvider catalog
+                    ? await ResolveAsync(catalog, track, token)
+                    : await TimedAsync(ct => provider.FindAsync(track, ct), token);
                 token.ThrowIfCancellationRequested();
                 if (result.Status == Status.Missing) continue;
                 if (!Valid(result)) { failed = true; continue; }
@@ -76,8 +77,8 @@ public sealed class LyricsSession(IEnumerable<IProvider> providers, string cache
                 }
                 return result;
             }
-            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or TimeoutException
-                or InvalidDataException or FormatException or JsonException)
+            // Third-party search and parser errors must not block later sources.
+            catch (Exception)
             {
                 token.ThrowIfCancellationRequested();
                 failed = true;

@@ -70,6 +70,7 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) =>
         {
             timer.Stop();
+            ClosePicker();
             lifetime.Cancel();
             _ = lyrics.ChangeAsync(null);
             Save();
@@ -159,6 +160,7 @@ public sealed partial class MainWindow : Window
         long now = Environment.TickCount64;
         if (!busy && now >= nextPoll) _ = Poll();
         var song = snapshot?.Track;
+        UpdatePicker(song);
         var result = song == null ? null : lyrics.Current;
         if (!ReferenceEquals(displayed, result))
         {
@@ -189,6 +191,7 @@ public sealed partial class MainWindow : Window
         };
         Song.Text = song == null ? "SonoLyrics" : string.IsNullOrEmpty(song.Title) ? "未知曲目" : song.Title;
         Artist.Text = song?.Artist ?? "";
+        if (lyrics.Pending != null) kind = "选择歌词";
         Message.Text = song == null ? status : kind;
         State.Text = song == null ? status : string.Join("  ·  ",
             new[] { status, kind, result?.Source }.Where(s => !string.IsNullOrEmpty(s)));

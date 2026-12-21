@@ -15,6 +15,7 @@ public sealed partial class MainWindow
         Pin.IsChecked = presenter.IsAlwaysOnTop = true;
         Rooms.PlaceholderText = "示例房间";
         Song.Text = "海边的信";
+        Find.IsEnabled = true;
         Artist.Text = "示例歌手";
         Time.Text = "1:08 / 3:12";
         Progress.Value = 35;
@@ -33,6 +34,20 @@ public sealed partial class MainWindow
         await Task.Delay(500);
         Center(false);
         await Capture("synced");
+        var song = new Track("海边的信 (Live)", "示例歌手", "海岸音乐会", 192000);
+        snapshot = snapshot with { Track = song };
+        Candidate[] candidates = [
+            new("网易云音乐", "1", song, _ => throw new NotSupportedException()),
+            new("网易云音乐", "2", song with { Album = "海岸音乐会 · 现场版", DurationMs = 193000 },
+                _ => throw new NotSupportedException())
+        ];
+        ShowChoice(new MatchChoice(candidates));
+        await Capture("choice");
+        ClosePicker();
+        OpenSearch(this, new Microsoft.UI.Xaml.RoutedEventArgs());
+        PresentResults(new SearchResults(0, [candidates[0], candidates[1] with { Source = "LRCLIB" }], false));
+        await Capture("search");
+        ClosePicker();
         var fixture = Guid.NewGuid().ToString();
         var encrypted = await Protect(fixture);
         if (encrypted == fixture || await Unprotect(encrypted) != fixture)
@@ -50,6 +65,7 @@ public sealed partial class MainWindow
         ShowLyrics(new(Status.Plain, Text: "一只船越过了灯塔\n一封信还在路上\n\n海浪推着早班的渡轮\n从窗前缓缓经过"));
         await Capture("plain");
         ShowLyrics(null);
+        Find.IsEnabled = false;
         State.Text = Message.Text = "断线重连中…";
         await Capture("offline");
         Close();

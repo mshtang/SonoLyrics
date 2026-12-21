@@ -9,7 +9,7 @@
     <GradientStop Color="#10191C" Offset="1"/>
    </LinearGradientBrush>
   </Grid.Background>
-  <Grid Padding="16,16" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
+  <Grid Padding="14,16" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="5">
    <ComboBox x:Name="Rooms" HorizontalAlignment="Stretch" PlaceholderText="选择房间"
              SelectionChanged="ChooseRoom" AutomationProperties.Name="房间"/>
    <Button Grid.Column="1" Command="{x:Bind Rediscover}" ToolTipService.ToolTip="重新发现房间" AutomationProperties.Name="刷新">
@@ -20,7 +20,10 @@
      <FontIcon Glyph="&#xE718;" FontSize="14"/><TextBlock Text="置顶"/>
     </StackPanel>
    </ToggleButton>
-   <Button Grid.Column="3" Click="OpenSources" ToolTipService.ToolTip="歌词来源" AutomationProperties.Name="歌词来源">
+   <Button x:Name="Find" Grid.Column="3" Click="OpenSearch" ToolTipService.ToolTip="手动搜索歌词" AutomationProperties.Name="手动搜索歌词" IsEnabled="False">
+    <FontIcon Glyph="&#xE721;" FontSize="16"/>
+   </Button>
+   <Button Grid.Column="4" Click="OpenSources" ToolTipService.ToolTip="歌词来源" AutomationProperties.Name="歌词来源">
     <FontIcon Glyph="&#xE713;" FontSize="16"/>
    </Button>
   </Grid>
@@ -36,6 +39,26 @@
     <FontIcon Glyph="&#xE8D6;" Foreground="#86E4CE" FontSize="28"/>
     <TextBlock x:Name="Message" Text="正在连接…" Foreground="#C3D7D5" TextWrapping="Wrap" TextAlignment="Center" FontSize="16"/>
    </StackPanel>
+  </Grid>
+  <Grid Grid.Row="1" Grid.RowSpan="2" x:Name="Picker" Visibility="Collapsed" Background="#15292C"
+        Padding="16,10,16,8" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="8">
+   <Grid ColumnDefinitions="*,Auto">
+    <TextBlock x:Name="PickerTitle" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+    <Button Grid.Column="1" x:Name="PickerAction" Click="PickerActionClick"/>
+   </Grid>
+   <Grid Grid.Row="1" x:Name="SearchBar" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+    <TextBox x:Name="Keywords" PlaceholderText="歌名、歌手或专辑" MaxLength="200" KeyDown="SearchKey"
+             AutomationProperties.Name="搜索关键词"/>
+    <Button Grid.Column="1" Content="搜索" Click="SubmitSearch"/>
+   </Grid>
+   <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+    <TextBlock x:Name="PickerHint" Foreground="#A5CBC7" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="13"/>
+    <ComboBox Grid.Column="1" x:Name="SourceFilter" Visibility="Collapsed" SelectionChanged="FilterChanged"
+              MaxWidth="135" AutomationProperties.Name="筛选歌词来源"/>
+   </Grid>
+   <ScrollViewer Grid.Row="3" x:Name="OptionsScroll" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel x:Name="Options" Spacing="6"/>
+   </ScrollViewer>
   </Grid>
   <StackPanel Grid.Row="3" Padding="24,16,24,18" Spacing="9">
    <ProgressBar x:Name="Progress" Foreground="#80E8CD" Background="#314648" Height="4"/>

@@ -1,5 +1,4 @@
 using Lyricify.Lyrics.Models;
-using Lyricify.Lyrics.Searchers;
 using SonoLyrics;
 
 public class ProviderTests
@@ -59,11 +58,11 @@ public class ProviderTests
     [Fact]
     public void CatalogRequiresConsistentVersions()
     {
-        AppleMusicSearchResult hit = new("River", ["Test"], "Water", null, 211000, "1");
-        Assert.Same(hit, CatalogProvider.Best(Song, new[] { hit }));
-        Assert.Null(CatalogProvider.Best(Song with { Title = "River (Live)" }, new[] { hit }));
-        Assert.Null(CatalogProvider.Best(Song with { Artist = "Other" }, new[] { hit }));
-        Assert.Null(CatalogProvider.Best(Song with { DurationMs = 180000 }, new[] { hit }));
+        var hit = Song with { DurationMs = 211000 };
+        Assert.True(Matcher.Score(Song, hit) > 0);
+        Assert.Equal(0, Matcher.Score(Song with { Title = "River (Live)" }, hit));
+        Assert.Equal(0, Matcher.Score(Song with { Artist = "Other" }, hit));
+        Assert.Equal(0, Matcher.Score(Song with { DurationMs = 180000 }, hit));
     }
 
     [Fact]

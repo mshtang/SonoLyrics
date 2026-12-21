@@ -172,3 +172,7 @@ Release 构建成功，6 项测试通过。真实单房间连续采样超过 60 
 使用 Lyricify.Lyrics.Helper 0.2.1 新增 Apple Music 与网易云音乐。歌词来源对话框支持首选来源、自动回退、更新当前曲目和用户自行填写的 Media User Token。可选按 Windows 账户加密保存。默认使用网易云和 LRCLIB。见 Core/CatalogProviders.cs、Desktop/SourceDialog.cs 与 evidence/sources.png。
 
 网易云实测 Yellow 命中 54 行、其中 40 行有翻译。Apple Music 仅使用自制 TTML 测试，未读取用户凭据。登录态验证需用户在本机设置中自行启用 Apple Music 并输入令牌。先前 30 分钟资源采样因中断仅保留 11 分钟，未标记通过。
+
+### 2026-12-21 · T04、T06 匹配与选词
+
+放宽多歌手及跨语言版本匹配，按来源优先级在同一来源分差不超过 5 分时显示 10 秒选词倒计时。支持手动跨来源搜索和筛选，选择仅在当前曲目会话内生效。已复测好歌献给你 (Live) 的自动和手动查询，均取得 74 行同步歌词。详见 [验证记录](evidence/README.md) 和 [快速开始](快速开始.md)。

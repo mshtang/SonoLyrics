@@ -2,7 +2,6 @@ using Lyricify.Lyrics.Helpers;
 using Lyricify.Lyrics.Models;
 using Lyricify.Lyrics.Providers.Web;
 using Lyricify.Lyrics.Searchers;
-using Lyricify.Lyrics.Searchers.Helpers;
 using AppleApi = Lyricify.Lyrics.Providers.Web.AppleMusic.Api;
 using NeteaseApi = Lyricify.Lyrics.Providers.Web.Netease.Api;
 
@@ -41,7 +40,7 @@ internal sealed class ProviderTransport(HttpMessageHandler inner) : DelegatingHa
     }
 }
 
-public abstract class CatalogProvider : IProvider
+public abstract class CatalogProvider : SearchProvider
 {
     static CatalogProvider()
     {
@@ -49,45 +48,24 @@ public abstract class CatalogProvider : IProvider
             { AllowAutoRedirect = false, UseCookies = false }));
     }
 
-    public abstract string Name { get; }
-    protected abstract Task<Lyrics> SearchAsync(Track track, CancellationToken token);
-
-    public async Task<Lyrics> FindAsync(Track track, CancellationToken token)
+    protected static async Task<T> Call<T>(Func<Task<T>> action, CancellationToken token)
     {
-        if (string.IsNullOrWhiteSpace(track.Title) || string.IsNullOrWhiteSpace(track.Artist))
-            return new(Status.Missing, Name);
         var previous = ProviderTransport.RequestToken.Value;
         ProviderTransport.RequestToken.Value = token;
         try
         {
             token.ThrowIfCancellationRequested();
-            return await SearchAsync(track, token);
+            return await action();
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-        // Do not surface exceptions containing provider request details to the UI or logs.
-        catch (Exception) { return new(Status.Unavailable, Name); }
         finally { ProviderTransport.RequestToken.Value = previous; }
     }
 
-    internal static T? Best<T>(Track track, IEnumerable<T> hits) where T : class, ISearchResult
-    {
-        static string Normalize(string s) => s.Trim().Replace(" & ", ", ").ToUpperInvariant();
-        var meta = new TrackMetadata { Title = track.Title, Artist = track.Artist,
-            Album = track.Album, DurationMs = track.DurationMs };
-        return hits.Where(h => Normalize(h.Title) == Normalize(track.Title)
-                && Normalize(string.Join(", ", h.Artists)) == Normalize(track.Artist)
-                && (string.IsNullOrWhiteSpace(track.Album) || Normalize(h.Album) == Normalize(track.Album))
-                && (track.DurationMs is not int ms || h.DurationMs is int d && Math.Abs(d - ms) <= 2500))
-            .Select(h => (Hit: h, Score: CompareHelper.CompareTrack(meta, h)))
-            .Where(x => x.Score >= CompareHelper.MatchType.High)
-            .OrderByDescending(x => x.Score).ThenBy(x => Math.Abs((x.Hit.DurationMs - track.DurationMs) ?? 0))
-            .FirstOrDefault().Hit;
-    }
-
+    protected Candidate Result(string id, ISearchResult hit, Func<CancellationToken, Task<Lyrics>> load) =>
+        new(Name, id, new Track(hit.Title, string.Join(", ", hit.Artists), hit.Album ?? "", hit.DurationMs), load);
     internal Lyrics Parse(string? raw, LyricsRawTypes format, string? translation = null)
     {
         if (string.IsNullOrWhiteSpace(raw)) return new(Status.Missing, Name);
-        const string match = "Title, artist and available album/duration";
+        const string match = "Catalog selection";
         var parsed = ParseHelper.ParseLyrics(raw, format)?.Lines;
         var translated = new Dictionary<int, string>();
         if (!string.IsNullOrWhiteSpace(translation))
@@ -115,14 +93,18 @@ public sealed class NetEaseProvider : CatalogProvider
 {
     public override string Name => "网易云音乐";
 
-    protected override async Task<Lyrics> SearchAsync(Track track, CancellationToken token)
+    public override async Task<Candidate[]> SearchAsync(string query, Track? track, CancellationToken token)
     {
-        var hits = await new NeteaseSearcher().SearchForResults($"{track.Title} {track.Artist}");
+        var hits = await Call(() => new NeteaseSearcher().SearchForResults(Matcher.Simplify(query)), token);
         token.ThrowIfCancellationRequested();
-        if (hits == null) return new(Status.Unavailable, Name);
-        var hit = Best(track, hits.OfType<NeteaseSearchResult>());
-        if (hit == null) return new(Status.Missing, Name);
-        var result = await new NeteaseApi().GetLyric(hit.Id);
+        if (hits == null) throw new HttpRequestException();
+        return hits.OfType<NeteaseSearchResult>().Select(hit =>
+            Result(hit.Id, hit, ct => LoadAsync(hit.Id, ct))).ToArray();
+    }
+
+    private async Task<Lyrics> LoadAsync(string id, CancellationToken token)
+    {
+        var result = await Call(() => new NeteaseApi().GetLyric(id), token);
         if (result?.Code != 200) return new(Status.Unavailable, Name);
         if (result.Nolyric || result.Uncollected) return new(Status.Missing, Name);
         return Parse(result.Lrc?.Lyric, LyricsRawTypes.Lrc, result.Tlyric?.Lyric);
@@ -137,26 +119,34 @@ public sealed class AppleMusicProvider(string mediaUserToken) : CatalogProvider
     public static bool ValidToken(string? value) =>
         value is { Length: > 0 and <= 8192 } && value.All(c => c is >= '!' and <= '~');
 
-    protected override async Task<Lyrics> SearchAsync(Track track, CancellationToken token)
+    private async Task<T> WithApi<T>(Func<AppleApi, Task<T>> action, CancellationToken token)
     {
-        if (!ValidToken(mediaUserToken)) return new(Status.Unavailable, Name);
+        if (!ValidToken(mediaUserToken)) throw new InvalidOperationException();
         await Serial.WaitAsync(token);
         try
         {
             var api = new AppleApi();
             api.SetMediaUserToken(mediaUserToken);
-            var results = await api.Search($"{track.Title} {track.Artist}", 20);
-            token.ThrowIfCancellationRequested();
-            if (results?.Results == null) return new(Status.Unavailable, Name);
-            var hit = Best(track, (results.Results.Songs?.Data ?? []).Select(x => new AppleMusicSearchResult(x)));
-            if (hit == null) return new(Status.Missing, Name);
-            var lyrics = await api.GetLyrics(hit.Id);
-            if (lyrics == null) return new(Status.Unavailable, Name);
-            var relationships = lyrics.Data?.FirstOrDefault()?.Relationships;
-            var attr = relationships?.Lyrics?.Data?.FirstOrDefault()?.Attributes
-                ?? relationships?.SyllableLyrics?.Data?.FirstOrDefault()?.Attributes;
-            return Parse(lyrics.Ttml ?? attr?.Ttml ?? attr?.TtmlLocalizations, LyricsRawTypes.Ttml);
+            return await Call(() => action(api), token);
         }
         finally { Serial.Release(); }
+    }
+
+    public override async Task<Candidate[]> SearchAsync(string query, Track? track, CancellationToken token)
+    {
+        var results = await WithApi(api => api.Search(query, 20), token);
+        if (results?.Results == null) throw new HttpRequestException();
+        return (results.Results.Songs?.Data ?? []).Select(x => new AppleMusicSearchResult(x))
+            .Select(hit => Result(hit.Id, hit, ct => LoadAsync(hit.Id, ct))).ToArray();
+    }
+
+    private async Task<Lyrics> LoadAsync(string id, CancellationToken token)
+    {
+        var lyrics = await WithApi(api => api.GetLyrics(id), token);
+        if (lyrics == null) return new(Status.Unavailable, Name);
+        var relationships = lyrics.Data?.FirstOrDefault()?.Relationships;
+        var attr = relationships?.Lyrics?.Data?.FirstOrDefault()?.Attributes
+            ?? relationships?.SyllableLyrics?.Data?.FirstOrDefault()?.Attributes;
+        return Parse(lyrics.Ttml ?? attr?.Ttml ?? attr?.TtmlLocalizations, LyricsRawTypes.Ttml);
     }
 }
