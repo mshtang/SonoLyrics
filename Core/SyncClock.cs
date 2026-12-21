@@ -39,3 +39,18 @@ public sealed class SyncClock(int intervalMs = 1500)
         return low - 1;
     }
 }
+
+public sealed class LyricCursor
+{
+    private int index = -1;
+    public void Reset() => index = -1;
+
+    public bool Advance(SyncClock clock, Line[] lines, long nowMs, out int current, out bool animate)
+    {
+        current = clock.LineAt(lines, nowMs);
+        animate = index >= 0 && current == index + 1;
+        if (index == current) return false;
+        index = current;
+        return true;
+    }
+}
