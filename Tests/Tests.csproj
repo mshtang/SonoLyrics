@@ -23,6 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="../evidence/playback.ndjson" Link="playback.ndjson" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../evidence/*.ndjson" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
+

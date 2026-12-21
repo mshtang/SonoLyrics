@@ -1,15 +1,27 @@
 # SonoLyrics 开发验证版
 
-当前可运行只读命令行诊断和独立测试。桌面窗口尚未接入。详细记录见 [MVP 计划](SonoLyrics-MVP-Plan.md) 和 [验证记录](evidence/README.md)。
+WinUI 3 置顶歌词窗口，跟随所选 Sonos 房间或协调器。请先阅读 [简体中文快速开始](快速开始.md)。详细记录见 [MVP 计划](SonoLyrics-MVP-Plan.md) 和 [验证记录](evidence/README.md)。
 
-在 Windows x64 安装 Git、.NET 10 SDK 后，使用 PowerShell 在项目根目录运行以下命令。首次构建需要访问 GitHub 和 NuGet。
+![同步歌词示例，使用自制文本](evidence/synced.png)
+
+## 构建和运行
+
+在 Windows x64 安装 Git、.NET 10 SDK 后，使用 PowerShell 7 在项目根目录运行以下命令。首次构建需要访问 GitHub 和 NuGet。运行时要求见快速开始。
 
 ~~~powershell
 ./bootstrap.ps1
+dotnet run --project Desktop -c Release --no-build
+~~~
+
+打包运行 ./package.ps1，生成 artifacts/SonoLyrics-win-x64-preview.zip 并解压逐文件比对。应用只在本机运行，不需要服务端。
+
+## 只读诊断
+
+~~~powershell
 dotnet run --project Probe -c Release --no-build
 ~~~
 
-第一条命令检出指定版本的 OpenPhonos、构建并运行测试。第二条在家庭局域网发现房间，箭头指向协调器编号。编号只在本次发现中有效，房间变化时重新核对。以下命令以第 1 个房间为例，连续采样 60 秒。
+上述诊断命令在家庭局域网发现房间，箭头指向协调器编号。编号只在本次发现中有效，房间变化时重新核对。以下命令以第 1 个房间为例，连续采样 60 秒。
 
 ~~~powershell
 dotnet run --project Probe -c Release --no-build -- 1 60 > sample.jsonl
@@ -22,3 +34,12 @@ dotnet run --project Probe -c Release --no-build -- 1 60 > sample.jsonl
 ~~~powershell
 dotnet run --project Probe -c Release --no-build -- --lyrics-smoke
 ~~~
+
+## 复测
+
+- 运行 dotnet test Tests -c Release 测试模拟数据和脱敏实机回放。
+- 运行 dotnet run --project Probe -c Release --no-build -- --providers 对固定的 5 首歌曲测试 LRCLIB，并以固定歌曲检查 QQ 和网易云的搜索可用性。
+- 运行 dotnet build Desktop -p:LayoutCheck=true 并打开 Debug 目录的 SonoLyrics.exe，自制文本验证模式会在可执行文件旁生成 synced、compact、plain 和 offline 四张 PNG，随后退出。普通构建不包含这条路径。
+- 只运行一个 SonoLyrics 窗口时执行 ./measure.ps1，持续 30 分钟按分钟记录进程 CPU、工作集、私有内存和句柄数。结果写入 evidence/resources.csv。
+- [第三方声明](THIRD-PARTY.md) 和 [回归记录](evidence/README.md) 列出已验证范围和仍需硬件测量的项目。
+
