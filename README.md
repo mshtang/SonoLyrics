@@ -16,6 +16,12 @@ WinUI 3 置顶歌词窗口，跟随所选 Sonos 房间或协调器。请先阅�
 
 [倒计时示例](evidence/choice.png) · [手动搜索示例](evidence/search.png)
 
+## 下载与自动发布
+
+[最新 Windows x64 版本](https://github.com/mshtang/SonoLyrics/releases/latest) · [构建记录](https://github.com/mshtang/SonoLyrics/actions/workflows/release.yml)
+
+每次推送到 main，GitHub Actions 会运行 package.ps1 构建、测试并校验压缩包。成功后发布 build-序号 对应的 GitHub Release，包含 ZIP 和 SHA-256 校验文件。也可在 Actions 中对 main 手动运行 Windows release。重新运行同一次构建会更新对应版本的附件。
+
 ## 构建和运行
 
 在 Windows x64 安装 Git、.NET 10 SDK 后，使用 PowerShell 7 在项目根目录运行以下命令。首次构建需要访问 GitHub 和 NuGet。运行时要求见快速开始。

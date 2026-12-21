@@ -6,3 +6,4 @@ TestResults/
 *.jsonl
 *.user
 artifacts/
+.vscode/
