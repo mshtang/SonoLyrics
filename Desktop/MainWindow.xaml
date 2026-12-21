@@ -9,7 +9,7 @@
     <GradientStop Color="#10191C" Offset="1"/>
    </LinearGradientBrush>
   </Grid.Background>
-  <Grid Padding="22,16" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+  <Grid Padding="16,16" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
    <ComboBox x:Name="Rooms" HorizontalAlignment="Stretch" PlaceholderText="选择房间"
              SelectionChanged="ChooseRoom" AutomationProperties.Name="房间"/>
    <Button Grid.Column="1" Command="{x:Bind Rediscover}" ToolTipService.ToolTip="重新发现房间" AutomationProperties.Name="刷新">
@@ -20,6 +20,9 @@
      <FontIcon Glyph="&#xE718;" FontSize="14"/><TextBlock Text="置顶"/>
     </StackPanel>
    </ToggleButton>
+   <Button Grid.Column="3" Click="OpenSources" ToolTipService.ToolTip="歌词来源" AutomationProperties.Name="歌词来源">
+    <FontIcon Glyph="&#xE713;" FontSize="16"/>
+   </Button>
   </Grid>
   <StackPanel x:Name="Header" Grid.Row="1" Margin="26,4,26,16" Spacing="3">
    <TextBlock x:Name="Song" FontSize="26" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="SonoLyrics"/>

@@ -33,6 +33,12 @@ public sealed partial class MainWindow
         await Task.Delay(500);
         Center(false);
         await Capture("synced");
+        var fixture = Guid.NewGuid().ToString();
+        var encrypted = await Protect(fixture);
+        if (encrypted == fixture || await Unprotect(encrypted) != fixture)
+            throw new InvalidOperationException("Local protection round trip failed");
+        sources = new(Apple: true);
+        await ShowSourcesAsync();
         AppWindow.Resize(new(326, 390));
         await Task.Delay(300);
         highlighted = 2;
@@ -49,11 +55,11 @@ public sealed partial class MainWindow
         Close();
     }
 
-    private async Task Capture(string name)
+    private async Task Capture(string name, Microsoft.UI.Xaml.UIElement? element = null)
     {
         await Task.Delay(400);
         var bitmap = new RenderTargetBitmap();
-        await bitmap.RenderAsync(Root);
+        await bitmap.RenderAsync(element ?? Root);
         var pixels = await bitmap.GetPixelsAsync();
         using var buffer = new InMemoryRandomAccessStream();
         var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, buffer);

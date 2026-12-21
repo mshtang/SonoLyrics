@@ -37,3 +37,10 @@ Tests/PlaybackTests.cs 的模拟时钟以 50 ms 步长检查 101、501、17001 m
 ## T04 来源复测
 
 运行 dotnet run --project Probe -- --providers，见 providers.txt。固定曲目首次查询，4/5 返回同步歌词，其中两首中文。Shape of You 返回不可用。耗时只包括请求、匹配和解析，不代表首屏时延。LRCLIB [公开接口说明](https://lrclib.net/docs) 允许匿名查询。仅启用该源，按需查询歌名、歌手和专辑，不落盘、不打包歌词。使用可取消的 HTTP 请求，保留 Lyricify 的模型、评分和解析。双语同时间戳按汉字行与非汉字行配对，混合语言仍可能判断不准。QQ 音乐和网易云仅通过固定歌曲搜索连通性测试，歌词使用条件未确认，因此禁用。
+
+## 2026-12-21 · Apple Music 与网易云音乐
+
+- 参考 [Lyricify 项目说明](https://github.com/WXRIW/Lyricify-App) 和 [Lyricify.Lyrics.Helper](https://github.com/WXRIW/Lyricify-Lyrics-Helper)。实际调用 NuGet 0.2.1 的 Apple Music 和网易云接口。先前仅测试搜索的结果保留在上文。
+- 实机联网运行 Probe 的 --netease-smoke，固定曲目 Yellow / Coldplay / Parachutes。同步行 54，带翻译 40。没有记录歌词内容。
+- Apple Music 的令牌仅在用户启用后由本机输入。使用自制 TTML 及模拟传输测试解析、凭据请求范围、来源排序和回退。未使用真实 Apple Music 令牌，未验证订阅和地区可用性。
+- LayoutCheck 构建用随机字符串完成 Windows LOCAL=user 加密往返，生成 sources.png。窗口自动化无法激活第二个实例，未在用户的运行实例里操作。未使用真实账户或在测试中写入来源设置。

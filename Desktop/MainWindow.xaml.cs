@@ -14,7 +14,7 @@ public sealed partial class MainWindow : Window
         Environment.SpecialFolder.LocalApplicationData), "SonoLyrics");
     private static readonly string Settings = Path.Combine(Folder, "window.json");
     private record Preferences(int Width, int Height, bool Pinned, string? RoomName);
-    private readonly LyricsSession lyrics = new([new LrcLib()], Folder);
+    private readonly LyricsSession lyrics = new([], Folder);
     private readonly Playback playback;
     private readonly SyncClock clock = new();
     private readonly LyricCursor cursor = new();
@@ -75,7 +75,11 @@ public sealed partial class MainWindow : Window
             Save();
         };
         timer.Tick += (_, _) => Tick();
-        timer.Start();
+        Root.Loaded += async (_, _) =>
+        {
+            await LoadSources();
+            if (!lifetime.IsCancellationRequested) timer.Start();
+        };
 #endif
     }
 

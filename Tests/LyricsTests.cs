@@ -64,11 +64,17 @@ public class LyricsTests
     public async Task LateResponseAfterTwoSwitches()
     {
         var first = new TaskCompletionSource<Lyrics>();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         int calls = 0;
-        var provider = new Provider(t => ++calls == 1 ? first.Task :
-            Task.FromResult(new Lyrics(Status.Plain, "fixture", Text: t.Artist)));
+        var provider = new Provider(t =>
+        {
+            if (++calls != 1) return Task.FromResult(new Lyrics(Status.Plain, "fixture", Text: t.Artist));
+            started.SetResult();
+            return first.Task;
+        });
         var session = new LyricsSession([provider], ".");
         var pending = session.ChangeAsync(Song);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(2));
         await session.ChangeAsync(Song with { Artist = "乙" });
         await session.ChangeAsync(Song);
         first.SetResult(new(Status.Plain, Text: "stale"));

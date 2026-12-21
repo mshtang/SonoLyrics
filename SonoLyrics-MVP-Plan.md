@@ -139,7 +139,7 @@
 | 暂停和跳转 | 暂停 10 秒不继续滚动，恢复、前跳、后跳后两个采样周期内定位正确 | 部分验证。实机暂停 90 秒位置不变，前跳 14 → 138 秒，后跳 141 → 57 秒，分别在 1523、1529 ms 后从过渡状态回到播放。操作到采样时延未知 |
 | 多房间 | 切换两个房间，检查分组成员与协调器。仅有单房间时注明未覆盖，补模拟测试 | 待测。4 个独立房间，用户保持未分组。协调器变化只做了模拟 |
 | 异常恢复 | 测试无歌词、歌词服务超时、电脑断网再连接。窗口无卡死、无上一首残留，连接恢复后自动跟随 | 部分验证。实机无匹配，模拟超时、离线重连、过期请求。未中断电脑网络 |
-| 播放与资源 | 连续运行至少 30 分钟，记录 CPU、内存变化。退出后音箱继续播放，无重复轮询或持续内存增长 | 运行中。见 evidence/resources.csv |
+| 播放与资源 | 连续运行至少 30 分钟，记录 CPU、内存变化。退出后音箱继续播放，无重复轮询或持续内存增长 | 上轮采集至 660 秒后中断，未达 30 分钟，见 evidence/resources.csv |
 
 ## 6. 进度与交接
 
@@ -148,10 +148,10 @@
 | T01 依赖验证 | 无 | 已通过 | 核心 Release 联合构建通过，见 evidence/README.md 和 build.txt。WinUI 3、Windows App SDK 2.7.2、CommunityToolkit.Mvvm 8.4.2 已联合构建 |
 | T02 音箱实测 | T01 | 已通过 | evidence/switches.ndjson，单房间链路通过。155383 和 168945 ms 换曲，14 → 138 → 57 秒双向跳转。用户确认中外文切换，未分组，分组待 T07 |
 | T03 播放状态 | T02 样本 | 已通过 | Tests/PlaybackTests.cs，回放与模拟通过，硬件断网和重组另在 T07 验证 |
-| T04 歌词与缓存 | T01 | 已通过 | evidence/providers.txt，LRCLIB 4/5。QQ 和网易仅测搜索，未启用。缓存和翻译见 Tests/LyricsTests.cs |
+| T04 歌词与缓存 | T01 | 已通过 | evidence/providers.txt，LRCLIB 4/5。网易云已验证双语歌词。Apple Music 已接入，用户令牌实测待补。见 Tests/ProviderTests.cs |
 | T05 同步时钟 | T03、T04 | 已通过 | Tests/ClockTests.cs、PlaybackTests.cs，模拟切行误差 49 ms，实机音画误差待 T07 |
 | T06 窗口集成 | T02 实机、T03–T05 | 待实机 | 已完成开发，实机自动跟歌、滚动与重启恢复通过。evidence/*.png 为自制文本。系统 150% 缩放待测 |
-| T07 回归交付 | T01–T06 | 未开始 | — |
+| T07 回归交付 | T01–T06 | 待实机 | 已打包验证版，实机未覆盖项目见第 5 节 |
 
 每轮执行结束后追加一条交接记录，保留前次结论。
 
@@ -166,3 +166,9 @@
 Windows x64、.NET SDK 10.0.201、OpenPhonos cc5ee47、Lyricify.Lyrics.Helper 0.2.1。已建立解决方案、只读诊断、播放适配器、歌词服务、同步时钟和测试。运行步骤见 [README](README.md)，实测与模拟结果分列于 [验证记录](evidence/README.md)。
 
 Release 构建成功，6 项测试通过。真实单房间连续采样超过 60 秒，另测暂停、恢复、前跳。固定曲目歌词在线验证独立进行。下一步按 T02 补录切歌、不同语种、后跳与分组，按 T03 验证设备断线重连，并核实 T04 来源条件。T06、T07 仍待前置验收。
+
+### 2026-12-21 · T04、T06 来源扩展
+
+使用 Lyricify.Lyrics.Helper 0.2.1 新增 Apple Music 与网易云音乐。歌词来源对话框支持首选来源、自动回退、更新当前曲目和用户自行填写的 Media User Token。可选按 Windows 账户加密保存。默认使用网易云和 LRCLIB。见 Core/CatalogProviders.cs、Desktop/SourceDialog.cs 与 evidence/sources.png。
+
+网易云实测 Yellow 命中 54 行、其中 40 行有翻译。Apple Music 仅使用自制 TTML 测试，未读取用户凭据。登录态验证需用户在本机设置中自行启用 Apple Music 并输入令牌。先前 30 分钟资源采样因中断仅保留 11 分钟，未标记通过。

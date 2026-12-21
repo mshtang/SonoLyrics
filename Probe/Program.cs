@@ -4,6 +4,14 @@ using System.Text.Json;
 
 try
 {
+    if (args is ["--netease-smoke"])
+    {
+        var netease = new NetEaseProvider();
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var result = await netease.FindAsync(new("Yellow", "Coldplay", "Parachutes", 266000), limit.Token);
+        Console.WriteLine($"{result.Source}: {result.Status}, lines={result.Lines?.Length}, translated={result.Lines?.Count(l => l.Translation != null)}");
+        return result.Status == Status.Synced ? 0 : 1;
+    }
     if (args is ["--providers"])
     {
         var library = new LrcLib();
@@ -85,4 +93,3 @@ catch (Exception error)
 }
 
 static bool Present(string? value) => !string.IsNullOrWhiteSpace(value);
-

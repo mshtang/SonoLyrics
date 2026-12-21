@@ -4,6 +4,12 @@ WinUI 3 置顶歌词窗口，跟随所选 Sonos 房间或协调器。请先阅�
 
 ![同步歌词示例，使用自制文本](evidence/synced.png)
 
+## 歌词来源
+
+右上角齿轮可选择 Apple Music、网易云音乐或 LRCLIB 的查询优先级。网易云音乐默认开启。Apple Music 需要用户在本机输入 Media User Token，可选择按 Windows 账户加密保存。详见[设置说明](快速开始.md)。
+
+![歌词来源设置](evidence/sources.png)
+
 ## 构建和运行
 
 在 Windows x64 安装 Git、.NET 10 SDK 后，使用 PowerShell 7 在项目根目录运行以下命令。首次构建需要访问 GitHub 和 NuGet。运行时要求见快速开始。
@@ -39,7 +45,7 @@ dotnet run --project Probe -c Release --no-build -- --lyrics-smoke
 
 - 运行 dotnet test Tests -c Release 测试模拟数据和脱敏实机回放。
 - 运行 dotnet run --project Probe -c Release --no-build -- --providers 对固定的 5 首歌曲测试 LRCLIB，并以固定歌曲检查 QQ 和网易云的搜索可用性。
-- 运行 dotnet build Desktop -p:LayoutCheck=true 并打开 Debug 目录的 SonoLyrics.exe，自制文本验证模式会在可执行文件旁生成 synced、compact、plain 和 offline 四张 PNG，随后退出。普通构建不包含这条路径。
+- 运行 dotnet build Desktop -p:LayoutCheck=true 并打开 Debug 目录的 SonoLyrics.exe，自制文本验证模式会在可执行文件旁生成 synced、compact、plain、offline 和 sources 五张 PNG，随后退出。普通构建不包含这条路径。
 - 只运行一个 SonoLyrics 窗口时执行 ./measure.ps1，持续 30 分钟按分钟记录进程 CPU、工作集、私有内存和句柄数。结果写入 evidence/resources.csv。
 - [第三方声明](THIRD-PARTY.md) 和 [回归记录](evidence/README.md) 列出已验证范围和仍需硬件测量的项目。
-
+- 运行 dotnet run --project Probe -c Release --no-build -- --netease-smoke 验证网易云音乐固定曲目的搜索、歌词解析与译文匹配。测试不会输出歌词。

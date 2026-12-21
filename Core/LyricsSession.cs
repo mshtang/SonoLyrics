@@ -10,6 +10,8 @@ public sealed class LyricsSession(IEnumerable<IProvider> providers, string cache
     private readonly object gate = new();
     private CancellationTokenSource? active;
     private long revision;
+    private IProvider[] sources = providers.ToArray();
+    public void SetSources(IProvider[] next) => Volatile.Write(ref sources, next);
     public Lyrics? Current { get; private set; }
 
     public async Task ChangeAsync(Track? track)
@@ -26,7 +28,7 @@ public sealed class LyricsSession(IEnumerable<IProvider> providers, string cache
         try
         {
             if (track is null) return;
-            var result = await LookupAsync(track, request.Token);
+            var result = await Task.Run(() => LookupAsync(track, request.Token), request.Token).ConfigureAwait(false);
             lock (gate) if (ticket == revision) Current = result;
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
@@ -39,7 +41,7 @@ public sealed class LyricsSession(IEnumerable<IProvider> providers, string cache
     private async Task<Lyrics> LookupAsync(Track track, CancellationToken token)
     {
         bool failed = false;
-        foreach (var provider in providers)
+        foreach (var provider in Volatile.Read(ref sources))
         {
             token.ThrowIfCancellationRequested();
             var hash = SHA256.HashData(Encoding.UTF8.GetBytes(provider.Name + "|" + track.Key));

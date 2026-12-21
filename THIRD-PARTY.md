@@ -13,4 +13,4 @@
 | Microsoft.Extensions.*.Abstractions | 9.0.9 | MIT |
 | Microsoft.WindowsAppSDK、Windows SDK 投影及随包运行库 | 2.7.2 及其依赖 | Microsoft 许可与第三方声明。包括 WebView2、Windows AI MachineLearning 的间接依赖，应用没有 AI 翻译功能。 |
 
-在线搜索使用 [LRCLIB API](https://lrclib.net/docs)。歌词及翻译的权利属于各自权利人。未启用 QQ 音乐或网易云内容获取。Harmoni 和 Lyricify 客户端仅作为设计参考，没有打包其客户端。
+在线搜索使用 [LRCLIB API](https://lrclib.net/docs) 和 Lyricify.Lyrics.Helper 的网易云音乐与 Apple Music 接口。歌词及翻译的权利属于各自权利人。未启用 QQ 音乐内容获取。Harmoni 和 Lyricify 客户端仅作为设计参考，没有打包其客户端。

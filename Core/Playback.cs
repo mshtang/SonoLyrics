@@ -35,6 +35,16 @@ public sealed class Playback(IPlaybackSource source, string preferencePath, Lyri
     public bool Offline => failures > 0;
     public int DelayMs => 1500 << Math.Min(failures, 4);
 
+    public void ConfigureSources(IProvider[] providers)
+    {
+        lock (gate)
+        {
+            if (lyrics == null) return;
+            lyrics.SetSources(providers);
+            PendingLyrics = lyrics.ChangeAsync(Current?.Track);
+        }
+    }
+
     public void Select(string id)
     {
         lock (gate)
