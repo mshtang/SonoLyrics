@@ -14,6 +14,15 @@ public sealed class SonosSource : IPlaybackSource
     public async Task<Room[]> DiscoverAsync(CancellationToken token)
     {
         if (rooms.Length > 0) return rooms;
+        try { return await DiscoverCoreAsync(token); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            throw new IOException("Sonos discovery failed", ex);
+        }
+    }
+
+    private async Task<Room[]> DiscoverCoreAsync(CancellationToken token)
+    {
         var found = await Household.FindAllHouseholdsAndPlayersAsync();
         List<Room> result = [];
         players.Clear();
@@ -62,8 +71,9 @@ public sealed class SonosSource : IPlaybackSource
             catch (System.Xml.XmlException) { }
             string Field(string name) => xml?.Descendants().FirstOrDefault(e => e.Name.LocalName == name)?.Value ?? "";
             var artist = Field("creator");
+            var duration = Ms(pos.TrackDuration);
             var song = new Track(Field("title"), artist.Length > 0 ? artist : Field("artist"),
-                Field("album"), Ms(pos.TrackDuration));
+                Field("album"), duration is > 0 ? duration : null);
             var mode = RawState switch
             {
                 "PLAYING" => Transport.Playing,

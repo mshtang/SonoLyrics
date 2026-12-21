@@ -62,9 +62,11 @@ public class PlaybackTests
         public Room[] Rooms = [RoomA];
         public Track? Track;
         public TaskCompletionSource? Hold;
+        public int Reads;
         public Task<Room[]> DiscoverAsync(CancellationToken token) => Task.FromResult(Rooms);
         public async Task<Snapshot> ReadAsync(Room room, CancellationToken token)
         {
+            Reads++;
             if (Hold != null) await Hold.Task.WaitAsync(token);
             return new(room, Track, Track == null ? Transport.Idle : Transport.Playing, 0, 0);
         }
@@ -75,6 +77,36 @@ public class PlaybackTests
         public string Name => "fixture";
         public Task<Lyrics> FindAsync(Track track, CancellationToken token) =>
             Task.FromResult(new Lyrics(Status.Plain, Name, Text: track.Artist));
+    }
+
+    [Fact]
+    public async Task DiscoveryNeverAutoSelectsAndReadsAreSerialized()
+    {
+        var fake = new Fake { Track = Song, Hold = new() };
+        var path = Path.GetTempFileName();
+        try
+        {
+            var service = new Playback(fake, path);
+            await service.PollAsync();
+            Assert.Single(service.Rooms);
+            Assert.Null(service.Selected);
+            Assert.Equal(0, fake.Reads);
+            service.Select("A");
+            var first = service.PollAsync();
+            var second = service.PollAsync();
+            Assert.Equal(1, fake.Reads);
+            fake.Hold.SetResult();
+            await Task.WhenAll(first, second);
+            Assert.Equal(2, fake.Reads);
+            fake.Rooms = [];
+            for (int i = 0; i < 6; i++) await service.PollAsync();
+            Assert.Equal(24000, service.DelayMs);
+            Assert.Equal("A", service.Selected);
+            fake.Rooms = [RoomA];
+            await service.PollAsync();
+            Assert.Equal(1500, service.DelayMs);
+        }
+        finally { File.Delete(path); }
     }
 
     [Fact]

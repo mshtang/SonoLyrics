@@ -29,6 +29,7 @@ public sealed class Playback(IPlaybackSource source, string preferencePath, Lyri
     public string? Selected { get; private set; } = File.Exists(preferencePath) && new FileInfo(preferencePath).Length > 0
         ? File.ReadAllText(preferencePath) : null;
     public Snapshot? Current { get; private set; }
+    public Room[] Rooms { get; private set; } = [];
     public long Revision { get; private set; }
     public Task PendingLyrics { get; private set; } = Task.CompletedTask;
     public bool Offline => failures > 0;
@@ -48,7 +49,7 @@ public sealed class Playback(IPlaybackSource source, string preferencePath, Lyri
         }
     }
 
-    public async Task PollAsync(CancellationToken token = default)
+    public async Task PollAsync(CancellationToken token = default, bool rediscover = false)
     {
         await serial.WaitAsync(token);
         try
@@ -56,12 +57,22 @@ public sealed class Playback(IPlaybackSource source, string preferencePath, Lyri
             string? id;
             long generation;
             lock (gate) (id, generation) = (Selected, selection);
-            if (id is null) return;
             try
             {
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(8));
+                if (rediscover) source.Refresh();
                 var rooms = await source.DiscoverAsync(timeout.Token);
+                lock (gate)
+                {
+                    if (generation != selection) return;
+                    Rooms = rooms;
+                    if (id is null)
+                    {
+                        failures = 0;
+                        return;
+                    }
+                }
                 var room = rooms.FirstOrDefault(r => r.Id == id) ?? throw new IOException();
                 var next = await source.ReadAsync(room, timeout.Token);
                 timeout.Token.ThrowIfCancellationRequested();
@@ -69,6 +80,7 @@ public sealed class Playback(IPlaybackSource source, string preferencePath, Lyri
                 lock (gate)
                 {
                     if (generation != selection) return;
+                    Rooms = rooms.Select(r => r.Id == id ? next.Room : r).ToArray();
                     if (next.Track?.Key != Current?.Track?.Key)
                     {
                         Revision++;
