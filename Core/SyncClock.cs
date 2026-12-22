@@ -112,6 +112,8 @@ public sealed class SyncClock(int intervalMs = 1500)
 
 public sealed class LyricCursor
 {
+    public const int InterludeStepMs = 800;
+
     public static long? GapStart(Line[] lines, int index)
     {
         if (index + 1 >= lines.Length) return null;
@@ -125,7 +127,8 @@ public sealed class LyricCursor
         long? next = index + 1 < lines.Length ? lines[index + 1].StartMs : null;
         if (GapStart(lines, index) is long gap)
         {
-            if (position >= gap) return Math.Min(next!.Value, (position / 480 + 1) * 480);
+            if (position >= gap)
+                return Math.Min(next!.Value, position + InterludeStepMs - (position - gap) % InterludeStepMs);
             next = gap;
         }
         if (karaoke && index >= 0 && lines[index].Syllables is { } parts)

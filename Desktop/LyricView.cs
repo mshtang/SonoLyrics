@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Media.Imaging;
 using System.Numerics;
 using Windows.System;
@@ -13,6 +14,9 @@ public sealed partial class MainWindow
 {
     private sealed record Row(Grid Group, StackPanel Content, TextBlock Original, TextBlock Translation, Image Soft);
     private readonly List<Row> rows = [];
+    private readonly List<Storyboard> breaths = [];
+    private long breathingStep = -1;
+    private bool breathingPaused;
     private StackPanel Lines = new() { Margin = new(26, 0, 26, 0), Spacing = 24 };
     private readonly DispatcherTimer motion = new() { Interval = TimeSpan.FromMilliseconds(16) };
     private readonly SolidColorBrush white = new(Microsoft.UI.Colors.White);
@@ -25,6 +29,15 @@ public sealed partial class MainWindow
 
     private void SetupScrolling()
     {
+        foreach (var dot in Interlude.Children)
+        {
+            var lift = new TranslateTransform();
+            dot.RenderTransform = lift;
+            var breath = new Storyboard();
+            AddPulse(breath, lift, "Y", -5);
+            AddPulse(breath, dot, "Opacity", 1);
+            breaths.Add(breath);
+        }
         Scroll.Content = Lines;
         Scroll.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler((_, _) => Browse()), true);
         Scroll.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, e) =>
@@ -51,7 +64,7 @@ public sealed partial class MainWindow
         motion.Stop();
         browsing = true;
         cueTimer.Stop();
-        Interlude.Text = "";
+        UpdateInterlude(null);
         if (highlighted >= 0) rows[highlighted].Original.TextHighlighters.Clear();
         syllable = -1;
         Follow.Visibility = Visibility.Visible;
@@ -73,7 +86,7 @@ public sealed partial class MainWindow
         motion.Stop();
         browsing = false;
         Follow.Visibility = Visibility.Collapsed;
-        Interlude.Text = "";
+        UpdateInterlude(null);
         displayed = value;
         rows.Clear();
         if (Lines.Children.Count != 0)
@@ -246,16 +259,57 @@ public sealed partial class MainWindow
         catch (Exception) { row.Soft.Source = null; }
     }
 
+    private static void AddPulse(Storyboard breath, DependencyObject target, string property, double peak)
+    {
+        var animation = new DoubleAnimation
+        {
+            To = peak, AutoReverse = true, Duration = TimeSpan.FromMilliseconds(LyricCursor.InterludeStepMs),
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+        };
+        Storyboard.SetTarget(animation, target);
+        Storyboard.SetTargetProperty(animation, property);
+        breath.Children.Add(animation);
+    }
+
+    private void UpdateInterlude(long? elapsed)
+    {
+        if (elapsed is not >= 0)
+        {
+            if (Interlude.Visibility == Visibility.Collapsed) return;
+            foreach (var breath in breaths) breath.Stop();
+            Interlude.Visibility = Visibility.Collapsed;
+            breathingStep = -1;
+            breathingPaused = false;
+            return;
+        }
+        Interlude.Visibility = Visibility.Visible;
+        bool paused = snapshot?.State != Transport.Playing;
+        if (paused != breathingPaused)
+        {
+            foreach (var breath in breaths)
+            {
+                if (breath.GetCurrentState() != ClockState.Active) continue;
+                if (paused) breath.Pause(); else breath.Resume();
+            }
+            breathingPaused = paused;
+        }
+        long step = elapsed.Value / LyricCursor.InterludeStepMs;
+        if (paused || step == breathingStep) return;
+        breathingStep = step;
+        breaths[(int)(step % breaths.Count)].Begin();
+    }
+
     private void UpdateTiming(long? position)
     {
         if (position == null || displayed?.Lines is not { Length: > 0 } lines || browsing)
         {
-            Interlude.Text = "";
+            UpdateInterlude(null);
             return;
         }
         var line = highlighted >= 0 ? lines[highlighted] : null;
-        bool gap = position >= LyricCursor.GapStart(lines, highlighted);
-        Interlude.Text = gap ? new string('•', 1 + (int)(position.Value / 480 % 3)) : "";
+        var elapsed = position - LyricCursor.GapStart(lines, highlighted);
+        bool gap = elapsed >= 0;
+        UpdateInterlude(elapsed);
         if (line?.Syllables is not { } parts) return;
         int current = style.Karaoke && !gap ? Array.FindLastIndex(parts, p => p.StartMs <= position) : -1;
         if (syllable == current) return;

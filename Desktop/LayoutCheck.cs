@@ -40,6 +40,7 @@ public sealed partial class MainWindow
         if (Math.Abs(Scroll.VerticalOffset - targetOffset) > 2)
             throw new InvalidOperationException("Animated scroll missed the current line");
         await Capture("synced");
+        await CheckInterlude();
         await CheckToolbar();
         UpdateTiming(68000);
         Browse();
@@ -110,6 +111,35 @@ public sealed partial class MainWindow
         await Capture("offline");
         await CheckCueTimer();
         Close();
+    }
+
+    private async Task CheckInterlude()
+    {
+        // The current line starts at 67s and the next at 72s. Use an explicit end
+        // time in a temporary fixture to exercise a gap without waiting for playback.
+        var lines = displayed!.Lines!;
+        var original = lines[highlighted];
+        lines[highlighted] = original with { EndMs = 68500 };
+        UpdateTiming(68500);
+        await Task.Delay(350);
+        await Capture("interlude");
+        UpdateTiming(69300);
+        await Task.Delay(350);
+        await Capture("interlude-second");
+        if (breathingStep != 1 || Interlude.Visibility != Microsoft.UI.Xaml.Visibility.Visible)
+            throw new InvalidOperationException("Interlude did not advance");
+        var playing = snapshot!;
+        snapshot = playing with { State = Transport.Paused };
+        UpdateTiming(70050);
+        await Task.Delay(150);
+        if (!breathingPaused) throw new InvalidOperationException("Interlude did not pause");
+        snapshot = playing;
+        UpdateTiming(70100);
+        if (breathingPaused || breathingStep != 2) throw new InvalidOperationException("Interlude did not resume");
+        lines[highlighted] = original;
+        UpdateTiming(68000);
+        if (Interlude.Visibility != Microsoft.UI.Xaml.Visibility.Collapsed)
+            throw new InvalidOperationException("Interlude remained visible");
     }
 
     private async Task CheckCueTimer()

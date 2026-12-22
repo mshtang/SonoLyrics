@@ -90,7 +90,21 @@
     <TextBlock x:Name="EmptyArtist" Opacity=".75" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"/>
     <TextBlock x:Name="Message" Text="正在连接…" Foreground="#B6DBD6" TextWrapping="Wrap" TextAlignment="Center" FontSize="15"/>
    </StackPanel>
-   <TextBlock x:Name="Interlude" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,10" Foreground="#A1F2DA" FontSize="18"/>
+   <StackPanel x:Name="Interlude" Orientation="Horizontal" Spacing="8" Padding="0,6,0,0"
+               HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,16"
+               IsHitTestVisible="False" Visibility="Collapsed">
+    <StackPanel.Resources>
+     <Style TargetType="Ellipse">
+      <Setter Property="Width" Value="6"/>
+      <Setter Property="Height" Value="6"/>
+      <Setter Property="Fill" Value="#A1F2DA"/>
+      <Setter Property="Opacity" Value=".38"/>
+     </Style>
+    </StackPanel.Resources>
+    <Ellipse/>
+    <Ellipse/>
+    <Ellipse/>
+   </StackPanel>
    <Button x:Name="Follow" Content="回到当前歌词" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12" Background="#EE20333B" CornerRadius="18" Visibility="Collapsed" Click="ResumeFollow"/>
   </Grid>
   <Grid x:Name="Footer" Grid.Row="4" Padding="26,8,26,16" RowDefinitions="Auto,Auto" RowSpacing="8" ColumnDefinitions="Auto,*,Auto">

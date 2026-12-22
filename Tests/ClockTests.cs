@@ -134,11 +134,14 @@ public class ClockTests
     {
         Line[] lines = [new(4000, "ab", Syllables: [new(4000,0,1), new(4300,1,1)], EndMs: 4800),
             new(9000,"last")];
-        Assert.Equal(480, LyricCursor.NextCue(lines, -1, 0, true));
+        Assert.Equal(800, LyricCursor.NextCue(lines, -1, 0, true));
         Assert.Equal(4000, LyricCursor.NextCue(lines, -1, 3900, true));
         Assert.Equal(4300, LyricCursor.NextCue(lines, 0, 4000, true));
         Assert.Equal(4800, LyricCursor.NextCue(lines, 0, 4000, false));
-        Assert.Equal(5280, LyricCursor.NextCue(lines, 0, 4900, true));
+        Assert.Equal(5600, LyricCursor.NextCue(lines, 0, 4900, true));
+        Assert.Equal(9000, LyricCursor.NextCue(lines, 0, 8900, true));
+        lines[0] = lines[0] with { EndMs = 5100 };
+        Assert.Equal(5900, LyricCursor.NextCue(lines, 0, 5250, true));
         Assert.Null(LyricCursor.NextCue(lines, 1, 9000, true));
     }
 
