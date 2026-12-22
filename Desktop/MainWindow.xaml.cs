@@ -13,14 +13,13 @@ public sealed partial class MainWindow : Window
     private static readonly string Folder = Path.Combine(Environment.GetFolderPath(
         Environment.SpecialFolder.LocalApplicationData), "SonoLyrics");
     private static readonly string Settings = Path.Combine(Folder, "window.json");
-    private record Preferences(int Width, int Height, bool Pinned, string? RoomName);
+    private record Preferences(int Width, int Height, bool Pinned, string? RoomName, Appearance? Style = null);
     private readonly LyricsSession lyrics = new([], Folder);
     private readonly Playback playback;
     private readonly SyncClock clock = new();
     private readonly LyricCursor cursor = new();
     private readonly CancellationTokenSource lifetime = new();
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(50) };
-    private readonly List<TextBlock> labels = [];
     private readonly SolidColorBrush normal = new(Windows.UI.Color.FromArgb(255, 164, 182, 183));
     private readonly SolidColorBrush active = new(Windows.UI.Color.FromArgb(255, 144, 249, 216));
     private bool updating, busy, refresh, connected;
@@ -39,27 +38,22 @@ public sealed partial class MainWindow : Window
         Rediscover = new RelayCommand(Refresh);
         InitializeComponent();
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "SonoLyrics.ico"));
-        Root.SizeChanged += (_, e) =>
-        {
-            bool compact = e.NewSize.Height < 425;
-            Artist.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-            Song.FontSize = compact ? 19 : 26;
-            Header.Margin = new Thickness(26, 4, 26, compact ? 6 : 16);
-        };
         Directory.CreateDirectory(Folder);
         playback = new(new SonosSource(), Path.Combine(Folder, "room.txt"), lyrics);
         presenter = (OverlappedPresenter)AppWindow.Presenter;
+        InitializeView();
 #if LAYOUT_CHECK
         Root.Loaded += async (_, _) => await CaptureLayouts();
         return;
 #else
-        Preferences prefs = new(480, 580, true, null);
+        Preferences prefs = new(510, 680, true, null);
         try
         {
             if (File.Exists(Settings))
                 prefs = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(Settings)) ?? prefs;
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { }
+        style = prefs.Style ?? new();
         roomName = prefs.RoomName;
         Pin.IsChecked = presenter.IsAlwaysOnTop = prefs.Pinned;
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
@@ -67,10 +61,10 @@ public sealed partial class MainWindow : Window
         int height = Math.Min(area.Height, Math.Max(380, prefs.Height));
         AppWindow.MoveAndResize(new RectInt32(area.X + (area.Width - width) / 2,
             area.Y + (area.Height - height) / 2, width, height));
-        Scroll.SizeChanged += (_, _) => Center(false);
         Closed += (_, _) =>
         {
             timer.Stop();
+            motion.Stop();
             ClosePicker();
             lifetime.Cancel();
             _ = lyrics.ChangeAsync(null);
@@ -87,11 +81,11 @@ public sealed partial class MainWindow : Window
 
     private void Save()
     {
-        var size = AppWindow.Size;
+        var size = fullscreen || presenter.State != OverlappedPresenterState.Restored ? restoredSize : AppWindow.Size;
         try
         {
             File.WriteAllText(Settings, JsonSerializer.Serialize(
-                new Preferences(size.Width, size.Height, presenter.IsAlwaysOnTop, roomName)));
+                new Preferences(size.Width, size.Height, presenter.IsAlwaysOnTop, roomName, style)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
@@ -116,6 +110,7 @@ public sealed partial class MainWindow : Window
         roomName = room.Name;
         Save();
         snapshot = null;
+        UpdateArtwork(null);
         nextDisplay = 0;
         nextPoll = 0;
         connected = false;
@@ -146,7 +141,12 @@ public sealed partial class MainWindow : Window
             }
             if (playback.Current is { } sample && !ReferenceEquals(snapshot, sample))
             {
+                bool changed = snapshot?.Track?.Key != sample.Track?.Key;
+                bool timingChanged = snapshot?.PositionMs.HasValue != sample.PositionMs.HasValue;
                 snapshot = sample;
+                if (timingChanged && !changed) ResumeFollow(this, new());
+                UpdateArtwork(sample.Track == null ? null : sample.Artwork);
+                if (changed) Fade(Header);
                 clock.Sample(sample);
             }
             nextPoll = refresh ? 0 : started + (selected == null ? 10000 : playback.DelayMs);
@@ -171,11 +171,9 @@ public sealed partial class MainWindow : Window
         var position = song == null ? null : clock.Position(now);
         if (result?.Lines is { } lines && cursor.Advance(clock, lines, now, out int index, out bool smooth))
         {
-            if (highlighted >= 0) StyleLine(highlighted, false);
-            highlighted = index;
-            if (index >= 0) StyleLine(index, true);
-            Center(smooth);
+            SetCurrent(index, smooth);
         }
+        UpdateTiming(position);
         if (now < nextDisplay) return;
         nextDisplay = now + 250;
         var status = playback.Offline ? "断线重连中…" :
@@ -192,55 +190,21 @@ public sealed partial class MainWindow : Window
         };
         Song.Text = song == null ? "SonoLyrics" : string.IsNullOrEmpty(song.Title) ? "未知曲目" : song.Title;
         Artist.Text = song?.Artist ?? "";
+        Album.Text = song?.Album ?? "";
+        EmptySong.Text = Song.Text;
+        EmptyArtist.Text = Artist.Text;
+        Shade.Opacity = snapshot?.State == Transport.Paused ? .22 : 0;
+        UpdateChrome();
         if (lyrics.Pending != null) kind = "选择歌词";
         Message.Text = song == null ? status : kind;
         State.Text = song == null ? status : string.Join("  ·  ",
-            new[] { status, kind, result?.Source }.Where(s => !string.IsNullOrEmpty(s)));
-        Time.Text = song == null ? "" : $"{Format(position)} / {Format(song.DurationMs)}";
+            new[] { status == "正在播放" ? null : status, kind, result?.Source }.Where(s => !string.IsNullOrEmpty(s)));
+        Time.Text = song == null ? "" : Format(position);
+        Duration.Text = song == null ? "" : Format(song.DurationMs);
         Progress.Value = song?.DurationMs is > 0 ? Math.Clamp(100d * (position ?? 0) / song.DurationMs.Value, 0, 100) : 0;
     }
 
     private static string Format(long? ms) => ms is long t ? $"{t / 60000}:{t / 1000 % 60:00}" : "--:--";
 
-    private void ShowLyrics(Lyrics? value)
-    {
-        displayed = value;
-        Lines.Children.Clear();
-        labels.Clear();
-        cursor.Reset();
-        highlighted = -1;
-        Empty.Visibility = value?.Status is Status.Synced or Status.Plain ? Visibility.Collapsed : Visibility.Visible;
-        if (value?.Lines is { } lines)
-        {
-            foreach (var line in lines)
-            {
-                var label = new TextBlock { Text = line.Text, TextWrapping = TextWrapping.Wrap,
-                    FontSize = 21, Foreground = normal };
-                labels.Add(label);
-                Lines.Children.Add(label);
-            }
-        }
-        else if (value?.Text is string text)
-            Lines.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 20 });
-        Scroll.ChangeView(null, 0, null, true);
-        Center(false);
-    }
-
-    private void StyleLine(int index, bool current)
-    {
-        labels[index].Foreground = current ? active : normal;
-        labels[index].FontWeight = current ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
-    }
-
-    private void Center(bool animate)
-    {
-        var pad = labels.Count == 0 || snapshot?.PositionMs == null ? 14 : Math.Max(12, Scroll.ActualHeight / 2 - 20);
-        Lines.Padding = new Thickness(0, pad, 0, pad);
-        if (highlighted < 0) return;
-        Lines.UpdateLayout();
-        var block = (FrameworkElement)Lines.Children[highlighted];
-        double y = block.TransformToVisual(Lines).TransformPoint(new Windows.Foundation.Point()).Y;
-        Scroll.ChangeView(null, Math.Max(0, y - Math.Max(0, (Scroll.ActualHeight - block.ActualHeight) / 2)), null, !animate);
-    }
 }
 

@@ -1,0 +1,165 @@
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media.Animation;
+using Windows.System;
+using Windows.Graphics;
+
+namespace SonoLyrics;
+
+public sealed partial class MainWindow
+{
+    private record Appearance(int Size = 30, int TranslationSize = 18, bool Translate = false,
+        bool Colors = true, bool Karaoke = true, bool Soften = false);
+    private Appearance style = new();
+    private bool immersive, fullscreen, focusBeforeScreen;
+    private SizeInt32 restoredSize = new(510, 680);
+    private long lastMove = Environment.TickCount64;
+    private bool Compact => Root.ActualHeight < 445 || Root.ActualWidth < 370;
+    private static Visibility ShowWhen(bool show) => show ? Visibility.Visible : Visibility.Collapsed;
+
+    private void InitializeView()
+    {
+        if (AppWindowTitleBar.IsCustomizationSupported())
+        {
+            ExtendsContentIntoTitleBar = true;
+            SetTitleBar(DragArea);
+            AppWindow.TitleBar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
+            AppWindow.TitleBar.ButtonForegroundColor = Microsoft.UI.Colors.White;
+            AppWindow.TitleBar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
+        }
+        Sleeve.Translation = new(0, 0, 16);
+        AppWindow.Changed += (_, e) =>
+        {
+            if (e.DidSizeChange && !fullscreen && presenter.State == OverlappedPresenterState.Restored)
+                restoredSize = AppWindow.Size;
+        };
+        Root.SizeChanged += (_, _) => ResizeView();
+        Scroll.SizeChanged += (_, _) => DispatcherQueue.TryEnqueue(() => Center(false));
+        Root.PointerMoved += (_, _) =>
+        {
+            lastMove = Environment.TickCount64;
+            UpdateChrome();
+        };
+        Root.PointerExited += (_, e) => { if (ReferenceEquals(e.OriginalSource, Root)) lastMove = Environment.TickCount64; };
+        Shortcut(VirtualKey.F9, () => ToggleFocusMode(this, new()));
+        Shortcut(VirtualKey.F11, () => ToggleScreen(this, new()));
+        Shortcut(VirtualKey.Escape, () =>
+        {
+            if (manualRevision != null) ClosePicker();
+            else if (fullscreen) ToggleScreen(this, new());
+            else if (immersive) ToggleFocusMode(this, new());
+        });
+        SetupScrolling();
+    }
+
+    private void Shortcut(VirtualKey key, Action invoke)
+    {
+        var shortcut = new KeyboardAccelerator { Key = key };
+        shortcut.Invoked += (_, e) => { invoke(); e.Handled = true; };
+        Root.KeyboardAccelerators.Add(shortcut);
+    }
+
+    private void UpdateChrome()
+    {
+        bool idle = Environment.TickCount64 - lastMove > 3000;
+        Toolbar.Opacity = idle && !Rooms.IsDropDownOpen && Picker.Visibility == Visibility.Collapsed ? .52 : 1;
+        ExitFocus.Visibility = ShowWhen(immersive && !idle);
+        DragArea.Visibility = ShowWhen(ExtendsContentIntoTitleBar && !fullscreen);
+        Toolbar.Visibility = ShowWhen(!immersive || Picker.Visibility == Visibility.Visible);
+        Footer.Visibility = ShowWhen(!immersive && Empty.Visibility == Visibility.Collapsed);
+        Header.Visibility = ShowWhen(!immersive && Empty.Visibility == Visibility.Collapsed);
+        LargeSleeve.Visibility = ShowWhen(Root.ActualHeight > 320);
+        EmptySong.Visibility = ShowWhen(EmptySong.Text.Length > 0);
+        EmptyArtist.Visibility = ShowWhen(EmptyArtist.Text.Length > 0);
+        Album.Visibility = ShowWhen(!Compact && Album.Text.Length > 0);
+        Artist.Visibility = ShowWhen(!Compact && Artist.Text.Length > 0);
+    }
+
+    private void ResizeView()
+    {
+        UpdateChrome();
+        Sleeve.Width = Sleeve.Height = Compact ? 38 : 76;
+        Sleeve.Visibility = ShowWhen(Root.ActualWidth >= 310);
+        LargeSleeve.Width = LargeSleeve.Height = Math.Clamp(Root.ActualHeight * .3, 70, 260);
+        Header.Margin = Compact ? new(18, 5, 18, 4) : new(26, 16, 26, 12);
+        Header.ColumnSpacing = Compact ? 10 : 16;
+        Footer.Padding = Compact ? new(18, 4, 18, 8) : new(26, 8, 26, 16);
+        Song.FontSize = Compact ? 19 : 25;
+        Lines.Spacing = Compact ? 16 : 25;
+        double inset = Math.Max(Compact ? 18 : 26, (Root.ActualWidth - (immersive ? 940 : 760)) / 2);
+        Lines.Margin = new(inset, 0, inset, 0);
+        Restyle();
+        Center(false);
+    }
+
+    private void ToggleFocusMode(object sender, RoutedEventArgs args)
+    {
+        if (fullscreen)
+        {
+            focusBeforeScreen = false;
+            ToggleScreen(sender, args);
+            return;
+        }
+        immersive = !immersive;
+        lastMove = Environment.TickCount64;
+        ResizeView();
+    }
+
+    private void ToggleScreen(object sender, RoutedEventArgs args)
+    {
+        fullscreen = !fullscreen;
+        if (fullscreen) focusBeforeScreen = immersive;
+        immersive = fullscreen || focusBeforeScreen;
+        if (fullscreen) AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
+        else AppWindow.SetPresenter(presenter);
+        lastMove = Environment.TickCount64;
+        ResizeView();
+    }
+
+    private async void OpenAppearance(object sender, RoutedEventArgs args) => await ShowAppearanceAsync();
+
+    private async Task ShowAppearanceAsync()
+    {
+        var size = new Slider { Header = "当前行字号", Minimum = 24, Maximum = 42, Value = style.Size };
+        var translate = new CheckBox { Content = "显示翻译（若有）", IsChecked = style.Translate };
+        var secondary = new Slider { Header = "翻译字号", Minimum = 14, Maximum = 26, Value = style.TranslationSize };
+        var colors = new CheckBox { Content = "背景跟随专辑配色", IsChecked = style.Colors };
+        var karaoke = new CheckBox { Content = "逐字高亮（需要逐字时间）", IsChecked = style.Karaoke };
+        var soften = new CheckBox { Content = "柔化远处歌词", IsChecked = style.Soften };
+        var panel = new StackPanel { Spacing = 6, Children = { size, translate, secondary, karaoke, colors, soften } };
+        var dialog = new ContentDialog
+        {
+            Title = "外观与歌词", XamlRoot = Root.XamlRoot, RequestedTheme = ElementTheme.Dark,
+            PrimaryButtonText = "保存", CloseButtonText = "取消",
+            Content = new ScrollViewer { Content = panel, MaxHeight = Math.Max(100, Root.ActualHeight - 190) }
+        };
+#if LAYOUT_CHECK
+        dialog.Opened += async (_, _) =>
+        {
+            await Capture("appearance", dialog);
+            dialog.Hide();
+        };
+#endif
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        style = new((int)size.Value, (int)secondary.Value, translate.IsChecked == true,
+            colors.IsChecked == true, karaoke.IsChecked == true, soften.IsChecked == true);
+        ApplyPalette();
+        Restyle();
+        Center(false);
+        Save();
+    }
+
+    private static void Fade(UIElement element, Action? onFadeOut = null)
+    {
+        var story = new Storyboard();
+        var fade = new DoubleAnimation { From = onFadeOut == null ? 0 : 1, To = onFadeOut == null ? 1 : 0,
+            Duration = TimeSpan.FromMilliseconds(380) };
+        if (onFadeOut != null) story.Completed += (_, _) => onFadeOut();
+        Storyboard.SetTarget(fade, element);
+        Storyboard.SetTargetProperty(fade, "Opacity");
+        story.Children.Add(fade);
+        story.Begin();
+    }
+}

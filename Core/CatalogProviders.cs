@@ -62,6 +62,25 @@ public abstract class CatalogProvider : SearchProvider
 
     protected Candidate Result(string id, ISearchResult hit, Func<CancellationToken, Task<Lyrics>> load) =>
         new(Name, id, new Track(hit.Title, string.Join(", ", hit.Artists), hit.Album ?? "", hit.DurationMs), load);
+    internal static Syllable[]? Timings(ILineInfo line)
+    {
+        if (line is not SyllableLineInfo { Syllables: { Count: > 1 } parts }) return null;
+        List<Syllable> result = [];
+        int offset = 0;
+        foreach (var part in parts)
+        {
+            if (string.IsNullOrWhiteSpace(part.Text)) continue;
+            int start = part.StartTime;
+            if (start < line.StartTime ||
+                result.Count > 0 && start < result[^1].StartMs) return null;
+            int index = line.Text.IndexOf(part.Text, offset, StringComparison.Ordinal);
+            if (index < 0) return null;
+            result.Add(new(start, index, part.Text.Length));
+            offset = index + part.Text.Length;
+        }
+        return result.Count > 1 && result[^1].StartMs > result[0].StartMs ? result.ToArray() : null;
+    }
+
     internal Lyrics Parse(string? raw, LyricsRawTypes format, string? translation = null)
     {
         if (string.IsNullOrWhiteSpace(raw)) return new(Status.Missing, Name);
@@ -79,7 +98,7 @@ public abstract class CatalogProvider : SearchProvider
             {
                 var ms = l.StartTime!.Value;
                 var text = (l as IFullLineInfo)?.ChineseTranslation ?? translated.GetValueOrDefault(ms);
-                return new Line(ms, l.Text, text == l.Text ? null : text);
+                return new Line(ms, l.Text, text == l.Text ? null : text, Timings(l), l.EndTime);
             }).ToArray();
         if (lines?.Length > 0) return new(Status.Synced, Name, lines, Match: match);
         var plain = format == LyricsRawTypes.Ttml
@@ -145,8 +164,13 @@ public sealed class AppleMusicProvider(string mediaUserToken) : CatalogProvider
         var lyrics = await WithApi(api => api.GetLyrics(id), token);
         if (lyrics == null) return new(Status.Unavailable, Name);
         var relationships = lyrics.Data?.FirstOrDefault()?.Relationships;
-        var attr = relationships?.Lyrics?.Data?.FirstOrDefault()?.Attributes
-            ?? relationships?.SyllableLyrics?.Data?.FirstOrDefault()?.Attributes;
+        var attr = relationships?.Lyrics?.Data?.FirstOrDefault()?.Attributes;
+        var timed = relationships?.SyllableLyrics?.Data?.FirstOrDefault()?.Attributes?.Ttml;
+        if (!string.IsNullOrWhiteSpace(timed))
+        {
+            var rich = Parse(timed, LyricsRawTypes.Ttml);
+            if (rich.Status == Status.Synced || lyrics.Ttml == null && attr == null) return rich;
+        }
         return Parse(lyrics.Ttml ?? attr?.Ttml ?? attr?.TtmlLocalizations, LyricsRawTypes.Ttml);
     }
 }

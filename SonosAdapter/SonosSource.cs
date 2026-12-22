@@ -80,13 +80,24 @@ public sealed class SonosSource : IPlaybackSource
                 "PAUSED_PLAYBACK" or "TRANSITIONING" => Transport.Paused,
                 _ => Transport.Idle
             };
-            return new(room, song, mode, Ms(pos.RelTime), at);
+            return new(room, song, mode, Ms(pos.RelTime), at,
+                ArtworkUri(transport.BaseUri, Field("albumArtURI")));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Refresh();
             throw new IOException("Sonos read failed", ex);
         }
+    }
+
+    private static Uri? ArtworkUri(Uri origin, string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !Uri.TryCreate(origin, path, out var uri)
+            || uri.UserInfo.Length != 0) return null;
+        if (uri.GetLeftPart(UriPartial.Authority) == origin.GetLeftPart(UriPartial.Authority)
+            && uri.AbsolutePath == "/getaa") return uri;
+        return uri is { Scheme: "https", IsDefaultPort: true, HostNameType: UriHostNameType.Dns,
+            IsLoopback: false } ? uri : null;
     }
 
     private static int? Ms(string? value) =>

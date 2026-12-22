@@ -11,29 +11,52 @@ public sealed partial class MainWindow
 {
     private async Task CaptureLayouts()
     {
-        AppWindow.Resize(new(480, 580));
+        AppWindow.Resize(new(510, 680));
         Pin.IsChecked = presenter.IsAlwaysOnTop = true;
         Rooms.PlaceholderText = "示例房间";
         Song.Text = "海边的信";
         Find.IsEnabled = true;
         Artist.Text = "示例歌手";
-        Time.Text = "1:08 / 3:12";
+        Album.Text = "海岸音乐会";
+        Time.Text = "1:08";
+        Duration.Text = "3:12";
+        style = new(Translate: true);
         Progress.Value = 35;
-        State.Text = "正在播放  ·  同步歌词  ·  模拟";
+        State.Text = "同步歌词  ·  模拟";
         snapshot = new(new("1","示例房间","1"), null, Transport.Playing, 68000, 0);
+        await DecodeCover(await SampleCover(), default);
         ShowLyrics(new(Status.Synced, "模拟", [
             new(0, "A green light on the pier", "栈桥亮着一盏绿灯"),
             new(12000, "I fold a little boat", "我折了一艘小船"),
             new(40000, "The tide carries my letter past the last house on the bay", "潮水带着我的信，经过海湾边最后一间小屋"),
-            new(67000, "Wait for me at dawn", "请在黎明等我"),
+            new(67000, "Wait for me at dawn", "请在黎明等我", [new(67000, 0, 4), new(68000, 5, 3), new(69000, 9, 2), new(70000, 12, 4)]),
             new(72000, "Where the boats come home", "在渔船归来的地方"),
             new(91000, "I will bring the morning", "我会带来清晨")
         ]));
-        highlighted = 3;
-        StyleLine(3, true);
+        SetCurrent(2, false);
         await Task.Delay(500);
-        Center(false);
+        SetCurrent(3, true);
+        await Task.Delay(550);
+        if (Math.Abs(Scroll.VerticalOffset - targetOffset) > 2)
+            throw new InvalidOperationException("Animated scroll missed the current line");
         await Capture("synced");
+        UpdateTiming(68000);
+        Browse();
+        Scroll.ChangeView(null, 80, null, true);
+        await Capture("browse");
+        ResumeFollow(this, new());
+        UpdateTiming(68000);
+        await Task.Delay(500);
+        ToggleFocusMode(this, new());
+        await Task.Delay(350);
+        ExitFocus.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
+        await Capture("immersive");
+        ToggleFocusMode(this, new());
+        ToggleScreen(this, new());
+        await Task.Delay(450);
+        ToggleScreen(this, new());
+        await Task.Delay(450);
+        if (!presenter.IsAlwaysOnTop || immersive) throw new InvalidOperationException("Presenter restore failed");
         var song = new Track("海边的信 (Live)", "示例歌手", "海岸音乐会", 192000);
         snapshot = snapshot with { Track = song };
         Candidate[] candidates = [
@@ -54,21 +77,66 @@ public sealed partial class MainWindow
             throw new InvalidOperationException("Local protection round trip failed");
         sources = new(Apple: true);
         await ShowSourcesAsync();
+        await ShowAppearanceAsync();
+        style = new(Soften: true);
+        Restyle();
+        Center(false);
+        await Capture("original");
+        style = new(Translate: true);
         AppWindow.Resize(new(326, 390));
         await Task.Delay(300);
-        highlighted = 2;
-        StyleLine(3, false);
-        StyleLine(2, true);
+        SetCurrent(2, false);
         Center(false);
         await Capture("compact");
-        State.Text = "正在播放  ·  纯文本  ·  模拟";
+        State.Text = "纯文本  ·  模拟";
         ShowLyrics(new(Status.Plain, Text: "一只船越过了灯塔\n一封信还在路上\n\n海浪推着早班的渡轮\n从窗前缓缓经过"));
         await Capture("plain");
+        EmptySong.Text = Song.Text;
+        EmptyArtist.Text = Artist.Text;
+        Message.Text = "暂无歌词";
+        ShowLyrics(new(Status.Missing));
+        await Capture("missing");
+        EmptySong.Text = "SonoLyrics";
+        EmptyArtist.Text = "";
+        Cover.Source = LargeCover.Source = null;
+        Tint.Opacity = 0;
         ShowLyrics(null);
         Find.IsEnabled = false;
         State.Text = Message.Text = "断线重连中…";
         await Capture("offline");
         Close();
+    }
+
+    // A small synthetic sunset exercises the artwork decoder without contacting a music service.
+    private static async Task<byte[]> SampleCover()
+    {
+        const int size = 240;
+        var pixels = new byte[size * size * 4];
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            double t = y / 151d;
+            (int r, int g, int b) = y > 151 ? (28, 54, 91) :
+                ((int)(86 + 169 * t), (int)(62 + 88 * t), (int)(148 - 48 * t));
+            if (Math.Pow(x - 151, 2) + Math.Pow(y - 119, 2) < 33 * 33) (r, g, b) = (255, 227, 159);
+            if (y > 151 && Math.Abs(x - 151 + 7 * Math.Sin(y * 4)) < (235 - y) * .32 && y % 5 < 2)
+                (r, g, b) = (242, 154, 98);
+            if (y > 107 + x * .43 + 6 * Math.Sin(x * .09) || y > 264 - x * .53)
+                (r, g, b) = (29, 26, 59);
+            int i = (y * size + x) * 4;
+            pixels[i] = (byte)b;
+            pixels[i + 1] = (byte)g;
+            pixels[i + 2] = (byte)r;
+            pixels[i + 3] = 255;
+        }
+        using var buffer = new InMemoryRandomAccessStream();
+        var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, buffer);
+        encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, size, size, 96, 96, pixels);
+        await encoder.FlushAsync();
+        buffer.Seek(0);
+        using var output = new MemoryStream();
+        await buffer.AsStreamForRead().CopyToAsync(output);
+        return output.ToArray();
     }
 
     private async Task Capture(string name, Microsoft.UI.Xaml.UIElement? element = null)

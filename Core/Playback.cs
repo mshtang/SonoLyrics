@@ -10,7 +10,7 @@ public record Track(string Title, string Artist, string Album, int? DurationMs, 
         ? JsonSerializer.Serialize(new { Title, Artist, Album, DurationMs })
         : "id:" + StableId;
 }
-public record Snapshot(Room Room, Track? Track, Transport State, long? PositionMs, long SampleMs);
+public record Snapshot(Room Room, Track? Track, Transport State, long? PositionMs, long SampleMs, Uri? Artwork = null);
 
 public interface IPlaybackSource
 {

@@ -5,7 +5,8 @@ using System.Net.Http.Json;
 
 namespace SonoLyrics;
 
-public record Line(int StartMs, string Text, string? Translation = null);
+public record Syllable(int StartMs, int Offset, int Length);
+public record Line(int StartMs, string Text, string? Translation = null, Syllable[]? Syllables = null, int? EndMs = null);
 public enum Status { Missing, Unavailable, Plain, Synced }
 public record Lyrics(Status Status, string Source = "", Line[]? Lines = null, string? Text = null,
     string? Match = null);

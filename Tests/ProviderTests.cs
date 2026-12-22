@@ -81,6 +81,11 @@ public class ProviderTests
         Assert.Equal(2, lyrics.Lines!.Length);
         Assert.Equal(1200, lyrics.Lines[0].StartMs);
         Assert.Contains("river", lyrics.Lines[0].Text);
+        var parts = lyrics.Lines[0].Syllables!;
+        Assert.NotNull(parts);
+        Assert.Equal([1200, 2000], parts.Select(p => p.StartMs));
+        Assert.Equal("river", lyrics.Lines[0].Text.Substring(parts[1].Offset, parts[1].Length));
+        Assert.Null(lyrics.Lines[1].Syllables);
     }
 
     [Fact]
