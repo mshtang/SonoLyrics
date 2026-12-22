@@ -4,9 +4,15 @@
 
 **[下载 Windows x64 版本](https://github.com/mshtang/SonoLyrics/releases/latest)** · [快速开始](快速开始.md) · [版本记录](https://github.com/mshtang/SonoLyrics/releases) · [构建状态](https://github.com/mshtang/SonoLyrics/actions/workflows/release.yml)
 
-| 标准模式 | 沉浸模式 |
+| 普通模式 | 沉浸模式 |
 | --- | --- |
 | ![标准窗口中的双语歌词](evidence/synced.png) | ![沉浸模式下的逐字高亮](evidence/immersive.png) |
+
+| [全屏模式](evidence/fullscreen.png) | [全屏无歌词](evidence/fullscreen-missing.png) |
+| --- | --- |
+| ![左侧封面与歌曲信息，右侧同步歌词](evidence/fullscreen.png) | ![无歌词时居中显示封面与歌曲信息](evidence/fullscreen-missing.png) |
+
+![极简模式悬浮按钮](evidence/minimal-actions.png)
 
 截图来自 WinUI 测试窗口，使用自制歌词和模拟封面。
 
@@ -22,8 +28,19 @@
 
 - **同步显示**　订阅播放和分组变化，按时间戳切换歌词。通知不可用时自动轮询。逐字高亮和翻译取决于歌词源提供的数据。
 - **选择版本**　默认先查网易云音乐，再查 LRCLIB。可启用 Apple Music，需在本机提供 Media User Token。遇到多个相近结果时有 10 秒选择时间，超时使用首选版本，也可[手动搜索](evidence/search.png)。
-- **桌面显示**　支持置顶、专辑封面配色、[窄窗口](evidence/compact.png)和[外观设置](evidence/appearance.png)。按 F9 切换沉浸模式，F11 切换全屏，Esc 返回。滚动浏览后点“回到当前歌词”继续跟随。
+- **桌面显示**　支持置顶、专辑封面配色、[窄窗口](evidence/compact.png)和[外观设置](evidence/appearance.png)。滚动浏览后点“回到当前歌词”继续跟随。
 - **已知限制**　时间精度取决于音箱读数、歌词版本和标注。分组变化、长时间自动续订及音画误差还需进一步实机验证。详见[验证记录](evidence/README.md)。
+
+## 显示模式
+
+| 模式 | 操作 |
+| --- | --- |
+| 普通 | 封面旁显示歌名和「歌手 · *专辑*」。窄窗口自动简化信息。 |
+| 沉浸 · F9 | 鼠标移到歌词区右上角显示退出按钮，移开隐藏。单击歌词不会唤出按钮。 |
+| 全屏 · F11 | 左侧三分之一显示封面和歌曲信息，右侧显示歌词。没有歌词时歌曲信息在整屏居中。再次按 F11 或按 Esc 回到进入全屏前的模式。 |
+| [极简 · F8](evidence/minimal.png) | 从普通模式进入置顶歌词条。拖动可移动，拉左右边缘调整宽度。鼠标移到右侧 30% 显示返回和退出应用按钮。按 F8、Esc 或双击歌词条返回普通模式。 |
+
+触屏轻点可在沉浸、全屏和极简模式下显示操作按钮，5 秒后隐藏。极简模式只显示当前原文，未取得同步歌词时显示曲目信息。如需手动选择歌词版本，请返回普通模式。
 
 ## 构建和运行
 
