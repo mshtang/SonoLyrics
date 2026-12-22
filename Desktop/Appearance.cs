@@ -51,7 +51,7 @@ public sealed partial class MainWindow
         };
         Root.AddHandler(UIElement.TappedEvent, new TappedEventHandler((_, e) =>
         {
-            if (e.PointerDeviceType != PointerDeviceType.Mouse && immersive && Picker.Visibility == Visibility.Collapsed)
+            if (e.PointerDeviceType != PointerDeviceType.Mouse && (immersive || minimal) && Picker.Visibility == Visibility.Collapsed)
                 RevealByTouch();
         }), true);
         Shortcut(VirtualKey.F8, () => ToggleMinimal(this, new()));
@@ -78,6 +78,13 @@ public sealed partial class MainWindow
     {
         if (e.Pointer.PointerDeviceType != PointerDeviceType.Mouse) return;
         lastMove = Environment.TickCount64;
+        if (minimal)
+        {
+            var p = e.GetCurrentPoint(Strip).Position;
+            SetHover(!dragging && p.X >= Strip.ActualWidth * .7 && p.X < Strip.ActualWidth &&
+                p.Y >= 0 && p.Y < Strip.ActualHeight);
+            return;
+        }
         var point = e.GetCurrentPoint(ExitFocus).Position;
         SetHover(immersive && point.X >= 0 && point.X < ExitFocus.ActualWidth &&
             point.Y >= 0 && point.Y < ExitFocus.ActualHeight);
@@ -117,6 +124,8 @@ public sealed partial class MainWindow
         bool idle = Environment.TickCount64 - lastMove > 3000;
         Toolbar.Opacity = idle && !Rooms.IsDropDownOpen && Picker.Visibility == Visibility.Collapsed ? .52 : 1;
         bool reveal = hovering || Environment.TickCount64 < touchUntil;
+        StripActions.IsHitTestVisible = minimal && reveal;
+        StripActions.Opacity = minimal && reveal ? 1 : 0;
         ExitFocus.Visibility = ShowWhen(immersive);
         ExitFocus.Content = fullscreen ? "退出全屏" : "退出沉浸";
         ExitFocus.IsTabStop = ExitFocus.IsHitTestVisible = immersive && reveal;

@@ -146,6 +146,29 @@
      <TextBlock.RenderTransform><TranslateTransform x:Name="MiniShift"/></TextBlock.RenderTransform>
     </TextBlock>
    </Canvas>
+   <Grid x:Name="Grip" Background="Transparent" PointerPressed="BeginDrag" PointerMoved="MoveStrip"
+         PointerReleased="EndDrag" PointerCanceled="EndDrag" PointerCaptureLost="EndDrag" DoubleTapped="RestoreStrip"/>
+   <StackPanel x:Name="StripActions" Orientation="Horizontal" Spacing="6" Margin="0,0,12,0"
+               HorizontalAlignment="Right" VerticalAlignment="Center" Opacity="0" IsHitTestVisible="False">
+    <StackPanel.OpacityTransition><ScalarTransition Duration="0:0:0.15"/></StackPanel.OpacityTransition>
+    <StackPanel.Resources>
+     <Style TargetType="Button">
+      <Setter Property="Width" Value="44"/>
+      <Setter Property="Height" Value="44"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="CornerRadius" Value="22"/>
+      <Setter Property="Background" Value="#F31A2330"/>
+      <Setter Property="BorderBrush" Value="#48FFFFFF"/>
+     </Style>
+    </StackPanel.Resources>
+    <Button Click="ToggleMinimal" ToolTipService.ToolTip="返回普通模式 (F8)" AutomationProperties.Name="返回普通模式">
+     <FontIcon Glyph="&#xE923;" FontSize="16"/>
+    </Button>
+    <Button Click="CloseApp" ToolTipService.ToolTip="退出 SonoLyrics" AutomationProperties.Name="退出 SonoLyrics">
+     <Button.Resources><SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#D13438"/></Button.Resources>
+     <FontIcon Glyph="&#xE8BB;" FontSize="16"/>
+    </Button>
+   </StackPanel>
   </Grid>
   <Button x:Name="ExitFocus" Grid.Row="3" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="12" Height="44" Width="108" Opacity="0" IsHitTestVisible="False" Content="退出沉浸" Click="ExitFocusClick">
    <Button.OpacityTransition><ScalarTransition Duration="0:0:0.15"/></Button.OpacityTransition>

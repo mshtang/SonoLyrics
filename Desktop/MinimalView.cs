@@ -1,6 +1,7 @@
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Windows.Graphics;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
 
@@ -58,6 +59,65 @@ public sealed partial class MainWindow
             Math.Clamp(y, area.Y, area.Y + area.Height - height), width, height));
         ModeChanged();
         ScheduleCue();
+    }
+
+    private uint? dragPointer;
+    private PointInt32 dragStart;
+    private RectInt32 dragBounds;
+    private int edge;
+    private bool dragging;
+
+    private void CloseApp(object sender, RoutedEventArgs args) => Close();
+
+    private void RestoreStrip(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        if (e.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse)
+            ToggleMinimal(sender, e);
+    }
+
+    private PointInt32 ScreenPoint(PointerRoutedEventArgs e)
+    {
+        var p = e.GetCurrentPoint(Strip).Position;
+        return new(AppWindow.Position.X + Pixels(p.X), AppWindow.Position.Y + Pixels(p.Y));
+    }
+
+    private void BeginDrag(object sender, PointerRoutedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(Strip);
+        if (!point.Properties.IsLeftButtonPressed || dragPointer != null || !Grip.CapturePointer(e.Pointer)) return;
+        dragPointer = e.Pointer.PointerId;
+        dragStart = ScreenPoint(e);
+        dragBounds = new(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height);
+        edge = point.Position.X < 10 ? -1 : point.Position.X > Strip.ActualWidth - 10 ? 1 : 0;
+    }
+
+    private void MoveStrip(object sender, PointerRoutedEventArgs e)
+    {
+        if (dragPointer != e.Pointer.PointerId) return;
+        var point = ScreenPoint(e);
+        int dx = point.X - dragStart.X, dy = point.Y - dragStart.Y;
+        if (!dragging && Math.Max(Math.Abs(dx), Math.Abs(dy)) < Pixels(5)) return;
+        dragging = true;
+        touchUntil = 0;
+        SetHover(false);
+        var bounds = dragBounds;
+        if (edge == 0) AppWindow.Move(new(bounds.X + dx, bounds.Y + dy));
+        else
+        {
+            var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+            int width = Math.Min(area.Width, Math.Max(Pixels(360), bounds.Width + edge * dx));
+            if (edge < 0) bounds.X += bounds.Width - width;
+            bounds.Width = width;
+            AppWindow.MoveAndResize(bounds);
+        }
+    }
+
+    private void EndDrag(object sender, PointerRoutedEventArgs e)
+    {
+        if (dragPointer != e.Pointer.PointerId) return;
+        dragPointer = null;
+        dragging = false;
+        Grip.ReleasePointerCapture(e.Pointer);
     }
 
     private readonly Storyboard pan = new();
