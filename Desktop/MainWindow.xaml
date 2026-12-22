@@ -65,7 +65,7 @@
    </Button>
   </Grid>
   <Grid x:Name="Header" Grid.Row="2" Margin="26,16,26,12" ColumnDefinitions="Auto,*" ColumnSpacing="16">
-   <Grid x:Name="Sleeve" Width="76" Height="76" CornerRadius="11" Background="#19FFFFFF">
+   <Grid x:Name="Sleeve" Width="68" Height="68" CornerRadius="11" Background="#19FFFFFF">
     <Grid.Shadow><ThemeShadow/></Grid.Shadow>
     <FontIcon Glyph="&#xE8D6;" Foreground="#A1F2DA" FontSize="28"/>
     <Image x:Name="OldCover" Stretch="UniformToFill"/>
@@ -73,8 +73,9 @@
    </Grid>
    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
     <TextBlock x:Name="Song" FontSize="25" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="SonoLyrics"/>
-    <TextBlock x:Name="Artist" Opacity=".85" FontSize="16" TextTrimming="CharacterEllipsis"/>
-    <TextBlock x:Name="Album" Opacity=".6" FontSize="13" TextTrimming="CharacterEllipsis"/>
+    <TextBlock x:Name="Credits" FontSize="15" Opacity=".85" TextTrimming="CharacterEllipsis">
+     <Run x:Name="Artist"/><Run x:Name="Separator" Foreground="#99FFFFFF"/><Run x:Name="Album" FontStyle="Italic" Foreground="#C3FFFFFF"/>
+    </TextBlock>
    </StackPanel>
   </Grid>
   <Grid x:Name="Stage" Grid.Row="3">

@@ -76,17 +76,20 @@ public sealed partial class MainWindow
         LargeSleeve.Visibility = ShowWhen(Root.ActualHeight > 320);
         EmptySong.Visibility = ShowWhen(EmptySong.Text.Length > 0);
         EmptyArtist.Visibility = ShowWhen(EmptyArtist.Text.Length > 0);
-        Album.Visibility = ShowWhen(!Compact && Album.Text.Length > 0);
-        Artist.Visibility = ShowWhen(!Compact && Artist.Text.Length > 0);
+        Separator.Text = Artist.Text.Length > 0 && Album.Text.Length > 0 ? "  ·  " : "";
+        Credits.Visibility = ShowWhen(!Compact && (Artist.Text.Length > 0 || Album.Text.Length > 0));
+        var details = Artist.Text + Separator.Text + Album.Text;
+        if (!Equals(ToolTipService.GetToolTip(Credits), details))
+            ToolTipService.SetToolTip(Credits, details);
     }
 
     private void ResizeView()
     {
         UpdateChrome();
-        Sleeve.Width = Sleeve.Height = Compact ? 38 : 76;
+        Sleeve.Width = Sleeve.Height = Compact ? 38 : 68;
         Sleeve.Visibility = ShowWhen(Root.ActualWidth >= 310);
         LargeSleeve.Width = LargeSleeve.Height = Math.Clamp(Root.ActualHeight * .3, 70, 260);
-        Header.Margin = Compact ? new(18, 5, 18, 4) : new(26, 16, 26, 12);
+        Header.Margin = Compact ? new(18, 5, 18, 4) : new(26, 12, 26, 10);
         Header.ColumnSpacing = Compact ? 10 : 16;
         Footer.Padding = Compact ? new(18, 4, 18, 8) : new(26, 8, 26, 16);
         Song.FontSize = Compact ? 19 : 25;
