@@ -13,7 +13,7 @@ public sealed partial class MainWindow : Window
     private static readonly string Folder = Path.Combine(Environment.GetFolderPath(
         Environment.SpecialFolder.LocalApplicationData), "SonoLyrics");
     private static readonly string Settings = Path.Combine(Folder, "window.json");
-    private record Preferences(int Width, int Height, bool Pinned, string? RoomName, Appearance? Style = null);
+    private record Preferences(int Width, int Height, bool Pinned, string? RoomName, Appearance? Style = null, StripBounds? Strip = null);
     private readonly LyricsSession lyrics = new([], Folder);
     private readonly Playback playback;
     private readonly SonosSource sonos;
@@ -62,6 +62,7 @@ public sealed partial class MainWindow : Window
                 prefs = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(Settings)) ?? prefs;
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { }
+        stripBounds = prefs.Strip;
         style = prefs.Style ?? new();
         roomName = prefs.RoomName;
         Pin.IsChecked = presenter.IsAlwaysOnTop = prefs.Pinned;
@@ -92,11 +93,12 @@ public sealed partial class MainWindow : Window
 
     private void Save()
     {
-        var size = fullscreen || presenter.State != OverlappedPresenterState.Restored ? restoredSize : AppWindow.Size;
+        if (minimal) RememberStrip();
+        var size = minimal || fullscreen || presenter.State != OverlappedPresenterState.Restored ? restoredSize : AppWindow.Size;
         try
         {
             File.WriteAllText(Settings, JsonSerializer.Serialize(
-                new Preferences(size.Width, size.Height, presenter.IsAlwaysOnTop, roomName, style)));
+                new Preferences(size.Width, size.Height, presenter.IsAlwaysOnTop, roomName, style, stripBounds)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
@@ -217,7 +219,7 @@ public sealed partial class MainWindow : Window
         if (slowChecks && !sonos.EventsReady) nextPoll = Math.Min(nextPoll, lastPoll + 1500);
         if (!busy && now >= nextPoll) _ = Poll();
         var song = snapshot?.Track;
-        UpdatePicker(song);
+        if (!minimal) UpdatePicker(song);
         var result = song == null ? null : lyrics.Current;
         if (!ReferenceEquals(displayed, result))
         {

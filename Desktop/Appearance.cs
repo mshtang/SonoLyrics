@@ -23,7 +23,7 @@ public sealed partial class MainWindow
     private bool hovering;
     private long lastMove = Environment.TickCount64;
     private double LyricWidth => Root.ActualWidth * (fullscreen ? 2d / 3 : 1);
-    private bool Compact => Root.ActualHeight < 445 || Root.ActualWidth < 370;
+    private bool Compact => !minimal && (Root.ActualHeight < 445 || Root.ActualWidth < 370);
     private static Visibility ShowWhen(bool show) => show ? Visibility.Visible : Visibility.Collapsed;
 
     private void InitializeView()
@@ -39,7 +39,7 @@ public sealed partial class MainWindow
         Sleeve.Translation = new(0, 0, 16);
         AppWindow.Changed += (_, e) =>
         {
-            if (e.DidSizeChange && !fullscreen && presenter.State == OverlappedPresenterState.Restored)
+            if (e.DidSizeChange && !minimal && !fullscreen && presenter.State == OverlappedPresenterState.Restored)
                 restoredSize = AppWindow.Size;
         };
         Root.SizeChanged += (_, _) => ResizeView();
@@ -54,11 +54,13 @@ public sealed partial class MainWindow
             if (e.PointerDeviceType != PointerDeviceType.Mouse && immersive && Picker.Visibility == Visibility.Collapsed)
                 RevealByTouch();
         }), true);
+        Shortcut(VirtualKey.F8, () => ToggleMinimal(this, new()));
         Shortcut(VirtualKey.F9, () => ToggleFocusMode(this, new()));
         Shortcut(VirtualKey.F11, () => ToggleScreen(this, new()));
         Shortcut(VirtualKey.Escape, () =>
         {
             if (manualRevision != null) ClosePicker();
+            else if (minimal) ToggleMinimal(this, new());
             else if (fullscreen) ToggleScreen(this, new());
             else if (immersive) ToggleFocusMode(this, new());
         });
@@ -117,16 +119,19 @@ public sealed partial class MainWindow
         ExitFocus.Content = fullscreen ? "退出全屏" : "退出沉浸";
         ExitFocus.IsTabStop = ExitFocus.IsHitTestVisible = immersive && reveal;
         ExitFocus.Opacity = reveal ? 1 : 0;
-        DragArea.Visibility = ShowWhen(ExtendsContentIntoTitleBar && !fullscreen);
-        Toolbar.Visibility = ShowWhen(!immersive || Picker.Visibility == Visibility.Visible);
-        Footer.Visibility = ShowWhen(!immersive && Empty.Visibility == Visibility.Collapsed);
-        Header.Visibility = ShowWhen(!immersive && Empty.Visibility == Visibility.Collapsed);
+        DragArea.Visibility = ShowWhen(ExtendsContentIntoTitleBar && !fullscreen && !minimal);
+        Strip.Visibility = ShowWhen(minimal);
+        MiniButton.Visibility = ShowWhen(!Compact && mode == DisplayMode.Normal);
+        MiniMenu.Visibility = ShowWhen(Compact && mode == DisplayMode.Normal);
+        Toolbar.Visibility = ShowWhen(!minimal && (!immersive || Picker.Visibility == Visibility.Visible));
+        Footer.Visibility = ShowWhen(mode == DisplayMode.Normal && Empty.Visibility == Visibility.Collapsed);
+        Header.Visibility = ShowWhen(mode == DisplayMode.Normal && Empty.Visibility == Visibility.Collapsed);
         bool solo = fullscreen && Empty.Visibility == Visibility.Visible;
         ScreenInfo.Visibility = ShowWhen(fullscreen);
         Grid.SetColumnSpan(ScreenInfo, solo ? 3 : 1);
         Grid.SetColumn(Stage, fullscreen ? 1 : 0);
         Grid.SetColumnSpan(Stage, fullscreen ? 2 : 3);
-        Stage.Visibility = ShowWhen(!solo);
+        Stage.Visibility = ShowWhen(!minimal && !solo);
         if (fullscreen)
         {
             ScreenArtist.Text = Artist.Text;
@@ -151,6 +156,7 @@ public sealed partial class MainWindow
     private void ResizeView()
     {
         UpdateChrome();
+        if (minimal) return;
         Sleeve.Width = Sleeve.Height = Compact ? 38 : 68;
         Sleeve.Visibility = ShowWhen(Root.ActualWidth >= 310);
         LargeSleeve.Width = LargeSleeve.Height = Math.Clamp(Root.ActualHeight * .3, 70, 260);
@@ -167,6 +173,7 @@ public sealed partial class MainWindow
 
     private void ToggleFocusMode(object sender, RoutedEventArgs args)
     {
+        if (minimal) return;
         if (fullscreen)
         {
             beforeScreen = DisplayMode.Normal;
@@ -179,6 +186,7 @@ public sealed partial class MainWindow
 
     private void ToggleScreen(object sender, RoutedEventArgs args)
     {
+        if (minimal) return;
         if (!fullscreen) beforeScreen = mode;
         mode = fullscreen ? beforeScreen : DisplayMode.FullScreen;
         if (fullscreen) AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
