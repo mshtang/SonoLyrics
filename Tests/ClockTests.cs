@@ -4,6 +4,64 @@ public class ClockTests
 {
     static readonly Snapshot Start = new(new("A","A","A"), new("One","A","",60000), Transport.Playing, 0, 0);
 
+    [Theory]
+    [InlineData(43000, 43080, 47390, 53210, 56080, 58240, 60460)]
+    [InlineData(113000, 116980, 122640, 126030, 127900, 130270, 132360)]
+    public void WholeSecondSamplesNeverRewindDuringPlayback(int start, params int[] times)
+    {
+        var lines = times.Select(t => new Line(t, "line")).ToArray();
+        var sample = Start with { Track = Start.Track! with { DurationMs = 218181 } };
+        for (int phase = 0; phase < 1500; phase += 50)
+        {
+            var clock = new SyncClock();
+            long previous = 0;
+            int last = -1;
+            for (int elapsed = 0; elapsed <= 21000; elapsed += 50)
+            {
+                int now = start + phase + elapsed;
+                if (elapsed % 1550 == 0)
+                    clock.Sample(sample with { PositionMs = now / 1000 * 1000, SampleMs = now });
+                var index = clock.LineAt(lines, now);
+                Assert.InRange(index, last, last + 1);
+                long position = clock.Position(now)!.Value;
+                Assert.InRange(position, now - 1000, now);
+                if (elapsed > 0) Assert.InRange(position - previous, 0, 100);
+                previous = position;
+                last = index;
+            }
+            Assert.Equal(lines.Length - 1, last);
+        }
+    }
+
+    [Fact]
+    public void WholeSecondCorrectionDoesNotMaskSeekPauseOrRestart()
+    {
+        var clock = new SyncClock();
+        clock.Sample(Start with { PositionMs = 47000 });
+        clock.Sample(Start with { SampleMs = 1550, PositionMs = 48000 });
+        Assert.Equal(48500, clock.Position(1550));
+        Assert.Equal(48545, clock.Position(1600));
+        clock.Sample(Start with { SampleMs = 3100, PositionMs = 47000 });
+        Assert.Equal(47000, clock.Position(3100));
+        clock.Sample(Start with { SampleMs = 4600, PositionMs = 49000 }, seek: true);
+        Assert.Equal(49000, clock.Position(4600));
+        clock.Sample(Start with { SampleMs = 6150, PositionMs = 50000, State = Transport.Paused });
+        Assert.Equal(50000, clock.Position(8000));
+        clock.Sample(Start with { SampleMs = 8200, PositionMs = 50000 });
+        Assert.Equal(50000, clock.Position(8200));
+    }
+
+    [Fact]
+    public void LateSampleCannotUndoAnAlreadyRenderedLine()
+    {
+        var clock = new SyncClock();
+        clock.Sample(Start with { PositionMs = 47000 });
+        Assert.Equal(48540, clock.Position(1540));
+        clock.Sample(Start with { SampleMs = 1550, PositionMs = 48000 });
+        Assert.Equal(48540, clock.Position(1550));
+        Assert.Equal(48545, clock.Position(1600));
+    }
+
     [Fact]
     public void DriftReplayDisconnectAndRecovery()
     {

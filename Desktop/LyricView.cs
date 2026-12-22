@@ -95,7 +95,7 @@ public sealed partial class MainWindow
             foreach (var line in lines)
             {
                 var original = new TextBlock { Text = line.Text, TextWrapping = TextWrapping.Wrap,
-                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = white };
+                    FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = white };
                 var translation = new TextBlock { Text = line.Translation ?? "", TextWrapping = TextWrapping.Wrap,
                     Opacity = .8, Foreground = white };
                 var content = new StackPanel { Spacing = 4, Children = { original, translation } };
@@ -103,6 +103,8 @@ public sealed partial class MainWindow
                 var group = new Grid { Children = { content, soft },
                     ScaleTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(320) },
                     OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(270) } };
+                group.SizeChanged += static (sender, e) =>
+                    ((Grid)sender).CenterPoint = new(0, (float)e.NewSize.Height / 2, 0);
                 rows.Add(new(group, content, original, translation, soft));
                 Lines.Children.Add(group);
             }
@@ -122,7 +124,16 @@ public sealed partial class MainWindow
             plain.FontSize = FontSizeForView * .77;
             plain.LineHeight = plain.FontSize * 1.65;
         }
-        for (int i = 0; i < rows.Count; i++) StyleLine(i);
+        // Measure once at full size. Changing font metrics when the cursor moves can
+        // wrap a line and displace everything below it before scrolling even starts.
+        for (int i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            row.Original.FontSize = FontSizeForView;
+            row.Translation.FontSize = Math.Clamp(style.TranslationSize, 14, 26) * (Compact ? .86 : 1);
+            row.Translation.Visibility = ShowWhen(style.Translate && row.Translation.Text.Length > 0);
+            StyleLine(i);
+        }
     }
 
     private void StyleLine(int index)
@@ -130,11 +141,7 @@ public sealed partial class MainWindow
         var row = rows[index];
         int distance = Math.Abs(index - highlighted);
         bool current = distance == 0 && !browsing;
-        row.Original.FontSize = FontSizeForView * (current ? 1 : .86);
-        row.Original.FontWeight = current ? Microsoft.UI.Text.FontWeights.Bold : Microsoft.UI.Text.FontWeights.SemiBold;
-        row.Translation.FontSize = Math.Clamp(style.TranslationSize, 14, 26) * (Compact ? .86 : 1) * (current ? 1 : .91);
-        row.Translation.Visibility = ShowWhen(style.Translate && row.Translation.Text.Length > 0);
-        float scale = current ? 1 : .95f;
+        float scale = current ? 1 : .82f;
         row.Group.Scale = new Vector3(scale, scale, 1);
         row.Group.Opacity = browsing || snapshot?.PositionMs == null ? .85 :
             current ? 1 : distance <= 1 ? .57 : .33;
@@ -149,9 +156,10 @@ public sealed partial class MainWindow
         highlighted = index;
         syllable = -1;
         if (browsing) return;
-        foreach (int center in new[] { previous, index })
-            for (int i = Math.Max(0, center - 1); i <= Math.Min(rows.Count - 1, center + 1); i++)
-                StyleLine(i);
+        for (int i = Math.Max(0, previous - 1); i <= Math.Min(rows.Count - 1, previous + 1); i++)
+            StyleLine(i);
+        for (int i = Math.Max(0, index - 1); i <= Math.Min(rows.Count - 1, index + 1); i++)
+            if (Math.Abs(i - previous) > 1) StyleLine(i);
         Center(smooth);
     }
 

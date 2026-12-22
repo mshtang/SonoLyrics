@@ -90,6 +90,7 @@ public sealed partial class MainWindow
         Center(false);
         await Capture("compact");
         await CheckToolbar();
+        await CheckLineStability();
         State.Text = "纯文本  ·  模拟";
         ShowLyrics(new(Status.Plain, Text: "一只船越过了灯塔\n一封信还在路上\n\n海浪推着早班的渡轮\n从窗前缓缓经过"));
         await Capture("plain");
@@ -107,6 +108,31 @@ public sealed partial class MainWindow
         State.Text = Message.Text = "断线重连中…";
         await Capture("offline");
         Close();
+    }
+
+    private async Task CheckLineStability()
+    {
+        // The middle line wraps at the active font size in the compact window.
+        style = new(Size: 32);
+        ShowLyrics(new(Status.Synced, "模拟", [
+            new(47390, "一二三四五六七八九十甲"),
+            new(53210, "一二三四五六七八九十甲乙"),
+            new(56080, "一二三四五六七"),
+            new(58240, "一二三四五六")
+        ]));
+        SetCurrent(0, false);
+        await Task.Delay(450);
+        var offsets = rows.Select(r => r.Group.ActualOffset.Y).ToArray();
+        for (int i = 1; i < rows.Count; i++)
+        {
+            SetCurrent(i, true);
+            await Task.Delay(550);
+            if (!offsets.SequenceEqual(rows.Select(r => r.Group.ActualOffset.Y)))
+                throw new InvalidOperationException("Highlighting reflowed the lyric stack");
+            if (Math.Abs(Scroll.VerticalOffset - targetOffset) > 2)
+                throw new InvalidOperationException("Current line drifted after wrapping");
+        }
+        style = new(Translate: true);
     }
 
     private async Task CheckToolbar()

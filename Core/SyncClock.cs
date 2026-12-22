@@ -4,24 +4,52 @@ public sealed class SyncClock(int intervalMs = 1500)
 {
     private Snapshot? anchor;
     private double correction;
+    private double correctionMs = intervalMs;
+    private long? lastFrame;
+    private long lastFrameAt;
+    private bool limitFrames;
 
     public void Sample(Snapshot next, bool seek = false)
     {
-        var old = Position(next.SampleMs);
+        var old = Estimate(next.SampleMs);
         var delta = (old - next.PositionMs) ?? 0;
-        correction = !seek && anchor?.State == Transport.Playing && next.State == Transport.Playing
+        bool continuous = !seek && anchor?.State == Transport.Playing && next.State == Transport.Playing
             && anchor.Room.Id == next.Room.Id && anchor.Track?.Key == next.Track?.Key
-            && next.SampleMs - anchor.SampleMs <= 2 * intervalMs && Math.Abs(delta) < 500
-            ? delta : 0;
+            && next.SampleMs > anchor.SampleMs && next.SampleMs - anchor.SampleMs <= 2L * intervalMs;
+        // Sonos RelTime advances in whole seconds. A 1.5 s poll commonly sees alternating
+        // 1 s and 2 s steps. Carry the estimate across polls and ease the residual gradually.
+        bool quantized = continuous && anchor!.PositionMs is long prior && next.PositionMs is long current
+            && prior % 1000 == 0 && current % 1000 == 0 && current >= prior;
+        correctionMs = quantized ? 4d * intervalMs : intervalMs;
+        bool smooth = continuous && (quantized ? Math.Abs(delta) <= 1000 : Math.Abs(delta) < 500);
+        // Bound the sample correction to half a device tick. The display also
+        // limits frame-to-frame movement when that bound forces a correction.
+        correction = smooth ? Math.Clamp(delta, -500, 500) : 0;
+        limitFrames = smooth && quantized;
+        if (!limitFrames) lastFrame = null;
         anchor = next;
     }
 
     public long? Position(long nowMs)
     {
+        var estimate = Estimate(nowMs);
+        if (limitFrames && estimate is long value && lastFrame is long previous && nowMs >= lastFrameAt)
+        {
+            // Never undo a visible line. Catch up at most 20% faster than playback.
+            long elapsed = nowMs - lastFrameAt;
+            estimate = Math.Clamp(value, previous, previous + elapsed + elapsed / 5);
+        }
+        lastFrameAt = nowMs;
+        lastFrame = anchor?.State == Transport.Playing ? estimate : null;
+        return estimate;
+    }
+
+    private long? Estimate(long nowMs)
+    {
         if (anchor?.PositionMs is not long position || anchor.State == Transport.Idle) return null;
         if (anchor.State == Transport.Paused) return position;
         var elapsed = Math.Clamp(nowMs - anchor.SampleMs, 0, 2L * intervalMs);
-        var estimate = position + elapsed + correction * Math.Max(0, 1 - elapsed / (double)intervalMs);
+        var estimate = position + elapsed + correction * Math.Max(0, 1 - elapsed / correctionMs);
         return (long)Math.Clamp(estimate, 0, anchor.Track?.DurationMs ?? int.MaxValue);
     }
 
