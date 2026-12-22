@@ -51,7 +51,6 @@ public sealed partial class MainWindow
         await Task.Delay(500);
         ToggleFocusMode(this, new());
         await Task.Delay(350);
-        ExitFocus.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
         await Capture("immersive");
         ToggleFocusMode(this, new());
         ToggleScreen(this, new());

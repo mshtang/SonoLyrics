@@ -114,7 +114,9 @@
    <TextBlock Grid.Row="1" Grid.Column="1" x:Name="State" FontSize="12" Foreground="#B6DBD6" Margin="8,0" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
    <TextBlock Grid.Row="1" Grid.Column="2" x:Name="Duration" FontSize="12" Opacity=".8"/>
   </Grid>
-  <Button x:Name="ExitFocus" Grid.Row="3" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="12" Visibility="Collapsed" Content="退出沉浸" Click="ToggleFocusMode"/>
+  <Button x:Name="ExitFocus" Grid.Row="3" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="12" Height="44" Width="108" Opacity="0" IsHitTestVisible="False" Content="退出沉浸" Click="ExitFocusClick">
+   <Button.OpacityTransition><ScalarTransition Duration="0:0:0.15"/></Button.OpacityTransition>
+  </Button>
   <Grid Grid.Row="2" Grid.RowSpan="3" x:Name="Picker" Visibility="Collapsed" Background="#F9121F29" Margin="10" CornerRadius="16"
         Padding="16,16" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="8">
    <Grid ColumnDefinitions="*,Auto">

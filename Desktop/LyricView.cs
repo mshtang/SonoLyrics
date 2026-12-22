@@ -40,10 +40,7 @@ public sealed partial class MainWindow
         }
         Scroll.Content = Lines;
         Scroll.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler((_, _) => Browse()), true);
-        Scroll.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, e) =>
-        {
-            if (e.Pointer.PointerDeviceType != Microsoft.UI.Input.PointerDeviceType.Mouse) Browse();
-        }), true);
+        Scroll.DirectManipulationStarted += (_, _) => Browse();
         Scroll.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((_, e) =>
         {
             if (e.Key is VirtualKey.Up or VirtualKey.Down or VirtualKey.PageDown or VirtualKey.PageUp

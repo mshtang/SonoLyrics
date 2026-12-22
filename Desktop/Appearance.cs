@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Animation;
 using Windows.System;
+using Microsoft.UI.Input;
 using Windows.Graphics;
 
 namespace SonoLyrics;
@@ -18,6 +19,8 @@ public sealed partial class MainWindow
     private bool fullscreen => mode == DisplayMode.FullScreen;
     private bool immersive => mode is DisplayMode.Immersive or DisplayMode.FullScreen;
     private SizeInt32 restoredSize = new(510, 680);
+    private long touchUntil;
+    private bool hovering;
     private long lastMove = Environment.TickCount64;
     private bool Compact => Root.ActualHeight < 445 || Root.ActualWidth < 370;
     private static Visibility ShowWhen(bool show) => show ? Visibility.Visible : Visibility.Collapsed;
@@ -40,12 +43,16 @@ public sealed partial class MainWindow
         };
         Root.SizeChanged += (_, _) => ResizeView();
         Scroll.SizeChanged += (_, _) => DispatcherQueue.TryEnqueue(() => Center(false));
-        Root.PointerMoved += (_, _) =>
+        Root.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(TrackPointer), true);
+        Root.PointerExited += (_, e) =>
         {
-            lastMove = Environment.TickCount64;
-            UpdateChrome();
+            if (ReferenceEquals(e.OriginalSource, Root)) SetHover(false);
         };
-        Root.PointerExited += (_, e) => { if (ReferenceEquals(e.OriginalSource, Root)) lastMove = Environment.TickCount64; };
+        Root.AddHandler(UIElement.TappedEvent, new TappedEventHandler((_, e) =>
+        {
+            if (e.PointerDeviceType != PointerDeviceType.Mouse && immersive && Picker.Visibility == Visibility.Collapsed)
+                RevealByTouch();
+        }), true);
         Shortcut(VirtualKey.F9, () => ToggleFocusMode(this, new()));
         Shortcut(VirtualKey.F11, () => ToggleScreen(this, new()));
         Shortcut(VirtualKey.Escape, () =>
@@ -64,11 +71,51 @@ public sealed partial class MainWindow
         Root.KeyboardAccelerators.Add(shortcut);
     }
 
+    private void TrackPointer(object sender, PointerRoutedEventArgs e)
+    {
+        if (e.Pointer.PointerDeviceType != PointerDeviceType.Mouse) return;
+        lastMove = Environment.TickCount64;
+        var point = e.GetCurrentPoint(ExitFocus).Position;
+        SetHover(immersive && point.X >= 0 && point.X < ExitFocus.ActualWidth &&
+            point.Y >= 0 && point.Y < ExitFocus.ActualHeight);
+    }
+
+    private void SetHover(bool value)
+    {
+        if (hovering == value) return;
+        hovering = value;
+        UpdateChrome();
+    }
+
+    private void RevealByTouch()
+    {
+        touchUntil = Environment.TickCount64 + 5000;
+        UpdateChrome();
+    }
+
+    private void ModeChanged()
+    {
+        hovering = false;
+        touchUntil = 0;
+        lastMove = Environment.TickCount64;
+        ResizeView();
+    }
+
+    private void ExitFocusClick(object sender, RoutedEventArgs args)
+    {
+        if (fullscreen) ToggleScreen(sender, args);
+        else ToggleFocusMode(sender, args);
+    }
+
     private void UpdateChrome()
     {
         bool idle = Environment.TickCount64 - lastMove > 3000;
         Toolbar.Opacity = idle && !Rooms.IsDropDownOpen && Picker.Visibility == Visibility.Collapsed ? .52 : 1;
-        ExitFocus.Visibility = ShowWhen(immersive && !idle);
+        bool reveal = hovering || Environment.TickCount64 < touchUntil;
+        ExitFocus.Visibility = ShowWhen(immersive);
+        ExitFocus.Content = fullscreen ? "退出全屏" : "退出沉浸";
+        ExitFocus.IsTabStop = ExitFocus.IsHitTestVisible = immersive && reveal;
+        ExitFocus.Opacity = reveal ? 1 : 0;
         DragArea.Visibility = ShowWhen(ExtendsContentIntoTitleBar && !fullscreen);
         Toolbar.Visibility = ShowWhen(!immersive || Picker.Visibility == Visibility.Visible);
         Footer.Visibility = ShowWhen(!immersive && Empty.Visibility == Visibility.Collapsed);
@@ -109,8 +156,7 @@ public sealed partial class MainWindow
             return;
         }
         mode = immersive ? DisplayMode.Normal : DisplayMode.Immersive;
-        lastMove = Environment.TickCount64;
-        ResizeView();
+        ModeChanged();
     }
 
     private void ToggleScreen(object sender, RoutedEventArgs args)
@@ -119,8 +165,7 @@ public sealed partial class MainWindow
         mode = fullscreen ? beforeScreen : DisplayMode.FullScreen;
         if (fullscreen) AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
         else AppWindow.SetPresenter(presenter);
-        lastMove = Environment.TickCount64;
-        ResizeView();
+        ModeChanged();
     }
 
     private async void OpenAbout(object sender, RoutedEventArgs args) => await ShowAboutAsync();
