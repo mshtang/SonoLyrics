@@ -33,7 +33,6 @@
   </Grid>
   <Grid x:Name="Toolbar" Grid.Row="1" Margin="14,2,14,0" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto">
    <Grid.OpacityTransition><ScalarTransition Duration="0:0:0.25"/></Grid.OpacityTransition>
-   <FontIcon Glyph="&#xE767;" FontSize="14" Margin="7,0,0,0" Foreground="#A1F2DA"/>
    <ComboBox Grid.Column="1" x:Name="Rooms" MinWidth="0" MaxWidth="220" Background="Transparent" BorderThickness="0"
      HorizontalAlignment="Left" PlaceholderText="选择房间" SelectionChanged="ChooseRoom" AutomationProperties.Name="房间"/>
    <ToggleButton Grid.Column="2" x:Name="Pin" Click="TogglePin" Style="{StaticResource Tool}"
