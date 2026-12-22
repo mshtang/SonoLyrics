@@ -40,6 +40,7 @@ public sealed partial class MainWindow
         if (Math.Abs(Scroll.VerticalOffset - targetOffset) > 2)
             throw new InvalidOperationException("Animated scroll missed the current line");
         await Capture("synced");
+        await CheckToolbar();
         UpdateTiming(68000);
         Browse();
         Scroll.ChangeView(null, 80, null, true);
@@ -88,6 +89,7 @@ public sealed partial class MainWindow
         SetCurrent(2, false);
         Center(false);
         await Capture("compact");
+        await CheckToolbar();
         State.Text = "纯文本  ·  模拟";
         ShowLyrics(new(Status.Plain, Text: "一只船越过了灯塔\n一封信还在路上\n\n海浪推着早班的渡轮\n从窗前缓缓经过"));
         await Capture("plain");
@@ -105,6 +107,26 @@ public sealed partial class MainWindow
         State.Text = Message.Text = "断线重连中…";
         await Capture("offline");
         Close();
+    }
+
+    private async Task CheckToolbar()
+    {
+        if (Microsoft.UI.Xaml.Controls.ToolTipService.GetToolTip(Root) != null ||
+            Toolbar.Children.OfType<Microsoft.UI.Xaml.Controls.Primitives.ButtonBase>()
+                .Any(button => button.CornerRadius != new Microsoft.UI.Xaml.CornerRadius(8)))
+            throw new InvalidOperationException("Unexpected root tooltip or toolbar radius");
+
+        var menu = SettingsButton.Flyout;
+        menu.ShowAt(SettingsButton);
+        await Task.Delay(400);
+        var popup = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot)
+            .Select(p => p.Child).OfType<Microsoft.UI.Xaml.Controls.MenuFlyoutPresenter>().Single();
+        var point = popup.TransformToVisual(null).TransformPoint(default);
+        if (point.X < 0 || point.Y < 0 || point.X + popup.ActualWidth > Root.ActualWidth + 1 ||
+            point.Y + popup.ActualHeight > Root.ActualHeight + 1)
+            throw new InvalidOperationException("Settings menu outside window");
+        menu.Hide();
+        await Task.Delay(200);
     }
 
     // A small synthetic sunset exercises the artwork decoder without contacting a music service.
