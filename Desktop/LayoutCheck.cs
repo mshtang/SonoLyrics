@@ -52,12 +52,31 @@ public sealed partial class MainWindow
         ToggleFocusMode(this, new());
         await Task.Delay(350);
         await Capture("immersive");
+        RevealByTouch();
+        if (!ExitFocus.IsHitTestVisible || browsing || touchUntil - Environment.TickCount64 < 4900)
+            throw new InvalidOperationException("Touch reveal interrupted playback or timing");
+        touchUntil = Environment.TickCount64;
+        UpdateChrome();
+        if (ExitFocus.IsHitTestVisible) throw new InvalidOperationException("Touch reveal did not expire");
         ToggleFocusMode(this, new());
+        clock.Sample(snapshot with { State = Transport.Paused, SampleMs = Environment.TickCount64 }, seek: true);
+        ScheduleCue();
         ToggleScreen(this, new());
         await Task.Delay(450);
+        await Capture("fullscreen");
+        if (Math.Abs(Stage.ActualWidth - Root.ActualWidth * 2 / 3) > 2)
+            throw new InvalidOperationException("Fullscreen column width");
         ToggleScreen(this, new());
         await Task.Delay(450);
         if (!presenter.IsAlwaysOnTop || immersive) throw new InvalidOperationException("Presenter restore failed");
+        await CheckStrip();
+        ToggleFocusMode(this, new());
+        ToggleScreen(this, new());
+        await Task.Delay(350);
+        ExitFocusClick(this, new());
+        await Task.Delay(350);
+        if (mode != DisplayMode.Immersive) throw new InvalidOperationException("Lost prior mode");
+        ToggleFocusMode(this, new());
         var song = new Track("海边的信 (Live)", "示例歌手", "海岸音乐会", 192000);
         snapshot = snapshot with { Track = song };
         Candidate[] candidates = [
@@ -100,6 +119,14 @@ public sealed partial class MainWindow
         Message.Text = "暂无歌词";
         ShowLyrics(new(Status.Missing));
         await Capture("missing");
+        ToggleScreen(this, new());
+        await Task.Delay(450);
+        await Capture("fullscreen-missing");
+        if (Stage.Visibility == Microsoft.UI.Xaml.Visibility.Visible ||
+            Microsoft.UI.Xaml.Controls.Grid.GetColumnSpan(ScreenInfo) != 3)
+            throw new InvalidOperationException("Missing lyrics should show artwork alone");
+        ToggleScreen(this, new());
+        await Task.Delay(450);
         EmptySong.Text = "SonoLyrics";
         EmptyArtist.Text = "";
         Cover.Source = LargeCover.Source = null;
@@ -110,6 +137,53 @@ public sealed partial class MainWindow
         await Capture("offline");
         await CheckCueTimer();
         Close();
+    }
+
+    private async Task CheckStrip()
+    {
+        var size = AppWindow.Size;
+        var origin = AppWindow.Position;
+        presenter.IsAlwaysOnTop = false;
+        ToggleMinimal(this, new());
+        await Task.Delay(500);
+        await Capture("minimal");
+        if (MiniLine.Text != displayed!.Lines![3].Text || MiniLine.TextHighlighters.Count != 1 ||
+            Root.ActualHeight > 100 || !minimal)
+            throw new InvalidOperationException("Strip line, highlight or height mismatch");
+        var offset = MiniLine.TransformToVisual(Root).TransformPoint(default);
+        SetHover(true);
+        await Capture("minimal-actions");
+        if (!StripActions.IsHitTestVisible || MiniLine.TransformToVisual(Root).TransformPoint(default) != offset)
+            throw new InvalidOperationException("Strip controls moved lyrics");
+        SetHover(false);
+        AppWindow.Resize(new(Pixels(360), AppWindow.Size.Height));
+        await Task.Delay(300);
+        if (MiniLine.TransformToVisual(Root).TransformPoint(default).X < 0)
+            throw new InvalidOperationException("Strip clipped short lyric");
+        clock.Sample(snapshot! with { SampleMs = Environment.TickCount64, PositionMs = 41000 }, seek: true);
+        ScheduleCue();
+        await Task.Delay(300);
+        if (MiniLine.FontSize != 18 || pan.Children.Count != 1)
+            throw new InvalidOperationException("Long line was not fitted and animated");
+        clock.Sample(snapshot! with { SampleMs = Environment.TickCount64, PositionMs = 68000, State = Transport.Paused }, seek: true);
+        ScheduleCue();
+        ToggleMinimal(this, new());
+        await Task.Delay(400);
+        if (mode != DisplayMode.Normal || presenter.IsAlwaysOnTop || !AppWindow.Size.Equals(size) ||
+            !AppWindow.Position.Equals(origin)) throw new InvalidOperationException("Strip restore failed");
+        presenter.Maximize();
+        await Task.Delay(400);
+        ToggleMinimal(this, new());
+        await Task.Delay(400);
+        if (Math.Abs(AppWindow.Size.Width - Pixels(360)) > 1)
+            throw new InvalidOperationException("Lost strip width");
+        ToggleMinimal(this, new());
+        await Task.Delay(400);
+        if (presenter.State != Microsoft.UI.Windowing.OverlappedPresenterState.Maximized)
+            throw new InvalidOperationException("Maximized restore failed");
+        presenter.Restore();
+        await Task.Delay(400);
+        presenter.IsAlwaysOnTop = true;
     }
 
     private async Task CheckInterlude()

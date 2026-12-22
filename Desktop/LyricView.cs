@@ -84,6 +84,7 @@ public sealed partial class MainWindow
         browsing = false;
         Follow.Visibility = Visibility.Collapsed;
         UpdateInterlude(null);
+        stripLayout = null;
         displayed = value;
         rows.Clear();
         if (Lines.Children.Count != 0)
@@ -169,7 +170,7 @@ public sealed partial class MainWindow
         if (previous >= 0) rows[previous].Original.TextHighlighters.Clear();
         highlighted = index;
         syllable = -1;
-        if (browsing) return;
+        if (browsing || minimal) return;
         for (int i = Math.Max(0, previous - 1); i <= Math.Min(rows.Count - 1, previous + 1); i++)
             StyleLine(i);
         for (int i = Math.Max(0, index - 1); i <= Math.Min(rows.Count - 1, index + 1); i++)

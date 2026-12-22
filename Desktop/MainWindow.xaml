@@ -161,10 +161,10 @@
       <Setter Property="BorderBrush" Value="#48FFFFFF"/>
      </Style>
     </StackPanel.Resources>
-    <Button Click="ToggleMinimal" ToolTipService.ToolTip="返回普通模式 (F8)" AutomationProperties.Name="返回普通模式">
+    <Button x:Name="RestoreButton" Click="ToggleMinimal" ToolTipService.ToolTip="返回普通模式 (F8)" AutomationProperties.Name="返回普通模式">
      <FontIcon Glyph="&#xE923;" FontSize="16"/>
     </Button>
-    <Button Click="CloseApp" ToolTipService.ToolTip="退出 SonoLyrics" AutomationProperties.Name="退出 SonoLyrics">
+    <Button x:Name="QuitButton" Click="CloseApp" ToolTipService.ToolTip="退出 SonoLyrics" AutomationProperties.Name="退出 SonoLyrics">
      <Button.Resources><SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#D13438"/></Button.Resources>
      <FontIcon Glyph="&#xE8BB;" FontSize="16"/>
     </Button>

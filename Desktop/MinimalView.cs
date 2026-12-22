@@ -27,6 +27,8 @@ public sealed partial class MainWindow
         if (minimal)
         {
             pan.Stop();
+            syllable = -1;
+            if (highlighted >= 0) rows[highlighted].Original.TextHighlighters.Clear();
             RememberStrip();
             AppWindow.SetPresenter(presenter);
             AppWindow.MoveAndResize(previousWindow);
@@ -44,6 +46,8 @@ public sealed partial class MainWindow
         if (wasMaximized) presenter.Restore();
         previousWindow = new(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height);
         restoredSize = AppWindow.Size;
+        syllable = -1;
+        UpdateInterlude(null);
         mode = DisplayMode.Minimal;
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
         int width = Math.Min((int)(area.Width * .9), Pixels(Math.Clamp(stripBounds?.Width ?? 760, 360, 4096)));
@@ -98,7 +102,7 @@ public sealed partial class MainWindow
         int dx = point.X - dragStart.X, dy = point.Y - dragStart.Y;
         if (!dragging && Math.Max(Math.Abs(dx), Math.Abs(dy)) < Pixels(5)) return;
         dragging = true;
-        touchUntil = 0;
+        if (touchUntil > 0) { touchUntil = 0; UpdateChrome(); }
         SetHover(false);
         var bounds = dragBounds;
         if (edge == 0) AppWindow.Move(new(bounds.X + dx, bounds.Y + dy));
@@ -162,9 +166,10 @@ public sealed partial class MainWindow
         if (index >= 0 && lines != null)
         {
             var line = lines[index];
-            elapsed = position!.Value - line.StartMs;
-            duration = (line.EndMs ?? (index + 1 < lines.Length ? lines[index + 1].StartMs :
-                line.StartMs + (int)duration)) - line.StartMs;
+            elapsed = Math.Max(0, position!.Value - line.StartMs);
+            long end = LyricCursor.GapStart(lines, index) ?? line.EndMs ??
+                (index + 1 < lines.Length ? lines[index + 1].StartMs : line.StartMs + (long)duration);
+            duration = end - line.StartMs;
         }
         duration = Math.Max(500, duration - 500);
         MiniShift.X = -overflow * Math.Clamp(elapsed / duration, 0, 1);

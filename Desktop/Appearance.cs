@@ -85,8 +85,9 @@ public sealed partial class MainWindow
                 p.Y >= 0 && p.Y < Strip.ActualHeight);
             return;
         }
+        if (!immersive) return;
         var point = e.GetCurrentPoint(ExitFocus).Position;
-        SetHover(immersive && point.X >= 0 && point.X < ExitFocus.ActualWidth &&
+        SetHover(point.X >= 0 && point.X < ExitFocus.ActualWidth &&
             point.Y >= 0 && point.Y < ExitFocus.ActualHeight);
     }
 
@@ -106,7 +107,6 @@ public sealed partial class MainWindow
     private void ModeChanged()
     {
         stripLayout = null;
-        syllable = -1;
         hovering = false;
         touchUntil = 0;
         lastMove = Environment.TickCount64;
@@ -124,6 +124,7 @@ public sealed partial class MainWindow
         bool idle = Environment.TickCount64 - lastMove > 3000;
         Toolbar.Opacity = idle && !Rooms.IsDropDownOpen && Picker.Visibility == Visibility.Collapsed ? .52 : 1;
         bool reveal = hovering || Environment.TickCount64 < touchUntil;
+        RestoreButton.IsTabStop = QuitButton.IsTabStop = minimal && reveal;
         StripActions.IsHitTestVisible = minimal && reveal;
         StripActions.Opacity = minimal && reveal ? 1 : 0;
         ExitFocus.Visibility = ShowWhen(immersive);

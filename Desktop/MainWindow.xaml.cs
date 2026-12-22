@@ -52,7 +52,15 @@ public sealed partial class MainWindow : Window
         InitializeView();
         cueTimer.Tick += (_, _) => ScheduleCue();
 #if LAYOUT_CHECK
-        Root.Loaded += async (_, _) => await CaptureLayouts();
+        Root.Loaded += async (_, _) =>
+        {
+            try { await CaptureLayouts(); }
+            catch (Exception error)
+            {
+                File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "layout-error.txt"), error.ToString());
+                Environment.Exit(1);
+            }
+        };
         return;
 #else
         Preferences prefs = new(510, 680, true, null);
