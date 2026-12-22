@@ -13,7 +13,10 @@ public sealed partial class MainWindow
     private record Appearance(int Size = 30, int TranslationSize = 18, bool Translate = false,
         bool Colors = true, bool Karaoke = true, bool Soften = false);
     private Appearance style = new();
-    private bool immersive, fullscreen, focusBeforeScreen;
+    private enum DisplayMode { Normal, Immersive, FullScreen, Minimal }
+    private DisplayMode mode, beforeScreen;
+    private bool fullscreen => mode == DisplayMode.FullScreen;
+    private bool immersive => mode is DisplayMode.Immersive or DisplayMode.FullScreen;
     private SizeInt32 restoredSize = new(510, 680);
     private long lastMove = Environment.TickCount64;
     private bool Compact => Root.ActualHeight < 445 || Root.ActualWidth < 370;
@@ -98,20 +101,19 @@ public sealed partial class MainWindow
     {
         if (fullscreen)
         {
-            focusBeforeScreen = false;
+            beforeScreen = DisplayMode.Normal;
             ToggleScreen(sender, args);
             return;
         }
-        immersive = !immersive;
+        mode = immersive ? DisplayMode.Normal : DisplayMode.Immersive;
         lastMove = Environment.TickCount64;
         ResizeView();
     }
 
     private void ToggleScreen(object sender, RoutedEventArgs args)
     {
-        fullscreen = !fullscreen;
-        if (fullscreen) focusBeforeScreen = immersive;
-        immersive = fullscreen || focusBeforeScreen;
+        if (!fullscreen) beforeScreen = mode;
+        mode = fullscreen ? beforeScreen : DisplayMode.FullScreen;
         if (fullscreen) AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
         else AppWindow.SetPresenter(presenter);
         lastMove = Environment.TickCount64;
