@@ -214,15 +214,10 @@ public sealed partial class MainWindow : Window
         {
             foreach (var line in lines)
             {
-                var block = new StackPanel { Spacing = 3 };
                 var label = new TextBlock { Text = line.Text, TextWrapping = TextWrapping.Wrap,
                     FontSize = 21, Foreground = normal };
                 labels.Add(label);
-                block.Children.Add(label);
-                if (line.Translation != null)
-                    block.Children.Add(new TextBlock { Text = line.Translation, FontSize = 15,
-                        TextWrapping = TextWrapping.Wrap, Foreground = normal });
-                Lines.Children.Add(block);
+                Lines.Children.Add(label);
             }
         }
         else if (value?.Text is string text)
