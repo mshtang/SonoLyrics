@@ -248,6 +248,7 @@ public sealed partial class MainWindow : Window
         UpdateChrome();
         if (lyrics.Pending != null) kind = "选择歌词";
         Message.Text = song == null ? status : kind;
+        RenderStrip(position);
         State.Text = song == null ? status : string.Join("  ·  ",
             new[] { status == "正在播放" ? null : status, kind, result?.Source }.Where(s => !string.IsNullOrEmpty(s)));
         Time.Text = song == null ? "" : Format(position);

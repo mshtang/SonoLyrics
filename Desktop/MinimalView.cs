@@ -1,6 +1,8 @@
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Windows.Graphics;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Animation;
 
 namespace SonoLyrics;
 
@@ -23,6 +25,7 @@ public sealed partial class MainWindow
     {
         if (minimal)
         {
+            pan.Stop();
             RememberStrip();
             AppWindow.SetPresenter(presenter);
             AppWindow.MoveAndResize(previousWindow);
@@ -53,7 +56,63 @@ public sealed partial class MainWindow
         AppWindow.SetPresenter(floating);
         AppWindow.MoveAndResize(new(Math.Clamp(x, area.X, area.X + area.Width - width),
             Math.Clamp(y, area.Y, area.Y + area.Height - height), width, height));
-        MiniLine.Text = Song.Text;
         ModeChanged();
+        ScheduleCue();
+    }
+
+    private readonly Storyboard pan = new();
+    private (string Text, double Width, double Height, int Index, Transport? State)? stripLayout;
+
+    private void RenderStrip(long? position)
+    {
+        if (!minimal || Root.ActualWidth <= 36 || Root.ActualHeight <= 0) return;
+        var lines = displayed?.Lines;
+        int index = lines != null && position.HasValue ? highlighted : -1;
+        string text = lines == null || position == null
+            ? snapshot?.Track == null ? Message.Text : Song.Text + (Artist.Text.Length == 0 ? "" : " · " + Artist.Text)
+            : index < 0 || position >= LyricCursor.GapStart(lines, index) ? "♫" : lines[index].Text;
+        double width = Root.ActualWidth - 36, height = Root.ActualHeight;
+        var layout = (text, width, height, index, snapshot?.State);
+        if (stripLayout == layout) return;
+        bool changed = stripLayout?.Text != text || stripLayout?.Index != index;
+        stripLayout = layout;
+        pan.Stop();
+        pan.Children.Clear();
+        MiniClip.Rect = new(0, 0, width, height);
+        if (changed)
+        {
+            MiniLine.TextHighlighters.Clear();
+            MiniLine.Text = text;
+            Fade(MiniLine);
+        }
+        MiniLine.FontSize = Math.Clamp(style.Size, 24, 42);
+        var unlimited = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
+        MiniLine.Measure(unlimited);
+        if (MiniLine.DesiredSize.Width > width)
+        {
+            MiniLine.FontSize = Math.Max(18, Math.Floor(MiniLine.FontSize * width / MiniLine.DesiredSize.Width));
+            MiniLine.Measure(unlimited);
+        }
+        double overflow = MiniLine.DesiredSize.Width - width;
+        Canvas.SetLeft(MiniLine, Math.Max(0, -overflow / 2));
+        Canvas.SetTop(MiniLine, (height - MiniLine.DesiredSize.Height) / 2);
+        MiniShift.X = 0;
+        if (overflow <= 0) return;
+        double elapsed = 0, duration = Math.Max(4000, overflow * 30);
+        if (index >= 0 && lines != null)
+        {
+            var line = lines[index];
+            elapsed = position!.Value - line.StartMs;
+            duration = (line.EndMs ?? (index + 1 < lines.Length ? lines[index + 1].StartMs :
+                line.StartMs + (int)duration)) - line.StartMs;
+        }
+        duration = Math.Max(500, duration - 500);
+        MiniShift.X = -overflow * Math.Clamp(elapsed / duration, 0, 1);
+        if (elapsed >= duration || snapshot?.State == Transport.Paused) return;
+        var slide = new DoubleAnimation { To = -overflow, Duration = TimeSpan.FromMilliseconds(duration - elapsed) };
+        Storyboard.SetTarget(slide, MiniShift);
+        Storyboard.SetTargetProperty(slide, "X");
+        pan.Children.Add(slide);
+        pan.Begin();
     }
 }

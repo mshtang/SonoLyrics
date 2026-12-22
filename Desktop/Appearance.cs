@@ -98,6 +98,8 @@ public sealed partial class MainWindow
 
     private void ModeChanged()
     {
+        stripLayout = null;
+        syllable = -1;
         hovering = false;
         touchUntil = 0;
         lastMove = Environment.TickCount64;
@@ -156,7 +158,7 @@ public sealed partial class MainWindow
     private void ResizeView()
     {
         UpdateChrome();
-        if (minimal) return;
+        if (minimal) { RenderStrip(clock.Position(Environment.TickCount64)); return; }
         Sleeve.Width = Sleeve.Height = Compact ? 38 : 68;
         Sleeve.Visibility = ShowWhen(Root.ActualWidth >= 310);
         LargeSleeve.Width = LargeSleeve.Height = Math.Clamp(Root.ActualHeight * .3, 70, 260);

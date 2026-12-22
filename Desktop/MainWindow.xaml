@@ -140,7 +140,12 @@
    <TextBlock Grid.Row="1" Grid.Column="2" x:Name="Duration" FontSize="12" Opacity=".8"/>
   </Grid>
   <Grid x:Name="Strip" Grid.Row="3" Visibility="Collapsed" Background="Transparent">
-   <TextBlock x:Name="MiniLine" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold"/>
+   <Canvas x:Name="MiniCanvas" Margin="18,0" IsHitTestVisible="False">
+    <Canvas.Clip><RectangleGeometry x:Name="MiniClip"/></Canvas.Clip>
+    <TextBlock x:Name="MiniLine" FontWeight="SemiBold" Foreground="White" TextWrapping="NoWrap">
+     <TextBlock.RenderTransform><TranslateTransform x:Name="MiniShift"/></TextBlock.RenderTransform>
+    </TextBlock>
+   </Canvas>
   </Grid>
   <Button x:Name="ExitFocus" Grid.Row="3" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="12" Height="44" Width="108" Opacity="0" IsHitTestVisible="False" Content="退出沉浸" Click="ExitFocusClick">
    <Button.OpacityTransition><ScalarTransition Duration="0:0:0.15"/></Button.OpacityTransition>

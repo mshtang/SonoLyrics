@@ -179,7 +179,7 @@ public sealed partial class MainWindow
 
     private void Center(bool animate)
     {
-        if (browsing) return;
+        if (browsing || minimal) return;
         motion.Stop();
         double h = Scroll.ActualHeight;
         bool timed = rows.Count > 0 && snapshot?.PositionMs != null;
@@ -298,6 +298,7 @@ public sealed partial class MainWindow
 
     private void UpdateTiming(long? position)
     {
+        RenderStrip(position);
         if (position == null || displayed?.Lines is not { Length: > 0 } lines || browsing)
         {
             UpdateInterlude(null);
@@ -306,12 +307,12 @@ public sealed partial class MainWindow
         var line = highlighted >= 0 ? lines[highlighted] : null;
         var elapsed = position - LyricCursor.GapStart(lines, highlighted);
         bool gap = elapsed >= 0;
-        UpdateInterlude(elapsed);
+        UpdateInterlude(minimal ? null : elapsed);
         if (line?.Syllables is not { } parts) return;
         int current = style.Karaoke && !gap ? Array.FindLastIndex(parts, p => p.StartMs <= position) : -1;
         if (syllable == current) return;
         syllable = current;
-        var ranges = rows[highlighted].Original.TextHighlighters;
+        var ranges = (minimal ? MiniLine : rows[highlighted].Original).TextHighlighters;
         ranges.Clear();
         if (current < 0) return;
         var mark = new TextHighlighter { Foreground = active, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
