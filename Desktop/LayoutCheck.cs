@@ -79,6 +79,7 @@ public sealed partial class MainWindow
         sources = new(Apple: true);
         await ShowSourcesAsync();
         await ShowAppearanceAsync();
+        await ShowAboutAsync();
         style = new(Soften: true);
         Restyle();
         Center(false);

@@ -118,6 +118,32 @@ public sealed partial class MainWindow
         ResizeView();
     }
 
+    private async void OpenAbout(object sender, RoutedEventArgs args) => await ShowAboutAsync();
+
+    private async Task ShowAboutAsync()
+    {
+        const string repo = "https://github.com/mshtang/SonoLyrics";
+        var panel = new StackPanel { Spacing = 8 };
+        panel.Children.Add(new TextBlock { Text = $"版本 {AppVersion.Current}  ·  Windows x64", Opacity = .8 });
+        panel.Children.Add(new TextBlock { Text = "跟随 Sonos 播放，在桌面同步显示歌词。", TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new HyperlinkButton { Content = "GitHub 项目主页", NavigateUri = new(repo) });
+        panel.Children.Add(new TextBlock { Text = "使用 OpenPhonos、Lyricify.Lyrics.Helper、CommunityToolkit.Mvvm 等组件。完整声明见发行包内的 THIRD-PARTY.md 和 notices 目录。", TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new HyperlinkButton { Content = "查看第三方组件与许可", NavigateUri = new($"{repo}/blob/v{AppVersion.Current}/THIRD-PARTY.md") });
+        var dialog = new ContentDialog
+        {
+            Title = "SonoLyrics", CloseButtonText = "关闭", XamlRoot = Root.XamlRoot, RequestedTheme = ElementTheme.Dark,
+            Content = new ScrollViewer { Content = panel, MaxHeight = Math.Max(100, Root.ActualHeight - 190) }
+        };
+#if LAYOUT_CHECK
+        dialog.Opened += async (_, _) =>
+        {
+            await Capture("about", dialog);
+            dialog.Hide();
+        };
+#endif
+        await dialog.ShowAsync();
+    }
+
     private async void OpenAppearance(object sender, RoutedEventArgs args) => await ShowAppearanceAsync();
 
     private async Task ShowAppearanceAsync()

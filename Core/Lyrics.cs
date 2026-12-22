@@ -38,7 +38,7 @@ public sealed class LrcLib : SearchProvider
     private async Task<Candidate[]> Request(string query, CancellationToken token)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "search?" + query);
-        request.Headers.UserAgent.ParseAdd("SonoLyrics/0.1 (Windows desktop)");
+        request.Headers.UserAgent.ParseAdd($"SonoLyrics/{AppVersion.Current} (Windows desktop)");
         using var response = await Client.SendAsync(request, token);
         response.EnsureSuccessStatusCode();
         var results = await response.Content.ReadFromJsonAsync<List<SearchResultItem>>(token);

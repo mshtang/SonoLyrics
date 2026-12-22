@@ -3,6 +3,7 @@ name: Windows release
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -10,7 +11,6 @@ permissions:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
     runs-on: windows-2025
     timeout-minutes: 25
     steps:
@@ -21,17 +21,19 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Build, test and verify the x64 ZIP
+        id: package
         shell: pwsh
         run: ./package.ps1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-x64
-          path: artifacts/SonoLyrics-win-x64-preview.zip
+          path: ${{ steps.package.outputs.zip }}
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
 
   release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -45,17 +47,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: build-${{ github.run_number }}
+          TAG: ${{ github.ref_name }}
         shell: bash
         run: |
           set -euo pipefail
-          zip=SonoLyrics-win-x64-preview.zip
+          zip="SonoLyrics-${TAG#v}-win-x64.zip"
           sha256sum "$zip" > "$zip.sha256"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$zip" "$zip.sha256" --clobber
-          else
-            gh release create "$TAG" "$zip" "$zip.sha256" \
-              --target "$GITHUB_SHA" \
-              --title "SonoLyrics · Windows x64 · $TAG" \
-              --notes "Windows x64 验证版。请完整解压 ZIP 并运行 SonoLyrics.exe。需要 .NET 10 和 Windows App Runtime 2.7.2。详见随包的快速开始。构建提交 $GITHUB_SHA"
+          flags=()
+          if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
+          gh api "repos/$GH_REPO/contents/releases/$TAG.md?ref=$TAG" \
+            --header 'Accept: application/vnd.github.raw+json' > notes.md
+          test -s notes.md
+          gh release create "$TAG" "$zip" "$zip.sha256" \
+            --verify-tag --title "SonoLyrics $TAG" --notes-file notes.md "${flags[@]}"
+          if [[ "$TAG" == v1.0.0 ]]; then
+            gh release edit build-1 --prerelease
           fi

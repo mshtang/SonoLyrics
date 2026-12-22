@@ -58,6 +58,8 @@
       <MenuFlyoutSeparator/>
       <MenuFlyoutItem Text="刷新房间" Command="{x:Bind Rediscover}"/>
       <MenuFlyoutItem Text="切换全屏 (F11)" Click="ToggleScreen"/>
+      <MenuFlyoutSeparator/>
+      <MenuFlyoutItem Text="关于 SonoLyrics" Click="OpenAbout"/>
      </MenuFlyout>
     </Button.Flyout>
    </Button>

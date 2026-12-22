@@ -1,26 +1,29 @@
-# SonoLyrics 开发验证版
+# SonoLyrics
 
-WinUI 3 置顶歌词窗口，跟随所选 Sonos 房间或协调器。请先阅读 [简体中文快速开始](快速开始.md)。详细记录见 [MVP 计划](SonoLyrics-MVP-Plan.md) 和 [验证记录](evidence/README.md)。
+在 Windows 桌面显示与 Sonos 同步的歌词。用手机或 Sonos App 控制播放，选择房间后，SonoLyrics 自动跟随歌曲、暂停和进度变化。应用只读访问 Sonos。
 
-![同步歌词示例，使用自制文本](evidence/synced.png)
+**[下载 Windows x64 版本](https://github.com/mshtang/SonoLyrics/releases/latest)** · [快速开始](快速开始.md) · [版本记录](https://github.com/mshtang/SonoLyrics/releases) · [构建状态](https://github.com/mshtang/SonoLyrics/actions/workflows/release.yml)
 
-## 歌词来源
+| 标准模式 | 沉浸模式 |
+| --- | --- |
+| ![标准窗口中的双语歌词](evidence/synced.png) | ![沉浸模式下的逐字高亮](evidence/immersive.png) |
 
-右上角齿轮可选择 Apple Music、网易云音乐或 LRCLIB 的查询优先级。网易云音乐默认开启。Apple Music 需要用户在本机输入 Media User Token，可选择按 Windows 账户加密保存。详见[设置说明](快速开始.md)。
+截图来自 WinUI 测试窗口，使用自制歌词和模拟封面。
 
-![歌词来源设置](evidence/sources.png)
+## 开始使用
 
-## 选择歌词
+1. 在 Releases 的 Assets 中下载名称以 `win-x64.zip` 结尾的发行包，完整解压并运行 `SonoLyrics.exe`。升级前请退出旧版本，解压到新目录。
+2. 电脑与音箱接入同一局域网，在左上角选择房间。
+3. 在 Sonos App 播放歌曲。用齿轮菜单调整歌词来源、字号和翻译，或在[关于窗口](evidence/about.png)查看版本号。
 
-自动匹配会按来源优先级查找，遇到多个相近结果时给出 10 秒选择时间，超时后使用排名第一的版本。点击放大镜可以跨来源搜索和手动选用歌词。详见[版本选择](快速开始.md)。
+适用于 Windows x64，目标为 Windows 10 2004 及以上。需要 [.NET 10 Runtime x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) 和 [Windows App Runtime 2.7.2 x64](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads/)。发行包未签名，提供 SHA-256 校验文件。下载后可在 PowerShell 运行 `Get-FileHash .\SonoLyrics-1.0.0-win-x64.zip -Algorithm SHA256`，与对应的 `.sha256` 文件核对。
 
-[倒计时示例](evidence/choice.png) · [手动搜索示例](evidence/search.png)
+## 看歌词
 
-## 下载与自动发布
-
-[最新 Windows x64 版本](https://github.com/mshtang/SonoLyrics/releases/latest) · [构建记录](https://github.com/mshtang/SonoLyrics/actions/workflows/release.yml)
-
-每次推送到 main，GitHub Actions 会运行 package.ps1 构建、测试并校验压缩包。成功后发布 build-序号 对应的 GitHub Release，包含 ZIP 和 SHA-256 校验文件。也可在 Actions 中对 main 手动运行 Windows release。重新运行同一次构建会更新对应版本的附件。
+- **同步显示**　订阅播放和分组变化，按时间戳切换歌词。通知不可用时自动轮询。逐字高亮和翻译取决于歌词源提供的数据。
+- **选择版本**　默认先查网易云音乐，再查 LRCLIB。可启用 Apple Music，需在本机提供 Media User Token。遇到多个相近结果时有 10 秒选择时间，超时使用首选版本，也可[手动搜索](evidence/search.png)。
+- **桌面显示**　支持置顶、专辑封面配色、[窄窗口](evidence/compact.png)和[外观设置](evidence/appearance.png)。按 F9 切换沉浸模式，F11 切换全屏，Esc 返回。滚动浏览后点“回到当前歌词”继续跟随。
+- **已知限制**　时间精度取决于音箱读数、歌词版本和标注。分组变化、长时间自动续订及音画误差还需进一步实机验证。详见[验证记录](evidence/README.md)。
 
 ## 构建和运行
 
@@ -31,7 +34,13 @@ WinUI 3 置顶歌词窗口，跟随所选 Sonos 房间或协调器。请先阅�
 dotnet run --project Desktop -c Release --no-build
 ~~~
 
-打包运行 ./package.ps1，生成 artifacts/SonoLyrics-win-x64-preview.zip 并解压逐文件比对。应用只在本机运行，不需要服务端。
+运行 `./package.ps1` 构建、测试并生成 `artifacts/SonoLyrics-<版本>-win-x64.zip`。脚本会检查程序版本并解压逐文件比对。
+
+## 发布
+
+推送到 `main` 或手动运行 Windows release 只构建和验证。发布新版本时，更新 [Directory.Build.props](Directory.Build.props) 中的版本，添加 `releases/v<版本>.md`，提交到 main 并确认构建成功。然后在相同提交创建并推送对应的 Git 标签，例如 `v1.0.0`。标签必须与项目版本一致。
+
+GitHub Actions 会重新构建、校验并发布 ZIP 和 SHA-256 文件。带预发布后缀的版本（如 `v1.1.0-beta.1`）会标为 Pre-release。工作流不会覆盖已发布版本的附件。
 
 ## 只读诊断
 
@@ -57,7 +66,7 @@ dotnet run --project Probe -c Release --no-build -- --lyrics-smoke
 
 - 运行 dotnet test Tests -c Release 测试模拟数据和脱敏实机回放。
 - 运行 dotnet run --project Probe -c Release --no-build -- --providers 对固定的 5 首歌曲测试 LRCLIB，并以固定歌曲检查 QQ 和网易云的搜索可用性。
-- 运行 dotnet build Desktop -p:LayoutCheck=true 并打开 Debug 目录的 SonoLyrics.exe，自制文本验证模式会在可执行文件旁生成 synced、compact、plain、offline、choice、search 和 sources 七张 PNG，随后退出。普通构建不包含这条路径。
+- 运行 dotnet build Desktop -p:LayoutCheck=true 并打开 Debug 目录的 SonoLyrics.exe，自制文本验证模式会在可执行文件旁生成同步歌词、关于窗口等界面截图，随后退出。普通构建不包含这条路径。
 - 只运行一个 SonoLyrics 窗口时执行 ./measure.ps1，持续 30 分钟按分钟记录进程 CPU、工作集、私有内存和句柄数。结果写入 evidence/resources.csv。
 - [第三方声明](THIRD-PARTY.md) 和 [回归记录](evidence/README.md) 列出已验证范围和仍需硬件测量的项目。
 - 运行 dotnet run --project Probe -c Release --no-build -- --netease-smoke 验证网易云音乐固定曲目的搜索、歌词解析与译文匹配。测试不会输出歌词。
