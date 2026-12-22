@@ -25,7 +25,7 @@ public sealed partial class MainWindow
     private long startedScroll;
     private double fromOffset, targetOffset, scrollMs;
     private double FontSizeForView => Math.Clamp(style.Size, 24, 42) *
-        (Compact ? .77 : immersive ? Math.Clamp(Root.ActualWidth / 760, 1.15, 1.65) : 1);
+        (Compact ? .77 : immersive ? Math.Clamp(LyricWidth / 760, 1.15, 1.65) : 1);
 
     private void SetupScrolling()
     {

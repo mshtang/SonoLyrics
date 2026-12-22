@@ -22,6 +22,7 @@ public sealed partial class MainWindow
     private long touchUntil;
     private bool hovering;
     private long lastMove = Environment.TickCount64;
+    private double LyricWidth => Root.ActualWidth * (fullscreen ? 2d / 3 : 1);
     private bool Compact => Root.ActualHeight < 445 || Root.ActualWidth < 370;
     private static Visibility ShowWhen(bool show) => show ? Visibility.Visible : Visibility.Collapsed;
 
@@ -120,6 +121,23 @@ public sealed partial class MainWindow
         Toolbar.Visibility = ShowWhen(!immersive || Picker.Visibility == Visibility.Visible);
         Footer.Visibility = ShowWhen(!immersive && Empty.Visibility == Visibility.Collapsed);
         Header.Visibility = ShowWhen(!immersive && Empty.Visibility == Visibility.Collapsed);
+        bool solo = fullscreen && Empty.Visibility == Visibility.Visible;
+        ScreenInfo.Visibility = ShowWhen(fullscreen);
+        Grid.SetColumnSpan(ScreenInfo, solo ? 3 : 1);
+        Grid.SetColumn(Stage, fullscreen ? 1 : 0);
+        Grid.SetColumnSpan(Stage, fullscreen ? 2 : 3);
+        Stage.Visibility = ShowWhen(!solo);
+        if (fullscreen)
+        {
+            ScreenArtist.Text = Artist.Text;
+            ScreenAlbum.Text = Album.Text;
+            ScreenArtist.Visibility = ShowWhen(Artist.Text.Length > 0);
+            ScreenAlbum.Visibility = ShowWhen(Album.Text.Length > 0);
+            double width = Root.ActualWidth / (solo ? 1 : 3);
+            ScreenSleeve.Width = ScreenSleeve.Height = Math.Min(width * .78, Root.ActualHeight * (solo ? .51 : .43));
+            ScreenTitle.FontSize = Math.Clamp(width / 13, 24, 48);
+            ScreenArtist.FontSize = ScreenAlbum.FontSize = Math.Clamp(width / 22, 16, 26);
+        }
         LargeSleeve.Visibility = ShowWhen(Root.ActualHeight > 320);
         EmptySong.Visibility = ShowWhen(EmptySong.Text.Length > 0);
         EmptyArtist.Visibility = ShowWhen(EmptyArtist.Text.Length > 0);
@@ -141,7 +159,7 @@ public sealed partial class MainWindow
         Footer.Padding = Compact ? new(18, 4, 18, 8) : new(26, 8, 26, 16);
         Song.FontSize = Compact ? 19 : 25;
         Lines.Spacing = Compact ? 16 : 25;
-        double inset = Math.Max(Compact ? 18 : 26, (Root.ActualWidth - (immersive ? 940 : 760)) / 2);
+        double inset = Math.Max(Compact ? 18 : 26, (LyricWidth - (immersive ? 940 : 760)) / 2);
         Lines.Margin = new(inset, 0, inset, 0);
         Restyle();
         Center(false);

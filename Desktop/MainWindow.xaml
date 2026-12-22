@@ -78,7 +78,27 @@
     </TextBlock>
    </StackPanel>
   </Grid>
-  <Grid x:Name="Stage" Grid.Row="3">
+  <Grid Grid.Row="3" ColumnDefinitions="*,*,*">
+   <StackPanel x:Name="ScreenInfo" Visibility="Collapsed" VerticalAlignment="Center" Margin="24" Spacing="6">
+    <StackPanel.Resources>
+     <Style TargetType="TextBlock">
+      <Setter Property="FontSize" Value="22"/>
+      <Setter Property="Opacity" Value=".78"/>
+      <Setter Property="TextAlignment" Value="Center"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="MaxLines" Value="2"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+     </Style>
+    </StackPanel.Resources>
+    <Grid x:Name="ScreenSleeve" CornerRadius="18" Background="#14FFFFFF" Margin="0,0,0,16">
+     <FontIcon Glyph="&#xE8D6;" Foreground="#A1F2DA" FontSize="54"/>
+     <Image Source="{Binding Source, ElementName=Cover}" Stretch="UniformToFill"/>
+    </Grid>
+    <TextBlock x:Name="ScreenTitle" Text="{Binding Text, ElementName=Song}" FontWeight="SemiBold" Opacity="1" Margin="0,0,0,6"/>
+    <TextBlock x:Name="ScreenArtist"/>
+    <TextBlock x:Name="ScreenAlbum"/>
+   </StackPanel>
+   <Grid x:Name="Stage" Grid.ColumnSpan="3">
    <ScrollViewer x:Name="Outgoing" IsHitTestVisible="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden"/>
    <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden" ZoomMode="Disabled"/>
    <StackPanel x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="9" Margin="14">
@@ -107,6 +127,7 @@
     <Ellipse/>
    </StackPanel>
    <Button x:Name="Follow" Content="回到当前歌词" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12" Background="#EE20333B" CornerRadius="18" Visibility="Collapsed" Click="ResumeFollow"/>
+  </Grid>
   </Grid>
   <Grid x:Name="Footer" Grid.Row="4" Padding="26,8,26,16" RowDefinitions="Auto,Auto" RowSpacing="8" ColumnDefinitions="Auto,*,Auto">
    <ProgressBar Grid.ColumnSpan="3" x:Name="Progress" Foreground="#EAFFFFFF" Background="#30FFFFFF" Height="3"/>
