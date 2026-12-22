@@ -126,7 +126,6 @@ public sealed partial class MainWindow
                 rememberToken = encrypted != null;
                 sourceWarning = null;
                 playback.ConfigureSources(sources.Create(appleToken));
-                nextDisplay = 0;
             }
             catch (Exception)
             {

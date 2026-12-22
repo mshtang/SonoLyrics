@@ -32,6 +32,30 @@ public sealed class SyncClock(int intervalMs = 1500)
 
     public long? Position(long nowMs)
     {
+        var estimate = Project(nowMs);
+        lastFrameAt = nowMs;
+        lastFrame = anchor?.State == Transport.Playing ? estimate : null;
+        return estimate;
+    }
+
+    // Predict without advancing the frame limiter. Invert the corrected clock so a
+    // late dispatcher callback never shifts the deadlines of subsequent cues.
+    public long? Deadline(long nowMs, long positionMs)
+    {
+        if (anchor?.State != Transport.Playing || anchor.PositionMs == null) return null;
+        long low = nowMs, high = anchor.SampleMs + 2L * intervalMs;
+        if (high <= low || Project(high) < positionMs) return null;
+        while (low < high)
+        {
+            long mid = low + (high - low) / 2;
+            if (Project(mid) < positionMs) low = mid + 1;
+            else high = mid;
+        }
+        return low;
+    }
+
+    private long? Project(long nowMs)
+    {
         var estimate = Estimate(nowMs);
         if (limitFrames && estimate is long value && lastFrame is long previous && nowMs >= lastFrameAt)
         {
@@ -39,8 +63,6 @@ public sealed class SyncClock(int intervalMs = 1500)
             long elapsed = nowMs - lastFrameAt;
             estimate = Math.Clamp(value, previous, previous + elapsed + elapsed / 5);
         }
-        lastFrameAt = nowMs;
-        lastFrame = anchor?.State == Transport.Playing ? estimate : null;
         return estimate;
     }
 
@@ -70,6 +92,28 @@ public sealed class SyncClock(int intervalMs = 1500)
 
 public sealed class LyricCursor
 {
+    public static long? GapStart(Line[] lines, int index)
+    {
+        if (index + 1 >= lines.Length) return null;
+        var line = index < 0 ? null : lines[index];
+        long end = line == null ? 0 : line.EndMs is int stop && stop > line.StartMs ? stop : line.StartMs + 6000L;
+        return lines[index + 1].StartMs - end >= 3000 ? end : null;
+    }
+
+    public static long? NextCue(Line[] lines, int index, long position, bool karaoke)
+    {
+        long? next = index + 1 < lines.Length ? lines[index + 1].StartMs : null;
+        if (GapStart(lines, index) is long gap)
+        {
+            if (position >= gap) return Math.Min(next!.Value, (position / 480 + 1) * 480);
+            next = gap;
+        }
+        if (karaoke && index >= 0 && lines[index].Syllables is { } parts)
+            foreach (var part in parts)
+                if (part.StartMs > position) return Math.Min(next ?? long.MaxValue, part.StartMs);
+        return next;
+    }
+
     private int index = -1;
     public void Reset() => index = -1;
 

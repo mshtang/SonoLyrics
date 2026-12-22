@@ -58,7 +58,6 @@ public sealed partial class MainWindow
         choice = null;
         Picker.Visibility = Visibility.Collapsed;
         Options.Children.Clear();
-        nextDisplay = 0;
     }
 
     private void PickerActionClick(object sender, RoutedEventArgs args)

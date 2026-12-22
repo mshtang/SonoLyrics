@@ -19,12 +19,12 @@ public sealed partial class MainWindow : Window
     private readonly SyncClock clock = new();
     private readonly LyricCursor cursor = new();
     private readonly CancellationTokenSource lifetime = new();
-    private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(50) };
+    private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly DispatcherTimer cueTimer = new();
     private readonly SolidColorBrush normal = new(Windows.UI.Color.FromArgb(255, 164, 182, 183));
     private readonly SolidColorBrush active = new(Windows.UI.Color.FromArgb(255, 144, 249, 216));
     private bool updating, busy, refresh, connected;
     private long nextPoll;
-    private long nextDisplay;
     private Room[] choices = [];
     private string? roomName;
     private Snapshot? snapshot;
@@ -64,6 +64,7 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) =>
         {
             timer.Stop();
+            cueTimer.Stop();
             motion.Stop();
             ClosePicker();
             lifetime.Cancel();
@@ -71,10 +72,11 @@ public sealed partial class MainWindow : Window
             Save();
         };
         timer.Tick += (_, _) => Tick();
+        cueTimer.Tick += (_, _) => ScheduleCue();
         Root.Loaded += async (_, _) =>
         {
             await LoadSources();
-            if (!lifetime.IsCancellationRequested) timer.Start();
+            if (!lifetime.IsCancellationRequested) { timer.Start(); Tick(); }
         };
 #endif
     }
@@ -111,7 +113,6 @@ public sealed partial class MainWindow : Window
         Save();
         snapshot = null;
         UpdateArtwork(null);
-        nextDisplay = 0;
         nextPoll = 0;
         connected = false;
         ShowLyrics(null);
@@ -144,13 +145,17 @@ public sealed partial class MainWindow : Window
                 bool changed = snapshot?.Track?.Key != sample.Track?.Key;
                 bool timingChanged = snapshot?.PositionMs.HasValue != sample.PositionMs.HasValue;
                 snapshot = sample;
-                if (timingChanged && !changed) ResumeFollow(this, new());
                 UpdateArtwork(sample.Track == null ? null : sample.Artwork);
                 if (changed) Fade(Header);
                 clock.Sample(sample);
+                if (ReferenceEquals(displayed, lyrics.Current))
+                {
+                    if (timingChanged && !changed) ResumeFollow(this, new());
+                    else ScheduleCue();
+                }
             }
             nextPoll = refresh ? 0 : started + (selected == null ? 10000 : playback.DelayMs);
-            nextDisplay = 0;
+            Tick();
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         finally { busy = false; }
@@ -166,16 +171,9 @@ public sealed partial class MainWindow : Window
         if (!ReferenceEquals(displayed, result))
         {
             ShowLyrics(result);
-            nextDisplay = 0;
+            ScheduleCue();
         }
         var position = song == null ? null : clock.Position(now);
-        if (result?.Lines is { } lines && cursor.Advance(clock, lines, now, out int index, out bool smooth))
-        {
-            SetCurrent(index, smooth);
-        }
-        UpdateTiming(position);
-        if (now < nextDisplay) return;
-        nextDisplay = now + 250;
         var status = playback.Offline ? "断线重连中…" :
             !connected ? "正在连接…" : choices.Length == 0 ? "未找到设备" :
             playback.Selected == null ? "请选择房间" : song == null ? "房间空闲" :
@@ -205,6 +203,21 @@ public sealed partial class MainWindow : Window
     }
 
     private static string Format(long? ms) => ms is long t ? $"{t / 60000}:{t / 1000 % 60:00}" : "--:--";
+
+    private void ScheduleCue()
+    {
+        cueTimer.Stop();
+        if (lifetime.IsCancellationRequested || displayed?.Lines is not { Length: > 0 } lines) return;
+        long now = Environment.TickCount64;
+        if (cursor.Advance(clock, lines, now, out int index, out bool smooth)) SetCurrent(index, smooth);
+        var position = clock.Position(now);
+        UpdateTiming(position);
+        if (browsing || position == null ||
+            LyricCursor.NextCue(lines, index, position.Value, style.Karaoke) is not long next ||
+            clock.Deadline(now, next) is not long due) return;
+        cueTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, due - Environment.TickCount64));
+        cueTimer.Start();
+    }
 
 }
 

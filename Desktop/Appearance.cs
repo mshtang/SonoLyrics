@@ -147,6 +147,7 @@ public sealed partial class MainWindow
             colors.IsChecked == true, karaoke.IsChecked == true, soften.IsChecked == true);
         ApplyPalette();
         Restyle();
+        ScheduleCue();
         Center(false);
         Save();
     }

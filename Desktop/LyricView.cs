@@ -50,6 +50,8 @@ public sealed partial class MainWindow
         if (rows.Count == 0 || snapshot?.PositionMs == null || browsing) return;
         motion.Stop();
         browsing = true;
+        cueTimer.Stop();
+        Interlude.Text = "";
         if (highlighted >= 0) rows[highlighted].Original.TextHighlighters.Clear();
         syllable = -1;
         Follow.Visibility = Visibility.Visible;
@@ -60,12 +62,14 @@ public sealed partial class MainWindow
     {
         browsing = false;
         Follow.Visibility = Visibility.Collapsed;
+        ScheduleCue();
         Restyle();
         Center(true);
     }
 
     private void ShowLyrics(Lyrics? value)
     {
+        cueTimer.Stop();
         motion.Stop();
         browsing = false;
         Follow.Visibility = Visibility.Collapsed;
@@ -250,9 +254,7 @@ public sealed partial class MainWindow
             return;
         }
         var line = highlighted >= 0 ? lines[highlighted] : null;
-        int next = highlighted + 1;
-        long end = line == null ? 0 : line.EndMs is int stop && stop > line.StartMs ? stop : line.StartMs + 6000L;
-        bool gap = next < lines.Length && lines[next].StartMs - end >= 3000 && position >= end;
+        bool gap = position >= LyricCursor.GapStart(lines, highlighted);
         Interlude.Text = gap ? new string('•', 1 + (int)(position.Value / 480 % 3)) : "";
         if (line?.Syllables is not { } parts) return;
         int current = style.Karaoke && !gap ? Array.FindLastIndex(parts, p => p.StartMs <= position) : -1;
