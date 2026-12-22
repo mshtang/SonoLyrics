@@ -16,7 +16,7 @@
 2. 电脑与音箱接入同一局域网，在左上角选择房间。
 3. 在 Sonos App 播放歌曲。用齿轮菜单调整歌词来源、字号和翻译，或在[关于窗口](evidence/about.png)查看版本号。
 
-适用于 Windows x64，目标为 Windows 10 2004 及以上。需要 [.NET 10 Runtime x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) 和 [Windows App Runtime 2.7.2 x64](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads/)。发行包未签名，提供 SHA-256 校验文件。下载后可在 PowerShell 运行 `Get-FileHash .\SonoLyrics-1.0.0-win-x64.zip -Algorithm SHA256`，与对应的 `.sha256` 文件核对。
+适用于 Windows x64，目标为 Windows 10 2004 及以上。需要 [.NET 10 Runtime x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) 和 [Windows App Runtime 2.7.2 x64](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads/)。发行包未签名，提供 SHA-256 校验文件。下载后可在 PowerShell 运行 `Get-FileHash .\SonoLyrics-1.0.1-win-x64.zip -Algorithm SHA256`，与对应的 `.sha256` 文件核对。
 
 ## 看歌词
 
