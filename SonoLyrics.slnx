@@ -6,6 +6,7 @@
     <Project Path="vendor/openphonos/src/UPnP/UPnP.csproj" />
   </Folder>
   <Project Path="Core/Core.csproj" />
+  <Project Path="ChineseConverter/ChineseConverter.csproj" />
   <Project Path="Desktop/Desktop.csproj" />
   <Project Path="Probe/Probe.csproj" />
   <Project Path="SonosAdapter/SonosAdapter.csproj" />

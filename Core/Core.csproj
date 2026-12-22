@@ -9,6 +9,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Tests" />
     <PackageReference Include="Lyricify.Lyrics.Helper" Version="0.2.1" />
+    <PackageReference Include="CHTCHSConv" Version="1.0.0" ExcludeAssets="all" PrivateAssets="all" />
+    <ProjectReference Include="../ChineseConverter/ChineseConverter.csproj" />
   </ItemGroup>
 
 </Project>

@@ -3,6 +3,13 @@ using System.Diagnostics;
 
 public class SelectionTests
 {
+    [Fact]
+    public void LyricifyCanUseTheWindowsConverterInBothDirections()
+    {
+        Assert.Equal("音乐与歌词", Lyricify.Lyrics.Helpers.General.ChineseHelper.T2S("音樂與歌詞"));
+        Assert.Equal("音樂與歌詞", Lyricify.Lyrics.Helpers.General.ChineseHelper.S2T("音乐与歌词"));
+    }
+
     static readonly Track Song = new("River (Live)", "Test & Guest", "Stage", 210000);
     static Candidate Hit(string id, int duration, string album = "Stage") =>
         new("fixture", id, Song with { DurationMs = duration, Album = album },
