@@ -4,8 +4,15 @@ using System.Xml.Linq;
 
 namespace SonoLyrics;
 
-public sealed class SonosSource : IPlaybackSource
+public sealed class SonosSource : IPlaybackSource, IAsyncDisposable
 {
+    private readonly SonosEvents? events;
+    public SonosSource(Action? changed = null)
+    {
+        if (changed != null) events = new(changed);
+    }
+    public bool EventsReady => events?.Ready == true;
+    public ValueTask DisposeAsync() => events?.DisposeAsync() ?? ValueTask.CompletedTask;
     private readonly Dictionary<string, Player> players = [];
     private Room[] rooms = [];
     public string RawState { get; private set; } = "";
@@ -42,7 +49,11 @@ public sealed class SonosSource : IPlaybackSource
         return rooms;
     }
 
-    public void Refresh() => rooms = [];
+    public void Refresh()
+    {
+        events?.Reset();
+        rooms = [];
+    }
 
     public async Task<Snapshot> ReadAsync(Room room, CancellationToken token)
     {
@@ -57,6 +68,7 @@ public sealed class SonosSource : IPlaybackSource
             room = room with { Coordinator = group.Coordinator };
             rooms = rooms.Select(r => r.Id == room.Id ? room : r).ToArray();
             var transport = leader.AVTransport;
+            events?.Watch(transport, leader.ZoneGroupTopology);
             token.ThrowIfCancellationRequested();
             var state = await transport.GetTransportInfo(0);
             state.ThrowIfFailed();

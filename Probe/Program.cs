@@ -47,7 +47,13 @@ try
         return result.Status == SonoLyrics.Status.Synced ? 0 : 1;
     }
     var timer = Stopwatch.StartNew();
-    var source = new SonosSource();
+    bool monitor = args.Length == 3 && args[0] == "--events";
+    if (monitor) args = args[1..];
+    using var signal = new SemaphoreSlim(0, 1);
+    await using var source = new SonosSource(monitor ? () =>
+    {
+        try { signal.Release(); } catch (SemaphoreFullException) { }
+    } : null);
     var rooms = (await source.DiscoverAsync(default).WaitAsync(TimeSpan.FromSeconds(15))).ToList();
     Console.Error.WriteLine($"{rooms.Count} rooms in {timer.ElapsedMilliseconds} ms");
     int Number(string id) => rooms.FindIndex(x => x.Id == id) + 1;
@@ -63,6 +69,21 @@ try
     }
 
     var selected = rooms[index - 1];
+    if (monitor)
+    {
+        timer.Restart();
+        while (timer.Elapsed.TotalSeconds < seconds)
+        {
+            var sample = await source.ReadAsync(selected, default);
+            selected = sample.Room;
+            Console.WriteLine($"{timer.ElapsedMilliseconds}ms ready={source.EventsReady} state={sample.State} position={sample.PositionMs}");
+            int remaining = seconds * 1000 - (int)timer.ElapsedMilliseconds;
+            if (remaining <= 0) break;
+            if (await signal.WaitAsync(Math.Min(remaining, source.EventsReady ? 10000 : 1500)))
+                Console.WriteLine($"notification {timer.ElapsedMilliseconds}ms");
+        }
+        return source.EventsReady ? 0 : 1;
+    }
 
     Dictionary<string, int> aliases = [];
     timer.Restart();

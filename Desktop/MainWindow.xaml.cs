@@ -16,6 +16,7 @@ public sealed partial class MainWindow : Window
     private record Preferences(int Width, int Height, bool Pinned, string? RoomName, Appearance? Style = null);
     private readonly LyricsSession lyrics = new([], Folder);
     private readonly Playback playback;
+    private readonly SonosSource sonos;
     private readonly SyncClock clock = new();
     private readonly LyricCursor cursor = new();
     private readonly CancellationTokenSource lifetime = new();
@@ -25,6 +26,8 @@ public sealed partial class MainWindow : Window
     private readonly SolidColorBrush active = new(Windows.UI.Color.FromArgb(255, 144, 249, 216));
     private bool updating, busy, refresh, connected;
     private long nextPoll;
+    private long lastPoll;
+    private bool notified;
     private Room[] choices = [];
     private string? roomName;
     private Snapshot? snapshot;
@@ -39,7 +42,9 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "SonoLyrics.ico"));
         Directory.CreateDirectory(Folder);
-        playback = new(new SonosSource(), Path.Combine(Folder, "room.txt"), lyrics);
+        var dispatcher = DispatcherQueue;
+        sonos = new(() => dispatcher.TryEnqueue(OnPlaybackEvent));
+        playback = new(sonos, Path.Combine(Folder, "room.txt"), lyrics);
         presenter = (OverlappedPresenter)AppWindow.Presenter;
         InitializeView();
 #if LAYOUT_CHECK
@@ -61,7 +66,7 @@ public sealed partial class MainWindow : Window
         int height = Math.Min(area.Height, Math.Max(380, prefs.Height));
         AppWindow.MoveAndResize(new RectInt32(area.X + (area.Width - width) / 2,
             area.Y + (area.Height - height) / 2, width, height));
-        Closed += (_, _) =>
+        Closed += async (_, _) =>
         {
             timer.Stop();
             cueTimer.Stop();
@@ -70,6 +75,7 @@ public sealed partial class MainWindow : Window
             lifetime.Cancel();
             _ = lyrics.ChangeAsync(null);
             Save();
+            await sonos.DisposeAsync();
         };
         timer.Tick += (_, _) => Tick();
         cueTimer.Tick += (_, _) => ScheduleCue();
@@ -104,6 +110,15 @@ public sealed partial class MainWindow : Window
         nextPoll = 0;
     }
 
+    private void OnPlaybackEvent()
+    {
+        if (lifetime.IsCancellationRequested || playback.Selected == null) return;
+        // A notification during a non-cancellable read needs one trailing read.
+        notified = true;
+        nextPoll = Math.Min(nextPoll, lastPoll + 200);
+        if (!busy && Environment.TickCount64 >= nextPoll) _ = Poll();
+    }
+
     private void ChooseRoom(object sender, SelectionChangedEventArgs e)
     {
         if (updating || Rooms.SelectedIndex < 0) return;
@@ -122,10 +137,11 @@ public sealed partial class MainWindow : Window
     private async Task Poll()
     {
         busy = true;
+        notified = false;
         var force = refresh;
         refresh = false;
         var selected = playback.Selected;
-        var started = Environment.TickCount64;
+        lastPoll = Environment.TickCount64;
         try
         {
             await Task.Run(() => playback.PollAsync(lifetime.Token, force));
@@ -154,7 +170,8 @@ public sealed partial class MainWindow : Window
                     else ScheduleCue();
                 }
             }
-            nextPoll = refresh ? 0 : started + (selected == null ? 10000 : playback.DelayMs);
+            nextPoll = refresh ? 0 : lastPoll + (selected == null ? 10000 : playback.DelayMs);
+            if (notified && connected) nextPoll = Math.Min(nextPoll, lastPoll + 200);
             Tick();
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
