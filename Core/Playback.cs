@@ -35,6 +35,14 @@ public sealed class Playback(IPlaybackSource source, string preferencePath, Lyri
     public bool Offline => failures > 0;
     public int DelayMs => 1500 << Math.Min(failures, 4);
 
+    public int CheckInterval(bool subscribed, bool transitioning)
+    {
+        if (Offline) return DelayMs;
+        if (Selected == null) return 10000;
+        if (transitioning) return 500;
+        return subscribed ? 10000 : DelayMs;
+    }
+
     public void ConfigureSources(IProvider[] providers)
     {
         lock (gate)

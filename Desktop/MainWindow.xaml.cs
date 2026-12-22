@@ -28,6 +28,9 @@ public sealed partial class MainWindow : Window
     private long nextPoll;
     private long lastPoll;
     private bool notified;
+    private CancellationTokenSource? calibrating;
+    private bool needsBoundary;
+    private bool slowChecks;
     private Room[] choices = [];
     private string? roomName;
     private Snapshot? snapshot;
@@ -47,6 +50,7 @@ public sealed partial class MainWindow : Window
         playback = new(sonos, Path.Combine(Folder, "room.txt"), lyrics);
         presenter = (OverlappedPresenter)AppWindow.Presenter;
         InitializeView();
+        cueTimer.Tick += (_, _) => ScheduleCue();
 #if LAYOUT_CHECK
         Root.Loaded += async (_, _) => await CaptureLayouts();
         return;
@@ -78,7 +82,6 @@ public sealed partial class MainWindow : Window
             await sonos.DisposeAsync();
         };
         timer.Tick += (_, _) => Tick();
-        cueTimer.Tick += (_, _) => ScheduleCue();
         Root.Loaded += async (_, _) =>
         {
             await LoadSources();
@@ -106,6 +109,7 @@ public sealed partial class MainWindow : Window
 
     private void Refresh()
     {
+        calibrating?.Cancel();
         refresh = true;
         nextPoll = 0;
     }
@@ -115,6 +119,7 @@ public sealed partial class MainWindow : Window
         if (lifetime.IsCancellationRequested || playback.Selected == null) return;
         // A notification during a non-cancellable read needs one trailing read.
         notified = true;
+        calibrating?.Cancel();
         nextPoll = Math.Min(nextPoll, lastPoll + 200);
         if (!busy && Environment.TickCount64 >= nextPoll) _ = Poll();
     }
@@ -123,6 +128,7 @@ public sealed partial class MainWindow : Window
     {
         if (updating || Rooms.SelectedIndex < 0) return;
         var room = choices[Rooms.SelectedIndex];
+        calibrating?.Cancel();
         playback.Select(room.Id);
         roomName = room.Name;
         Save();
@@ -137,6 +143,7 @@ public sealed partial class MainWindow : Window
     private async Task Poll()
     {
         busy = true;
+        bool eventRead = notified;
         notified = false;
         var force = refresh;
         refresh = false;
@@ -147,6 +154,16 @@ public sealed partial class MainWindow : Window
             await Task.Run(() => playback.PollAsync(lifetime.Token, force));
             if (lifetime.IsCancellationRequested || selected != playback.Selected) return;
             connected = !playback.Offline;
+            bool transitioning = sonos.RawState == "TRANSITIONING";
+            // A missed transport change can indicate an expired callback route even
+            // if the device still holds a subscription. Re-establish it on the next read.
+            if (slowChecks && !eventRead && !notified && !force && !transitioning && connected &&
+                snapshot != null && playback.Current is { } current &&
+                (current.Track?.Key != snapshot.Track?.Key || current.State != snapshot.State ||
+                 current.Room.Coordinator != snapshot.Room.Coordinator))
+                sonos.ResetEvents();
+            slowChecks = connected && !transitioning && sonos.EventsReady;
+            int interval = playback.CheckInterval(slowChecks, transitioning);
             if (!Rooms.IsDropDownOpen && (!choices.SequenceEqual(playback.Rooms) || selected != null && Rooms.SelectedIndex < 0))
             {
                 updating = true;
@@ -163,16 +180,32 @@ public sealed partial class MainWindow : Window
                 snapshot = sample;
                 UpdateArtwork(sample.Track == null ? null : sample.Artwork);
                 if (changed) Fade(Header);
-                clock.Sample(sample);
+                needsBoundary = clock.Sample(sample, checkMs: Math.Max(1500, interval))
+                    || (needsBoundary && sample.State == Transport.Playing);
                 if (ReferenceEquals(displayed, lyrics.Current))
                 {
                     if (timingChanged && !changed) ResumeFollow(this, new());
                     else ScheduleCue();
                 }
             }
-            nextPoll = refresh ? 0 : lastPoll + (selected == null ? 10000 : playback.DelayMs);
+            nextPoll = refresh ? 0 : lastPoll + interval;
             if (notified && connected) nextPoll = Math.Min(nextPoll, lastPoll + 200);
             Tick();
+            if (connected && needsBoundary && !refresh && !notified && snapshot is { } start)
+            {
+                using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+                calibrating = request;
+                var edge = await Task.Run(() => sonos.FindBoundaryAsync(start, request.Token));
+                calibrating = null;
+                // Initial subscription notifications often interrupt the first burst.
+                // Retry on the trailing full read, but don't keep probing a stalled stream.
+                needsBoundary = request.IsCancellationRequested;
+                if (!request.IsCancellationRequested && ReferenceEquals(snapshot, start) && edge != null)
+                {
+                    clock.SetBoundary(edge, interval);
+                    ScheduleCue();
+                }
+            }
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         finally { busy = false; }
@@ -181,6 +214,7 @@ public sealed partial class MainWindow : Window
     private void Tick()
     {
         long now = Environment.TickCount64;
+        if (slowChecks && !sonos.EventsReady) nextPoll = Math.Min(nextPoll, lastPoll + 1500);
         if (!busy && now >= nextPoll) _ = Poll();
         var song = snapshot?.Track;
         UpdatePicker(song);
@@ -190,7 +224,7 @@ public sealed partial class MainWindow : Window
             ShowLyrics(result);
             ScheduleCue();
         }
-        var position = song == null ? null : clock.Position(now);
+        var position = song == null ? null : clock.Position(Environment.TickCount64);
         var status = playback.Offline ? "断线重连中…" :
             !connected ? "正在连接…" : choices.Length == 0 ? "未找到设备" :
             playback.Selected == null ? "请选择房间" : song == null ? "房间空闲" :

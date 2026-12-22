@@ -83,6 +83,38 @@ public class ClockTests
     }
 
     [Fact]
+    public void BoundarySurvivesVerificationAndExpiresWithTheActivePollInterval()
+    {
+        var clock = new SyncClock();
+        Assert.True(clock.Sample(Start, checkMs: 10000));
+        clock.SetBoundary(Start with { PositionMs = 1000, SampleMs = 400 }, 10000);
+        Assert.Equal(7400, clock.Deadline(500, 8000));
+        Assert.False(clock.Sample(Start with { PositionMs = 10000, SampleMs = 10200 }, checkMs: 10000));
+        Assert.Equal(10800, clock.Position(10200));
+        Assert.Equal(16400, clock.Deadline(10200, 17000));
+        Assert.Equal(30800, clock.Position(35000));
+        Assert.Null(clock.Deadline(35000, 32000));
+        Assert.True(clock.Sample(Start with { PositionMs = 32000, SampleMs = 36000 }));
+        Assert.Equal(35000, clock.Position(42000));
+    }
+
+    [Fact]
+    public void BoundaryIsInvalidatedBySeekPauseAndRegroup()
+    {
+        var clock = new SyncClock();
+        clock.SetBoundary(Start, 10000);
+        Assert.True(clock.Sample(Start with { PositionMs = 25000, SampleMs = 3000 }, checkMs: 10000));
+        Assert.Equal(25000, clock.Position(3000));
+        clock.SetBoundary(Start, 10000);
+        Assert.False(clock.Sample(Start with { PositionMs = 2000, SampleMs = 2000, State = Transport.Paused }));
+        Assert.Null(clock.Deadline(2100, 2500));
+        Assert.True(clock.Sample(Start with { PositionMs = 2000, SampleMs = 5000 }));
+        clock.SetBoundary(Start, 10000);
+        Assert.True(clock.Sample(Start with { Room = Start.Room with { Coordinator = "B" }, PositionMs = 2000, SampleMs = 2500 }));
+        Assert.Equal(2000, clock.Position(2500));
+    }
+
+    [Fact]
     public void CueDeadlinesFollowCorrectedClockAndStopAtFreeze()
     {
         var clock = new SyncClock();

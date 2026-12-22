@@ -8,26 +8,46 @@ public sealed class SyncClock(int intervalMs = 1500)
     private long? lastFrame;
     private long lastFrameAt;
     private bool limitFrames;
+    private long validUntil;
+    private bool calibrated;
 
-    public void Sample(Snapshot next, bool seek = false)
+    public bool Sample(Snapshot next, bool seek = false, int? checkMs = null)
     {
         var old = Estimate(next.SampleMs);
         var delta = (old - next.PositionMs) ?? 0;
         bool continuous = !seek && anchor?.State == Transport.Playing && next.State == Transport.Playing
             && anchor.Room.Id == next.Room.Id && anchor.Track?.Key == next.Track?.Key
-            && next.SampleMs > anchor.SampleMs && next.SampleMs - anchor.SampleMs <= 2L * intervalMs;
+            && anchor.Room.Coordinator == next.Room.Coordinator
+            && next.SampleMs > anchor.SampleMs && next.SampleMs <= validUntil;
+        validUntil = next.SampleMs + 2L * (checkMs ?? intervalMs);
+        // After observing an actual second boundary, a reading within the same
+        // whole-second bucket confirms the clock without shifting its phase.
+        if (calibrated && continuous && next.PositionMs % 1000 == 0 && delta is >= -150 and <= 1150)
+        {
+            anchor = next with { PositionMs = old };
+            return false;
+        }
+        bool lostCalibration = calibrated;
+        calibrated = false;
         // Sonos RelTime advances in whole seconds. A 1.5 s poll commonly sees alternating
         // 1 s and 2 s steps. Carry the estimate across polls and ease the residual gradually.
         bool quantized = continuous && anchor!.PositionMs is long prior && next.PositionMs is long current
             && prior % 1000 == 0 && current % 1000 == 0 && current >= prior;
         correctionMs = quantized ? 4d * intervalMs : intervalMs;
-        bool smooth = continuous && (quantized ? Math.Abs(delta) <= 1000 : Math.Abs(delta) < 500);
+        bool smooth = continuous && !lostCalibration && (quantized ? Math.Abs(delta) <= 1000 : Math.Abs(delta) < 500);
         // Bound the sample correction to half a device tick. The display also
         // limits frame-to-frame movement when that bound forces a correction.
         correction = smooth ? Math.Clamp(delta, -500, 500) : 0;
         limitFrames = smooth && quantized;
         if (!limitFrames) lastFrame = null;
         anchor = next;
+        return !smooth && next.State == Transport.Playing && next.PositionMs % 1000 == 0;
+    }
+
+    public void SetBoundary(Snapshot edge, int checkMs)
+    {
+        Sample(edge, seek: true, checkMs: checkMs);
+        calibrated = true;
     }
 
     public long? Position(long nowMs)
@@ -43,7 +63,7 @@ public sealed class SyncClock(int intervalMs = 1500)
     public long? Deadline(long nowMs, long positionMs)
     {
         if (anchor?.State != Transport.Playing || anchor.PositionMs == null) return null;
-        long low = nowMs, high = anchor.SampleMs + 2L * intervalMs;
+        long low = nowMs, high = validUntil;
         if (high <= low || Project(high) < positionMs) return null;
         while (low < high)
         {
@@ -70,7 +90,7 @@ public sealed class SyncClock(int intervalMs = 1500)
     {
         if (anchor?.PositionMs is not long position || anchor.State == Transport.Idle) return null;
         if (anchor.State == Transport.Paused) return position;
-        var elapsed = Math.Clamp(nowMs - anchor.SampleMs, 0, 2L * intervalMs);
+        var elapsed = Math.Clamp(nowMs, anchor.SampleMs, validUntil) - anchor.SampleMs;
         var estimate = position + elapsed + correction * Math.Max(0, 1 - elapsed / correctionMs);
         return (long)Math.Clamp(estimate, 0, anchor.Track?.DurationMs ?? int.MaxValue);
     }

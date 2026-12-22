@@ -107,7 +107,30 @@ public sealed partial class MainWindow
         Find.IsEnabled = false;
         State.Text = Message.Text = "断线重连中…";
         await Capture("offline");
+        await CheckCueTimer();
         Close();
+    }
+
+    private async Task CheckCueTimer()
+    {
+        // The 250 ms progress timer is never started in this test build.
+        ShowLyrics(new(Status.Synced, "模拟", [
+            new(0, "清晨", Syllables: [new(0, 0, 1), new(200, 1, 1)]),
+            new(1000, "傍晚"), new(1500, "深夜")
+        ]));
+        var sample = snapshot! with { SampleMs = Environment.TickCount64, PositionMs = 0 };
+        clock.Sample(sample, seek: true);
+        ScheduleCue();
+        await Task.Delay(500);
+        if (highlighted != 0 || syllable != 1) throw new InvalidOperationException("Missed syllable");
+        clock.Sample(sample with { SampleMs = Environment.TickCount64, State = Transport.Paused, PositionMs = 500 });
+        ScheduleCue();
+        await Task.Delay(650);
+        if (highlighted != 0 || cueTimer.IsEnabled) throw new InvalidOperationException("Cue ran while paused");
+        clock.Sample(sample with { SampleMs = Environment.TickCount64, PositionMs = 900 });
+        ScheduleCue();
+        await Task.Delay(850);
+        if (highlighted != 2 || cueTimer.IsEnabled) throw new InvalidOperationException("Missed resume or final line");
     }
 
     private async Task CheckLineStability()

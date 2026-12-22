@@ -12,6 +12,7 @@ public sealed class SonosSource : IPlaybackSource, IAsyncDisposable
         if (changed != null) events = new(changed);
     }
     public bool EventsReady => events?.Ready == true;
+    public void ResetEvents() => events?.Reset();
     public ValueTask DisposeAsync() => events?.DisposeAsync() ?? ValueTask.CompletedTask;
     private readonly Dictionary<string, Player> players = [];
     private Room[] rooms = [];
@@ -73,9 +74,10 @@ public sealed class SonosSource : IPlaybackSource, IAsyncDisposable
             var state = await transport.GetTransportInfo(0);
             state.ThrowIfFailed();
             token.ThrowIfCancellationRequested();
+            long before = Environment.TickCount64;
             var pos = await transport.GetPositionInfo(0);
             pos.ThrowIfFailed();
-            var at = Environment.TickCount64;
+            var at = before + (Environment.TickCount64 - before) / 2;
             RawState = state.CurrentTransportState;
             MediaUri = pos.TrackURI;
             XElement? xml = null;
@@ -100,6 +102,37 @@ public sealed class SonosSource : IPlaybackSource, IAsyncDisposable
             Refresh();
             throw new IOException("Sonos read failed", ex);
         }
+    }
+
+    // Called only while the UI's single read slot is held. Sample position alone
+    // during the short burst; never overlap a non-cancellable OpenPhonos request.
+    public async Task<Snapshot?> FindBoundaryAsync(Snapshot start, CancellationToken token)
+    {
+        if (start.State != Transport.Playing || start.PositionMs is not long position ||
+            position % 1000 != 0 || string.IsNullOrEmpty(MediaUri)) return null;
+        var previous = start.SampleMs;
+        var transport = players[start.Room.Coordinator].AVTransport;
+        try
+        {
+            for (int i = 0; i < 7; i++)
+            {
+                await Task.Delay(170, token);
+                var before = Environment.TickCount64;
+                var info = await transport.GetPositionInfo(0);
+                var after = Environment.TickCount64;
+                info.ThrowIfFailed();
+                long at = before + (after - before) / 2;
+                if (token.IsCancellationRequested || info.TrackURI != MediaUri ||
+                    at - previous > 350 || after - before > 200) break;
+                var current = Ms(info.RelTime);
+                if (current == position + 1000)
+                    return start with { PositionMs = current, SampleMs = previous + (at - previous) / 2 };
+                if (current != position) break;
+                previous = at;
+            }
+        }
+        catch (Exception) { /* Calibration is optional; the full read remains valid. */ }
+        return null;
     }
 
     private static Uri? ArtworkUri(Uri origin, string path)

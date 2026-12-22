@@ -64,7 +64,7 @@ try
     if (args.Length != 2 || !int.TryParse(args[0], out int index) || index < 1 || index > rooms.Count ||
         !int.TryParse(args[1], out int seconds) || seconds is < 1 or > 3600)
     {
-        Console.Error.WriteLine("Usage: Probe [room-number seconds]");
+        Console.Error.WriteLine("Usage: Probe [--events] room-number seconds");
         return 2;
     }
 
@@ -72,11 +72,23 @@ try
     if (monitor)
     {
         timer.Restart();
+        var clock = new SyncClock();
+        bool calibrated = false;
         while (timer.Elapsed.TotalSeconds < seconds)
         {
             var sample = await source.ReadAsync(selected, default);
             selected = sample.Room;
+            var interval = source.EventsReady ? 10000 : 1500;
+            var predicted = clock.Position(sample.SampleMs);
+            bool acquire = clock.Sample(sample, checkMs: interval);
             Console.WriteLine($"{timer.ElapsedMilliseconds}ms ready={source.EventsReady} state={sample.State} position={sample.PositionMs}");
+            if (predicted.HasValue) Console.WriteLine($"prediction - reported = {predicted - sample.PositionMs}ms");
+            if (acquire && !calibrated && await source.FindBoundaryAsync(sample, default) is { } edge)
+            {
+                calibrated = true;
+                clock.SetBoundary(edge, interval);
+                Console.WriteLine($"boundary {edge.PositionMs} after {edge.SampleMs - sample.SampleMs}ms");
+            }
             int remaining = seconds * 1000 - (int)timer.ElapsedMilliseconds;
             if (remaining <= 0) break;
             if (await signal.WaitAsync(Math.Min(remaining, source.EventsReady ? 10000 : 1500)))

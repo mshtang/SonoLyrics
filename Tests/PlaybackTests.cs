@@ -98,9 +98,13 @@ public class PlaybackTests
             fake.Hold.SetResult();
             await Task.WhenAll(first, second);
             Assert.Equal(2, fake.Reads);
+            Assert.Equal(1500, service.CheckInterval(false, false));
+            Assert.Equal(10000, service.CheckInterval(true, false));
+            Assert.Equal(500, service.CheckInterval(true, true));
             fake.Rooms = [];
             for (int i = 0; i < 6; i++) await service.PollAsync();
             Assert.Equal(24000, service.DelayMs);
+            Assert.Equal(24000, service.CheckInterval(true, false));
             Assert.Equal("A", service.Selected);
             fake.Rooms = [RoomA];
             await service.PollAsync();
