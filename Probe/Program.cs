@@ -4,6 +4,32 @@ using System.Text.Json;
 
 try
 {
+    if (args is ["--cache"])
+    {
+        var folder = Directory.CreateTempSubdirectory("SonoLyricsProbe-");
+        try
+        {
+            var song = new Track("Finland", "Tanya Chua", "", 349000, "applemusic:1738418148");
+            foreach (var phase in new[] { "cold", "restart", "mapping-only" })
+            {
+                if (phase == "mapping-only")
+                    foreach (var file in new DirectoryInfo(Path.Combine(folder.FullName, "Cache", "v1", "Lyrics")).GetFiles("*.json"))
+                        file.Delete();
+                var session = new LyricsSession([new NetEaseProvider(), new LrcLib()], folder.FullName);
+                var before = Requests.Snapshot();
+                var elapsed = Stopwatch.StartNew();
+                await session.ChangeAsync(song);
+                var counts = Requests.Snapshot().ToDictionary(p => p.Key, p => p.Value - before.GetValueOrDefault(p.Key));
+                Console.WriteLine($"{phase} {elapsed.ElapsedMilliseconds}ms {session.Current?.Status} {session.Current?.Match} {JsonSerializer.Serialize(counts)}");
+                if (session.Current is not { Status: Status.Synced, Source: "网易云音乐" }
+                    || phase == "restart" && counts.Values.Sum() != 0
+                    || phase == "mapping-only" && (counts.Values.Sum() != 1 || counts.GetValueOrDefault("netease.lyric") != 1))
+                    return 1;
+            }
+            return 0;
+        }
+        finally { folder.Delete(true); }
+    }
     if (args is ["--cn"])
     {
         bool ok = true;

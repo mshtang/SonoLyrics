@@ -1,83 +1,80 @@
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
-
 namespace SonoLyrics;
 
 public sealed partial class LyricsSession(IEnumerable<IProvider> providers, string cachePath, int timeoutMs = 4500)
 {
-    private record Entry(int Version, string Key, Lyrics Result);
+    internal readonly LyricsCache Cache = new(cachePath);
     private readonly object gate = new();
     private CancellationTokenSource? active;
     private long revision;
+    private Track? playing;
+    private Task? inflight;
     private IProvider[] sources = providers.ToArray();
-    public void SetSources(IProvider[] next) => Volatile.Write(ref sources, next);
-    public Lyrics? Current { get; private set; }
-
-    public async Task ChangeAsync(Track? track)
+    public void SetSources(IProvider[] next)
     {
-        using var request = new CancellationTokenSource();
-        long ticket;
         lock (gate)
         {
-            ticket = ++revision;
+            active?.Cancel();
+            Cache.Invalidate();
+            Cache.ResetMemory();
+            Volatile.Write(ref sources, next);
+        }
+    }
+    public Lyrics? Current { get; private set; }
+    public string? MatchWarning { get; private set; }
+
+    public Task ChangeAsync(Track? track)
+    {
+        lock (gate)
+        {
+            if (track != null && playing == track && active is { IsCancellationRequested: false }
+                && inflight is { IsCompleted: false }) return inflight;
+            active?.Cancel();
+            Cache.Invalidate();
+            Cache.ActiveBody = null;
+            playing = track;
+            MatchWarning = null;
             Current = null;
             pending = null;
-            active?.Cancel();
-            active = request;
+            revision++;
+            if (track == null) { active = null; return Task.CompletedTask; }
+            active = new();
+            return inflight = RunAsync(track, revision, Cache.Generation, active);
         }
+    }
+
+    private async Task RunAsync(Track track, long ticket, long epoch, CancellationTokenSource request)
+    {
         try
         {
-            if (track is null) return;
-            var result = await Task.Run(() => LookupAsync(track, request.Token), request.Token).ConfigureAwait(false);
+            var result = await Task.Run(() => LookupAsync(track, epoch, request.Token), request.Token).ConfigureAwait(false);
             lock (gate) if (ticket == revision) Current = result;
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         finally
         {
-            lock (gate) if (ticket == revision) active = null;
+            lock (gate) if (active == request) active = null;
+            request.Dispose();
         }
     }
 
-    private async Task<Lyrics> LookupAsync(Track track, CancellationToken token)
+    private async Task<Lyrics> LookupAsync(Track track, long epoch, CancellationToken token)
     {
         bool failed = false;
-        foreach (var provider in Volatile.Read(ref sources))
+        var selected = Cache.Match(Identity(track), true);
+        var order = Volatile.Read(ref sources);
+        foreach (var provider in order.OrderByDescending(p => p.Name == selected?.Source))
         {
             token.ThrowIfCancellationRequested();
-            var hash = SHA256.HashData(Encoding.UTF8.GetBytes(provider.Name + "|" + track.Key));
-            var path = Path.Combine(cachePath, Convert.ToHexString(hash) + ".json");
-            if (provider.CacheAllowed && File.Exists(path))
-            {
-                try
-                {
-                    var entry = JsonSerializer.Deserialize<Entry>(await File.ReadAllTextAsync(path, token));
-                    if (entry is { Version: 1, Result: not null } && entry.Key == track.Key
-                        && entry.Result.Source == provider.Name && Valid(entry.Result)) return entry.Result;
-                }
-                catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
-            }
-
             try
             {
                 var result = provider is SearchProvider catalog
-                    ? await ResolveAsync(catalog, track, token)
-                    : await TimedAsync(ct => provider.FindAsync(track, ct), token);
+                    ? await ResolveAsync(catalog, track, selected?.Source == catalog.Name ? selected : null, epoch, token)
+                    : await SimpleAsync(provider, track, epoch, token);
                 token.ThrowIfCancellationRequested();
                 if (result.Status == Status.Missing) continue;
-                if (!Valid(result)) { failed = true; continue; }
-                if (provider.CacheAllowed)
-                {
-                    try
-                    {
-                        Directory.CreateDirectory(cachePath);
-                        await File.WriteAllTextAsync(path, JsonSerializer.Serialize(new Entry(1, track.Key, result)), token);
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-                }
-                return result;
+                if (Valid(result)) return result;
+                failed = true;
             }
-            // Third-party search and parser errors must not block later sources.
             catch (Exception)
             {
                 token.ThrowIfCancellationRequested();
@@ -85,6 +82,15 @@ public sealed partial class LyricsSession(IEnumerable<IProvider> providers, stri
             }
         }
         return new(failed ? Status.Unavailable : Status.Missing);
+    }
+
+    private async Task<Lyrics> SimpleAsync(IProvider provider, Track track, long epoch, CancellationToken token)
+    {
+        var key = provider.Name + "|" + Identity(track);
+        if (provider.CacheAllowed && Cache.Body(key, out _) is { } hit) return hit;
+        var result = await TimedAsync(ct => provider.FindAsync(track, ct), token);
+        if (provider.CacheAllowed && Valid(result)) Cache.SaveBody(key, result, epoch);
+        return result;
     }
 
     internal static bool Valid(Lyrics result) => result.Status switch

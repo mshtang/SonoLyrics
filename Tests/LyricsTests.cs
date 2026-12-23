@@ -54,7 +54,8 @@ public class LyricsTests
             await session.ChangeAsync(Song);
             Assert.Equal(1, calls);
             Assert.Equal("月", session.Current!.Lines![0].Translation);
-            await File.WriteAllTextAsync(Assert.Single(folder.GetFiles()).FullName, "{");
+            await File.WriteAllTextAsync(Assert.Single(folder.GetFiles("*.json", SearchOption.AllDirectories)).FullName, "{");
+            session = new([good], folder.FullName, 500);
             await session.ChangeAsync(Song);
             Assert.Equal(2, calls);
         }
