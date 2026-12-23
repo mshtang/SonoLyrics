@@ -9,7 +9,12 @@ public record Syllable(int StartMs, int Offset, int Length);
 public record Line(int StartMs, string Text, string? Translation = null, Syllable[]? Syllables = null, int? EndMs = null);
 public enum Status { Missing, Unavailable, Plain, Synced, Instrumental }
 public record Lyrics(Status Status, string Source = "", Line[]? Lines = null, string? Text = null,
-    string? Match = null);
+    string? Match = null)
+{
+    // The catalog entry belongs to the current selection, not the shared lyric body.
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal Track? Recording { get; init; }
+}
 
 public interface IProvider
 {

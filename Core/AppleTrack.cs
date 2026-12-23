@@ -106,17 +106,19 @@ public sealed partial class NetEaseProvider
 
     private static bool Chinese(string text) => Regex.IsMatch(text, @"[\u4e00-\u9fff]");
 
-    private static Track? LocalTrack(Recording item)
+    private static Track? LocalTrack(Recording item, bool simplify)
     {
         if (item.TrackId <= 0 || string.IsNullOrWhiteSpace(item.TrackName) ||
             string.IsNullOrWhiteSpace(item.ArtistName) || item.TrackTimeMillis <= 0) return null;
+        if (!simplify) return new(item.TrackName, item.ArtistName, item.CollectionName ?? "",
+            item.TrackTimeMillis, AppleTrack.Prefix + item.TrackId);
         var title = Regex.Replace(Matcher.Simplify(item.TrackName),
             @"\s*[(（][^()（）]*《[^()（）]+》(?:插曲|主题曲|片尾曲|片头曲)[)）]$", "");
         return string.IsNullOrWhiteSpace(title) ? null : new Track(title, Matcher.Simplify(item.ArtistName),
             Matcher.Simplify(item.CollectionName ?? ""), item.TrackTimeMillis, AppleTrack.Prefix + item.TrackId);
     }
 
-    private static Track? SelectRecording(Track original, Recording[] items)
+    private static Track? SelectRecording(Track original, Recording[] items, bool simplify)
     {
         static string Version(string name) => Regex.Match(Matcher.Simplify(name),
             @"\b(live|acoustic|remix|remaster(?:ed)?|instrumental|karaoke|piano|cover|demo)\b|现场|伴奏|纯音乐|翻唱|重制",
@@ -128,7 +130,7 @@ public sealed partial class NetEaseProvider
         var choices = new List<(Track Song, int Score, int Delta)>();
         foreach (var item in items)
         {
-            if (item == null || LocalTrack(item) is not { } song || Version(song.Title) != version) continue;
+            if (item == null || LocalTrack(item, simplify) is not { } song || Version(song.Title) != version) continue;
             int delta = Math.Abs(original.DurationMs!.Value - song.DurationMs!.Value);
             bool sameTitle = title == Matcher.Key(song.Title), sameArtist = artist == Matcher.Key(song.Artist);
             bool sameAlbum = album.Length > 0 && album == Matcher.AlbumKey(song.Album);
@@ -145,13 +147,23 @@ public sealed partial class NetEaseProvider
         return best.Song;
     }
 
-    private async Task<Track?> LocalizedAsync(Track original, long id, LyricsCache? cache, long epoch, CancellationToken token)
+    private async Task<Track?> LocalizedAsync(Track original, long id, LyricsCache? cache, long epoch, CancellationToken token,
+        LyricLanguage? display = null)
     {
         bool search = id <= 0;
+        bool simplify = display is null or LyricLanguage.Chinese;
+        string[] regions = display switch
+        {
+            LyricLanguage.Japanese => ["jp"],
+            LyricLanguage.Korean => ["kr"],
+            LyricLanguage.Chinese => ["cn", "hk", "tw"],
+            _ => search ? ["hk", "tw", "cn"] : ["cn", "hk", "tw"]
+        };
+        var key = display == null ? original.Key : DisplayKey(original, display.Value);
         var path = search
             ? "search?term=" + Uri.EscapeDataString($"{original.Title} {original.Artist}".Trim()) + "&entity=song&limit=20"
             : $"lookup?id={id}";
-        foreach (var country in search ? new[] { "hk", "tw", "cn" } : new[] { "cn", "hk", "tw" })
+        foreach (var country in regions)
         {
             token.ThrowIfCancellationRequested();
             var miss = $"{original.Key}|{country}";
@@ -171,16 +183,19 @@ public sealed partial class NetEaseProvider
                 continue;
             }
             if (lookup?.Results is not { } items) continue;
-            var target = search ? SelectRecording(original, items) :
-                items.FirstOrDefault(r => r?.TrackId == id) is { } item ? LocalTrack(item) : null;
-            if (target == null || !Chinese(target.Title + target.Artist) ||
-                search && QueryKey(target with { DurationMs = original.DurationMs }) == QueryKey(original))
+            var target = search ? SelectRecording(original, items, simplify) :
+                items.FirstOrDefault(r => r?.TrackId == id) is { } item ? LocalTrack(item, simplify) : null;
+            if (target == null || (display is { } language
+                ? !OriginalCredits.UsesScript(target, language, japaneseCatalog: true)
+                : !Chinese(target.Title + target.Artist) ||
+                    search && QueryKey(target with { DurationMs = original.DurationMs }) == QueryKey(original)))
             {
                 if (search || items.Length == 0 || target != null) cache?.SaveMiss(miss, search ? 12 : 168, epoch);
                 continue;
             }
             if (original.DurationMs is int ms && Math.Abs((long)ms - target.DurationMs!.Value) > 5000) continue;
-            cache?.SaveTitle(original.Key, new(country, target), epoch);
+            token.ThrowIfCancellationRequested();
+            cache?.SaveTitle(key, new(country, target), epoch);
             return target;
         }
         return null;

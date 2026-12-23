@@ -49,14 +49,14 @@ public sealed partial class LyricsSession
         {
             if (stale && !Cache.Miss("refresh|" + key))
                 _ = Task.Run(() => RefreshAsync(source, match, hit, epoch));
-            return hit;
+            return hit with { Recording = match.Song };
         }
         if (Cache.Miss("body|" + key)) return new(Status.Missing, source.Name);
         var result = await LoadOnceAsync(source.Name, match.Id, ct => source.ReloadAsync(match.Id, match.Song, ct), token);
         token.ThrowIfCancellationRequested();
         if (Valid(result) && result.Source == source.Name) Cache.SaveBody(key, result, epoch);
         if (result.Status == Status.Missing) Cache.SaveMiss("body|" + key, 24, epoch);
-        return result;
+        return result with { Recording = match.Song };
     }
 
     private async Task RefreshAsync(SearchProvider source, Binding match, Lyrics previous, long epoch)
@@ -123,7 +123,7 @@ public sealed partial class LyricsSession
                     Cache.Remove(Bucket.Matches, key);
                     Cache.Remove(Bucket.Misses, key);
                 }
-                foreach (var region in new[] { "cn", "hk", "tw" })
+                foreach (var region in new[] { "cn", "hk", "tw", "jp", "kr" })
                     Cache.Remove(Bucket.Misses, track.Key + "|" + region);
                 Cache.Remove(Bucket.Misses, NetEaseProvider.QueryKey(track));
                 if (Cache.Title(track.Key)?.Song is { } local)

@@ -35,6 +35,10 @@ public sealed partial class MainWindow : Window
     private string? roomName;
     private Snapshot? snapshot;
     private Lyrics? displayed;
+    private OriginalCredits? credits;
+    private CancellationTokenSource? creditsRequest;
+    private Track? creditsSong;
+    private Lyrics? creditsLyrics;
     private int highlighted = -1;
     private readonly OverlappedPresenter presenter;
     public IRelayCommand Rediscover { get; }
@@ -226,6 +230,29 @@ public sealed partial class MainWindow : Window
         finally { busy = false; }
     }
 
+    private async Task UpdateCreditsAsync(Track? song, Lyrics? result)
+    {
+        creditsRequest?.Cancel();
+        creditsSong = song;
+        creditsLyrics = result;
+        credits = null;
+        if (song == null || result?.Status is not (Status.Synced or Status.Plain)) return;
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        creditsRequest = request;
+        try
+        {
+            var value = await lyrics.OriginalCreditsAsync(song, result, request.Token);
+            if (!request.IsCancellationRequested && snapshot?.Track == song && ReferenceEquals(result, lyrics.Current))
+                credits = value;
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception e) when (e is IOException or HttpRequestException or JsonException or ArgumentException)
+        {
+            // Optional display metadata must not interrupt playback.
+        }
+        finally { if (creditsRequest == request) creditsRequest = null; }
+    }
+
     private void Tick()
     {
         // A button can capture the pointer and swallow the final exit event.
@@ -255,9 +282,13 @@ public sealed partial class MainWindow : Window
             Status.Missing => "暂无歌词",
             _ => "歌词加载中…"
         };
-        Song.Text = song == null ? "SonoLyrics" : string.IsNullOrEmpty(song.Title) ? "未知曲目" : song.Title;
-        Artist.Text = song?.Artist ?? "";
-        Album.Text = song?.Album ?? "";
+        var forDisplay = useSonosCredits ? null : result;
+        if (creditsSong != song || !ReferenceEquals(creditsLyrics, forDisplay))
+            _ = UpdateCreditsAsync(song, forDisplay);
+        var title = credits?.Title ?? song?.Title;
+        Song.Text = song == null ? "SonoLyrics" : string.IsNullOrEmpty(title) ? "未知曲目" : title;
+        Artist.Text = credits?.Artist ?? song?.Artist ?? "";
+        Album.Text = credits?.Album ?? song?.Album ?? "";
         EmptySong.Text = Song.Text;
         EmptyArtist.Text = Artist.Text;
         Shade.Opacity = snapshot?.State == Transport.Paused ? .22 : 0;

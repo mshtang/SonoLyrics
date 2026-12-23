@@ -9,7 +9,8 @@ namespace SonoLyrics;
 public sealed partial class MainWindow
 {
     private static readonly string SourcesFile = Path.Combine(Folder, "sources.json");
-    private record SavedSources(SourceSettings Options, string? ProtectedToken);
+    private record SavedSources(SourceSettings Options, string? ProtectedToken, bool UseSonosCredits = false);
+    private bool useSonosCredits;
     private SourceSettings sources = new();
     private string? appleToken;
     private bool rememberToken;
@@ -23,6 +24,7 @@ public sealed partial class MainWindow
             {
                 var saved = JsonSerializer.Deserialize<SavedSources>(await File.ReadAllTextAsync(SourcesFile));
                 sources = saved?.Options ?? new();
+                useSonosCredits = saved?.UseSonosCredits ?? false;
                 if (saved?.ProtectedToken is { } blob)
                 {
                     appleToken = await Unprotect(blob);
@@ -69,7 +71,8 @@ public sealed partial class MainWindow
             HorizontalAlignment = HorizontalAlignment.Stretch };
         var hint = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13 };
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = sourceWarning ?? "" };
-        var panel = new StackPanel { Spacing = 6, Children = { first, apple, input, save, netease, hint, error } };
+        var original = new CheckBox { Content = "优先显示歌曲原文信息", IsChecked = !useSonosCredits };
+        var panel = new StackPanel { Spacing = 6, Children = { first, apple, input, save, netease, hint, original, error } };
         var dialog = new ContentDialog
         {
             Title = "歌词来源", XamlRoot = Root.XamlRoot, RequestedTheme = ElementTheme.Dark,
@@ -119,8 +122,9 @@ public sealed partial class MainWindow
                 {
                     encrypted = await Protect(token);
                 }
-                var stored = new SavedSources(options with { Apple = encrypted != null }, encrypted);
+                var stored = new SavedSources(options with { Apple = encrypted != null }, encrypted, original.IsChecked != true);
                 await File.WriteAllTextAsync(SourcesFile, JsonSerializer.Serialize(stored));
+                useSonosCredits = stored.UseSonosCredits;
                 sources = options;
                 appleToken = token;
                 rememberToken = encrypted != null;

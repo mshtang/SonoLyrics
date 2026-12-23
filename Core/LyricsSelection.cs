@@ -101,7 +101,7 @@ public sealed partial class LyricsSession
         token.ThrowIfCancellationRequested();
         var result = await LoadOnceAsync(best.Source, best.Id, best.Load, token);
         token.ThrowIfCancellationRequested();
-        result = result with { Match = $"{best.Id} · {best.Score}/100" };
+        result = result with { Match = $"{best.Id} · {best.Score}/100", Recording = best.Song };
         if (provider.CacheAllowed)
         {
             if (result.Status == Status.Missing) Cache.SaveMiss("body|" + best.Source + "|" + best.Id, 24, epoch);
@@ -159,7 +159,7 @@ public sealed partial class LyricsSession
             pending = null;
             active?.Cancel();
             song = playing;
-            Current = result = result with { Match = "Manual · " + selected.Id };
+            Current = result = result with { Match = "Manual · " + selected.Id, Recording = selected.Song };
             MatchWarning = null;
             if (epoch != Cache.Generation || !sources.Any(p => p.CacheAllowed && p.Name == selected.Source))
                 return result.Status;

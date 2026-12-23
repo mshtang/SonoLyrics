@@ -186,6 +186,19 @@ static async Task<int> CheckCacheAsync(Track song, bool testEviction, string? ex
             var before = Requests.Snapshot();
             var elapsed = Stopwatch.StartNew();
             await session.ChangeAsync(song);
+            if (expectedId != null && session.Current is { Status: Status.Synced } body)
+            {
+                var credits = await session.OriginalCreditsAsync(song, body, default);
+                Console.WriteLine($"{credits?.Title} / {credits?.Artist} / {credits?.Album}");
+                if (credits == null || string.IsNullOrWhiteSpace(credits.Album) ||
+                    (credits.Title, credits.Artist) != (expectedId switch
+                    {
+                        "40147554" => ("关键词", "林俊杰"),
+                        "67381" => ("全世界失眠", "陈奕迅"),
+                        "473441409" => ("空港曲", "宋冬野"),
+                        _ => throw new InvalidOperationException()
+                    })) return 1;
+            }
             var counts = Requests.Snapshot().ToDictionary(p => p.Key, p => p.Value - before.GetValueOrDefault(p.Key));
             Console.WriteLine($"{phase} {elapsed.ElapsedMilliseconds}ms {session.Current?.Status} {session.Current?.Match} {JsonSerializer.Serialize(counts)}");
             if (session.Current?.Status is not (Status.Synced or Status.Plain)
