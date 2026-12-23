@@ -37,30 +37,43 @@ public sealed partial class NetEaseProvider
         RankCachedAsync(track, null, 0, token);
 
     internal static string QueryKey(Track song) =>
-        "query:1:" + Matcher.Simplify($"{song.Title} {song.Artist}".Trim()).ToUpperInvariant() + "|" + song.Album + "|" + song.DurationMs;
+        "query:2:" + Matcher.Simplify($"{song.Title} {song.Artist}".Trim()).ToUpperInvariant() + "|" + song.Album + "|" + song.DurationMs;
+
+    private static IEnumerable<string> Queries(Track song)
+    {
+        yield return $"{song.Title} {song.Artist}".Trim();
+        yield return song.Title.Trim();
+        // Strip a version suffix only for discovery. Ranking always sees the full version.
+        static string BaseName(string name) => Regex.Replace(name,
+            @"\s*[(（](?:live|现场|現場|acoustic|remix|remaster(?:ed)?)[)）]\s*$", "", RegexOptions.IgnoreCase).Trim();
+        string title = BaseName(song.Title), album = BaseName(song.Album);
+        if (title.Length > 0 && album.Length > 0 && title != album) yield return $"{title} {album}";
+    }
 
     internal async Task<Candidate[]> RankCachedAsync(Track original, LyricsCache? cache, long epoch, CancellationToken token)
     {
-        if (original.StableId?.StartsWith(AppleTrack.Prefix, StringComparison.Ordinal) != true ||
-            !long.TryParse(original.StableId.AsSpan(AppleTrack.Prefix.Length), out var id) || id <= 0)
-        {
-            var key = QueryKey(original);
-            if (cache?.Miss(key) == true) return [];
-            var hits = await base.RankedAsync(original, token);
-            if (hits.Length == 0 && !string.IsNullOrWhiteSpace(original.Title)) cache?.SaveMiss(key, 12, epoch);
-            return hits;
-        }
-
-        var tried = new HashSet<string>();
-        async Task<Candidate[]> SearchOnce(Track song)
+        long id = 0;
+        bool apple = original.StableId?.StartsWith(AppleTrack.Prefix, StringComparison.Ordinal) == true &&
+            long.TryParse(original.StableId.AsSpan(AppleTrack.Prefix.Length), out id) && id > 0;
+        var responses = new Dictionary<string, Candidate[]>(StringComparer.OrdinalIgnoreCase);
+        async Task<Candidate[]> SearchOnce(Track song, bool primaryOnly = false)
         {
             var key = QueryKey(song);
-            if (string.IsNullOrWhiteSpace(song.Title) || !tried.Add(Matcher.Simplify($"{song.Title} {song.Artist}").ToUpperInvariant()) || cache?.Miss(key) == true) return [];
-            var ranked = await SearchLocalizedAsync(song, token);
-            if (ranked.Length == 0) cache?.SaveMiss(key, 12, epoch);
-            return ranked;
+            if (string.IsNullOrWhiteSpace(song.Title) || cache?.Miss(key) == true) return [];
+            foreach (var query in Queries(song).Select(Matcher.Simplify).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                token.ThrowIfCancellationRequested();
+                if (!responses.TryGetValue(query, out var hits))
+                    responses[query] = hits = apple ? await SearchLocalizedAsync(query, token) :
+                        await SearchAsync(query, song, token);
+                var ranked = Matcher.Rank(song, hits);
+                if (primaryOnly || ranked.Length > 0) return ranked;
+            }
+            cache?.SaveMiss(key, 12, epoch);
+            return [];
         }
 
+        if (!apple) return await SearchOnce(original);
         static bool Chinese(string text) => Regex.IsMatch(text, @"[\u4e00-\u9fff]");
         var known = cache?.Title(original.Key)?.Song;
         bool title = Chinese(original.Title), artist = Chinese(original.Artist);
@@ -68,7 +81,7 @@ public sealed partial class NetEaseProvider
         Candidate[] first = [];
         if (known == null && !title && !artist && !Chinese(original.Album))
         {
-            try { first = await SearchOnce(original); }
+            try { first = await SearchOnce(original, primaryOnly: true); }
             catch (Exception e) when (e is HttpRequestException or System.Text.Json.JsonException) { }
             if (first.FirstOrDefault()?.Score >= 88) return first;
         }
@@ -128,17 +141,17 @@ public sealed partial class NetEaseProvider
         return null;
     }
 
-    private async Task<Candidate[]> SearchLocalizedAsync(Track target, CancellationToken token)
+    private async Task<Candidate[]> SearchLocalizedAsync(string keywords, CancellationToken token)
     {
         Requests.Count("netease.search");
-        var query = Uri.EscapeDataString(Matcher.Simplify($"{target.Title} {target.Artist}".Trim()));
+        var query = Uri.EscapeDataString(keywords);
         var result = await catalog.GetFromJsonAsync<Search>(
             $"https://music.163.com/api/search/get?s={query}&type=1&limit=20&offset=0", token);
         if (result?.Code != 200 || result.Result?.Songs == null) throw new HttpRequestException();
-        return Matcher.Rank(target, result.Result.Songs
+        return result.Result.Songs
             .Where(s => s.Id > 0 && s.Duration > 0 && s.Artists is { Length: > 0 } && !string.IsNullOrEmpty(s.Name))
             .Select(s => new Candidate(Name, s.Id.ToString(),
                 new Track(s.Name, string.Join(", ", s.Artists.Select(a => a.Name)), s.Album?.Name ?? "", s.Duration),
-                ct => LoadAsync(s.Id.ToString(), ct))));
+                ct => LoadAsync(s.Id.ToString(), ct))).ToArray();
     }
 }

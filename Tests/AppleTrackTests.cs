@@ -42,6 +42,54 @@ public class AppleTrackTests
     }
 
     [Fact]
+    public async Task LocalizedLiveFallbackSkipsOldMissAndRejectsSameLengthBackingTrack()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var cache = new LyricsCache(folder.FullName);
+            Track source = new("都挺好 (Live)", "Sean Tang", "这!就是原创 第九期 (Live)", 279000, "applemusic:1681570090");
+            Track local = source with { Artist = "唐汉霄", StableId = null };
+            cache.SaveTitle(source.Key, new("cn", local), 0);
+            cache.SaveMiss(NetEaseProvider.QueryKey(local).Replace("query:2:", "query:1:"), 12, 0);
+            List<string> queries = [];
+            using var client = new HttpClient(new Stub(uri =>
+            {
+                var query = Uri.UnescapeDataString(uri.Query.Split('&')[0][3..]);
+                queries.Add(query);
+                var songs = new[] { "都挺好 (Live伴奏)", "都挺好 (Live)" }
+                    .Take(query == local.Title ? 2 : 1)
+                    .Select((name,i) => new { id = i == 1 ? 1363561488 : 1363553990, name,
+                        artists = new[] { new { name = local.Artist } }, album = new { name = "这！就是原创 第九期" }, duration = 279879 });
+                return new() { Content = JsonContent.Create(new { code = 200, result = new { songs } }) };
+            }));
+            var hit = Assert.Single(await new NetEaseProvider(client).RankCachedAsync(source, cache, 0, default));
+            Assert.Equal("1363561488", hit.Id);
+            Assert.Equal(98, hit.Score);
+            Assert.Equal(["都挺好 (Live) 唐汉霄", "都挺好 (Live)"], queries);
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
+    public async Task AlbumFallbackBroadensOnlyTheQuery()
+    {
+        List<string> queries = [];
+        using var client = new HttpClient(new Stub(uri =>
+        {
+            var query = Uri.UnescapeDataString(uri.Query.Split('&')[0][3..]);
+            queries.Add(query);
+            var songs = new[] { "都挺好", "都挺好 (Live)" }.Take(query == "都挺好 这！就是原创 第九期" ? 2 : 1)
+                .Select((name,i) => new { id = i + 1, name, artists = new[] { new { name = "唐汉霄" } }, duration = 279879 });
+            return new() { Content = JsonContent.Create(new { code = 200, result = new { songs } }) };
+        }));
+        var hits = await new NetEaseProvider(client).RankedAsync(
+            new("都挺好 (Live)", "唐汉霄", "这！就是原创 第九期 (Live)", 279000, "applemusic:123"), default);
+        Assert.Equal("2", Assert.Single(hits).Id);
+        Assert.Equal(["都挺好 (Live) 唐汉霄", "都挺好 (Live)", "都挺好 这！就是原创 第九期"], queries);
+    }
+
+    [Fact]
     public async Task UsesLocalizedTitleForBothSearchAndRanking()
     {
         using var client = new HttpClient(new Stub(uri =>
@@ -88,7 +136,7 @@ public class AppleTrackTests
             var provider = new NetEaseProvider(client);
             for (int i = 0; i < 2; i++)
                 await provider.RankCachedAsync(new("River", "Test", "", 200000, "applemusic:42"), cache, 0, default);
-            Assert.Equal(["search", "cn", "hk", "tw", "hk"], requests);
+            Assert.Equal(["search", "cn", "hk", "tw", "search", "hk"], requests);
         }
         finally { dir.Delete(true); }
     }
