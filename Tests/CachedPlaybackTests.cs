@@ -33,6 +33,46 @@ public sealed class CachedPlaybackTests : IDisposable
         }
     }
 
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Time = DateTimeOffset.UtcNow;
+        public override DateTimeOffset GetUtcNow() => Time;
+    }
+
+    [Fact]
+    public async Task StaleLyricsStayVisibleAndFailedRefreshBacksOff()
+    {
+        var clock = new Clock();
+        var provider = new Catalog();
+        var session = new LyricsSession([provider], folder.FullName, clock);
+        await session.ChangeAsync(A);
+        clock.Time = clock.Time.AddDays(31);
+        provider.Offline = true;
+        await session.ChangeAsync(A);
+        Assert.Equal("One", session.Current!.Lines![0].Text);
+        using var limit = new CancellationTokenSource(3000);
+        while (!session.Cache.Miss("refresh|fixture|One")) await Task.Delay(10, limit.Token);
+        await session.ChangeAsync(A);
+        Assert.Equal(2, provider.Loads);
+        Assert.Equal("One", session.Current!.Lines![0].Text);
+        Assert.Equal(1, provider.Searches);
+    }
+
+    [Fact]
+    public async Task CancellingOneManualSearchDoesNotCancelAnotherWaiter()
+    {
+        var provider = new Catalog { Pause = new() };
+        var session = Start(provider);
+        using var cancel = new CancellationTokenSource();
+        var left = session.SearchAsync("same", cancel.Token);
+        var right = session.SearchAsync("same", default);
+        cancel.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => left);
+        provider.Pause.SetResult();
+        Assert.Single((await right).Items);
+        Assert.Equal(1, provider.Searches);
+    }
+
     [Fact]
     public async Task ReplaysAcrossTracksAndRestartsWithoutRequestsAndRestoresEvictedBodyById()
     {
@@ -125,7 +165,11 @@ public sealed class CachedPlaybackTests : IDisposable
         await session.ChangeAsync(B);
         first.Offline = first.Empty = false;
         await session.ChangeAsync(B);
+        Assert.Equal(next.Name, session.Current?.Source);
+        using var limit = new CancellationTokenSource(3000);
+        while ((await session.CacheInfoAsync()).Matches < 3) await Task.Delay(10, limit.Token);
         Assert.Equal(3, first.Searches);
+        await session.ChangeAsync(B);
         Assert.Equal(first.Name, session.Current?.Source);
     }
 }

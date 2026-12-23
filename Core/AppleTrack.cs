@@ -43,13 +43,19 @@ public sealed partial class NetEaseProvider
     {
         if (original.StableId?.StartsWith(AppleTrack.Prefix, StringComparison.Ordinal) != true ||
             !long.TryParse(original.StableId.AsSpan(AppleTrack.Prefix.Length), out var id) || id <= 0)
-            return await base.RankedAsync(original, token);
+        {
+            var key = QueryKey(original);
+            if (cache?.Miss(key) == true) return [];
+            var hits = await base.RankedAsync(original, token);
+            if (hits.Length == 0 && !string.IsNullOrWhiteSpace(original.Title)) cache?.SaveMiss(key, 12, epoch);
+            return hits;
+        }
 
         var tried = new HashSet<string>();
         async Task<Candidate[]> SearchOnce(Track song)
         {
             var key = QueryKey(song);
-            if (string.IsNullOrWhiteSpace(song.Title) || !tried.Add(key) || cache?.Miss(key) == true) return [];
+            if (string.IsNullOrWhiteSpace(song.Title) || !tried.Add(Matcher.Simplify($"{song.Title} {song.Artist}").ToUpperInvariant()) || cache?.Miss(key) == true) return [];
             var ranked = await SearchLocalizedAsync(song, token);
             if (ranked.Length == 0) cache?.SaveMiss(key, 12, epoch);
             return ranked;
@@ -67,7 +73,7 @@ public sealed partial class NetEaseProvider
             if (first.FirstOrDefault()?.Score >= 88) return first;
         }
         var local = known ?? await LocalizedAsync(original, id, cache, epoch, token);
-        if (local != null && (original.DurationMs == null || Math.Abs((long)local.DurationMs!.Value - original.DurationMs.Value) <= 5000))
+        if (local?.DurationMs is int duration && (original.DurationMs == null || Math.Abs((long)duration - original.DurationMs.Value) <= 5000))
         {
             try
             {

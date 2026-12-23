@@ -3,11 +3,15 @@ namespace SonoLyrics;
 public sealed partial class LyricsSession(IEnumerable<IProvider> providers, string cachePath, int timeoutMs = 4500)
 {
     internal readonly LyricsCache Cache = new(cachePath);
+    internal LyricsSession(IEnumerable<IProvider> providers, string folder, TimeProvider clock)
+        : this(providers, folder) => Cache = new(folder, clock);
+
     private readonly object gate = new();
     private CancellationTokenSource? active;
     private long revision;
     private Track? playing;
     private Task? inflight;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTimeOffset> outages = new();
     private IProvider[] sources = providers.ToArray();
     public void SetSources(IProvider[] next)
     {
@@ -16,6 +20,7 @@ public sealed partial class LyricsSession(IEnumerable<IProvider> providers, stri
             active?.Cancel();
             Cache.Invalidate();
             Cache.ResetMemory();
+            outages.Clear();
             Volatile.Write(ref sources, next);
         }
     }
@@ -61,7 +66,22 @@ public sealed partial class LyricsSession(IEnumerable<IProvider> providers, stri
     {
         bool failed = false;
         var selected = Cache.Match(Identity(track), true);
+        if (selected != null && !Compatible(track, selected, true)) selected = null;
         var order = Volatile.Read(ref sources);
+        // Following a transient failure, show a cached backup without waiting on the same network again.
+        if (selected == null && order.FirstOrDefault() is SearchProvider { CacheAllowed: true } first
+            && outages.TryGetValue(first.Name, out var until) && until > DateTimeOffset.UtcNow
+            && Cache.Match(MapKey(first.Name, track)) == null)
+        {
+            foreach (var backup in order.Skip(1).OfType<SearchProvider>().Where(p => p.CacheAllowed))
+            {
+                var saved = Cache.Match(MapKey(backup.Name, track));
+                if (saved == null || !Compatible(track, saved, false) || Cache.Body(saved.BodyKey, out _) == null) continue;
+                var ready = await FromBindingAsync(backup, saved, epoch, token);
+                _ = Task.Run(() => RetryPreferredAsync(first, track, epoch));
+                return ready;
+            }
+        }
         foreach (var provider in order.OrderByDescending(p => p.Name == selected?.Source))
         {
             token.ThrowIfCancellationRequested();
@@ -71,17 +91,31 @@ public sealed partial class LyricsSession(IEnumerable<IProvider> providers, stri
                     ? await ResolveAsync(catalog, track, selected?.Source == catalog.Name ? selected : null, epoch, token)
                     : await SimpleAsync(provider, track, epoch, token);
                 token.ThrowIfCancellationRequested();
+                if (result.Status != Status.Unavailable) outages.TryRemove(provider.Name, out _);
                 if (result.Status == Status.Missing) continue;
                 if (Valid(result)) return result;
+                outages[provider.Name] = DateTimeOffset.UtcNow.AddMinutes(1);
                 failed = true;
             }
             catch (Exception)
             {
                 token.ThrowIfCancellationRequested();
+                outages[provider.Name] = DateTimeOffset.UtcNow.AddMinutes(1);
                 failed = true;
             }
         }
         return new(failed ? Status.Unavailable : Status.Missing);
+    }
+
+    private async Task RetryPreferredAsync(SearchProvider provider, Track track, long epoch)
+    {
+        if (epoch != Cache.Generation) return;
+        try
+        {
+            var result = await ResolveAsync(provider, track, null, epoch, default, background: true);
+            if (Valid(result) && epoch == Cache.Generation) outages.TryRemove(provider.Name, out _);
+        }
+        catch (Exception) { /* Already showing cached lyrics. Do not disturb current playback. */ }
     }
 
     private async Task<Lyrics> SimpleAsync(IProvider provider, Track track, long epoch, CancellationToken token)
@@ -102,4 +136,3 @@ public sealed partial class LyricsSession(IEnumerable<IProvider> providers, stri
         _ => false
     };
 }
-

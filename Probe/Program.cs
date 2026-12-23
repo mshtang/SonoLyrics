@@ -5,31 +5,7 @@ using System.Text.Json;
 try
 {
     if (args is ["--cache"])
-    {
-        var folder = Directory.CreateTempSubdirectory("SonoLyricsProbe-");
-        try
-        {
-            var song = new Track("Finland", "Tanya Chua", "", 349000, "applemusic:1738418148");
-            foreach (var phase in new[] { "cold", "restart", "mapping-only" })
-            {
-                if (phase == "mapping-only")
-                    foreach (var file in new DirectoryInfo(Path.Combine(folder.FullName, "Cache", "v1", "Lyrics")).GetFiles("*.json"))
-                        file.Delete();
-                var session = new LyricsSession([new NetEaseProvider(), new LrcLib()], folder.FullName);
-                var before = Requests.Snapshot();
-                var elapsed = Stopwatch.StartNew();
-                await session.ChangeAsync(song);
-                var counts = Requests.Snapshot().ToDictionary(p => p.Key, p => p.Value - before.GetValueOrDefault(p.Key));
-                Console.WriteLine($"{phase} {elapsed.ElapsedMilliseconds}ms {session.Current?.Status} {session.Current?.Match} {JsonSerializer.Serialize(counts)}");
-                if (session.Current is not { Status: Status.Synced, Source: "网易云音乐" }
-                    || phase == "restart" && counts.Values.Sum() != 0
-                    || phase == "mapping-only" && (counts.Values.Sum() != 1 || counts.GetValueOrDefault("netease.lyric") != 1))
-                    return 1;
-            }
-            return 0;
-        }
-        finally { folder.Delete(true); }
-    }
+        return await CheckCacheAsync(new("Finland", "Tanya Chua", "", 349000, "applemusic:1738418148"), true);
     if (args is ["--cn"])
     {
         bool ok = true;
@@ -58,9 +34,13 @@ try
             new("七里香", "周杰倫", "七里香", 299000) })
         {
             var watch = Stopwatch.StartNew();
-            var session = new LyricsSession([library], ".");
-            await session.ChangeAsync(song);
-            Console.WriteLine($"LRCLIB {song.Title} {session.Current?.Status} {watch.ElapsedMilliseconds} ms");
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(4500));
+            try
+            {
+                var result = await library.FindAsync(song, timeout.Token);
+                Console.WriteLine($"LRCLIB {song.Title} {result.Status} {watch.ElapsedMilliseconds} ms");
+            }
+            catch (OperationCanceledException) { Console.WriteLine($"LRCLIB {song.Title} timeout"); }
         }
         foreach (var provider in new Lyricify.Lyrics.Searchers.ISearcher[] {
             new Lyricify.Lyrics.Searchers.QQMusicSearcher(), new Lyricify.Lyrics.Searchers.NeteaseSearcher() })
@@ -96,10 +76,12 @@ try
         Console.Error.WriteLine($"{Number(room.Id)}. {room.Name} -> {Number(room.Coordinator)}");
 
     if (args.Length == 0) return 0;
-    if (args is ["--apple", var number] && int.TryParse(number, out var n) && n > 0 && n <= rooms.Count)
+    if (args is ["--apple" or "--cache", var number] && int.TryParse(number, out var n) && n > 0 && n <= rooms.Count)
     {
         var sample = await source.ReadAsync(rooms[n - 1], default).WaitAsync(TimeSpan.FromSeconds(8));
         Console.WriteLine($"{sample.Room.Name} {sample.State} {sample.Track?.StableId ?? "No Apple ID"}");
+        if (args[0] == "--cache" && sample.Track is { Title.Length: > 0 } live)
+            return await CheckCacheAsync(live, false);
         return sample.Track is { StableId: not null } current && await CheckAsync(current) ? 0 : 1;
     }
     if (args.Length != 2 || !int.TryParse(args[0], out int index) || index < 1 || index > rooms.Count ||
@@ -174,4 +156,32 @@ static async Task<bool> CheckAsync(Track song)
     var result = await new NetEaseProvider().FindAsync(song, timeout.Token);
     Console.WriteLine($"{song.StableId} {result.Source} {result.Status} lines={result.Lines?.Length}");
     return result.Status == Status.Synced;
+}
+
+static async Task<int> CheckCacheAsync(Track song, bool testEviction)
+{
+    var folder = Directory.CreateTempSubdirectory("SonoLyricsProbe-");
+    try
+    {
+        foreach (var phase in new[] { "cold", "restart", "mapping-only" })
+        {
+            if (phase == "mapping-only" && !testEviction) break;
+            if (phase == "mapping-only")
+                foreach (var file in new DirectoryInfo(Path.Combine(folder.FullName, "Cache", "v1", "Lyrics")).GetFiles("*.json"))
+                    file.Delete();
+            var session = new LyricsSession([new NetEaseProvider(), new LrcLib()], folder.FullName);
+            var before = Requests.Snapshot();
+            var elapsed = Stopwatch.StartNew();
+            await session.ChangeAsync(song);
+            var counts = Requests.Snapshot().ToDictionary(p => p.Key, p => p.Value - before.GetValueOrDefault(p.Key));
+            Console.WriteLine($"{phase} {elapsed.ElapsedMilliseconds}ms {session.Current?.Status} {session.Current?.Match} {JsonSerializer.Serialize(counts)}");
+            if (session.Current?.Status is not (Status.Synced or Status.Plain)
+                || testEviction && session.Current.Source != "网易云音乐"
+                || phase == "restart" && counts.Values.Sum() != 0
+                || phase == "mapping-only" && (counts.Values.Sum() != 1 || counts.GetValueOrDefault("netease.lyric") != 1))
+                return 1;
+        }
+        return 0;
+    }
+    finally { folder.Delete(true); }
 }

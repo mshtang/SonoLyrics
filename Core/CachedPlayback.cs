@@ -34,7 +34,11 @@ public sealed partial class LyricsSession
         Cache.ActiveBody = match.BodyKey;
         Cache.SaveBody(match.BodyKey, result, epoch);
         Cache.SaveMatch(manual ? Identity(original) : MapKey(hit.Source, original), match, manual, epoch);
-        if (manual && epoch == Cache.Generation) Cache.Remove(Bucket.Misses, "body|" + match.BodyKey);
+        if (manual && epoch == Cache.Generation)
+        {
+            if (Cache.Warning != null) MatchWarning = Cache.Warning;
+            Cache.Remove(Bucket.Misses, "body|" + match.BodyKey, epoch);
+        }
     }
 
     private async Task<Lyrics> FromBindingAsync(SearchProvider source, Binding match, long epoch, CancellationToken token)
@@ -48,7 +52,7 @@ public sealed partial class LyricsSession
             return hit;
         }
         if (Cache.Miss("body|" + key)) return new(Status.Missing, source.Name);
-        var result = await TimedAsync(ct => source.ReloadAsync(match.Id, match.Song, ct), token);
+        var result = await LoadOnceAsync(source.Name, match.Id, ct => source.ReloadAsync(match.Id, match.Song, ct), token);
         token.ThrowIfCancellationRequested();
         if (Valid(result) && result.Source == source.Name) Cache.SaveBody(key, result, epoch);
         if (result.Status == Status.Missing) Cache.SaveMiss("body|" + key, 24, epoch);
@@ -59,7 +63,7 @@ public sealed partial class LyricsSession
     {
         try
         {
-            var next = await TimedAsync(ct => source.ReloadAsync(match.Id, match.Song, ct), default);
+            var next = await LoadOnceAsync(source.Name, match.Id, ct => source.ReloadAsync(match.Id, match.Song, ct), default);
             if (Valid(next) && next.Source == source.Name &&
                 (previous.Status != Status.Synced || next.Status == Status.Synced))
             {
@@ -112,6 +116,8 @@ public sealed partial class LyricsSession
         using var daily = new PeriodicTimer(TimeSpan.FromDays(1));
         try
         {
+            // Let the first lookup read its two files before a full maintenance scan.
+            await Task.Delay(TimeSpan.FromSeconds(10), token).ConfigureAwait(false);
             do { await Task.Run(Cache.Clean, token).ConfigureAwait(false); }
             while (await daily.WaitForNextTickAsync(token).ConfigureAwait(false));
         }

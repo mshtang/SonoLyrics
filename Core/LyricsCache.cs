@@ -34,10 +34,13 @@ internal sealed class LyricsCache
     private readonly Dictionary<string, (Entry Entry, int Size, long Tick)> memory = [];
     private long tick, generation;
     private DateTimeOffset? cleaned;
-    private string? warning;
+    private volatile string? warning;
+    public string? Warning => warning;
     private bool enabled;
     private bool indexed;
     private long stamp;
+    private static readonly System.Text.RegularExpressions.Regex OwnedName =
+        new(@"^[A-F0-9]{64}\.json(?:\.tmp)?$");
     private readonly int cluster = 4096;
     private DateTimeOffset Now => clock.GetUtcNow();
     public long Generation => Interlocked.Read(ref generation);
@@ -102,7 +105,7 @@ internal sealed class LyricsCache
             if (!File.Exists(path) || !SafeFolder(Path.GetDirectoryName(path)!) || !Safe(path)
                 || new FileInfo(path).Length > 1 << 20) return null;
             var e = JsonSerializer.Deserialize<Entry>(File.ReadAllBytes(path), Json);
-            if (e == null || string.IsNullOrEmpty(e.Key) || FileFor(kind, e.Key) != path || e.Expires <= Now) return null;
+            if (e == null || string.IsNullOrEmpty(e.Key) || FileFor(kind, e.Key) != path || e.Expires <= Now || e.Saved > e.Expires) return null;
             return kind switch
             {
                 Bucket.Lyrics when e.Body != null && LyricsSession.Valid(e.Body)
@@ -126,7 +129,7 @@ internal sealed class LyricsCache
             if (!Directory.Exists(dir) || !SafeFolder(dir)) continue;
             foreach (var path in Directory.EnumerateFiles(dir))
             {
-                if (!Safe(path)) continue;
+                if (!OwnedName.IsMatch(Path.GetFileName(path)) || !Safe(path)) continue;
                 if (path.EndsWith(".tmp")) { File.Delete(path); continue; }
                 if (!path.EndsWith(".json")) continue;
                 var entry = ReadFile(path, kind);
@@ -166,17 +169,18 @@ internal sealed class LyricsCache
 
     public void Clean() => Mutate(() =>
     {
+        var active = ActiveBody;
         var references = index.Values.Where(x => x.Reference != null)
             .Select(x => FileFor(Bucket.Lyrics, x.Reference!)).ToHashSet();
         foreach (var path in index.Where(p => p.Value.Kind == Bucket.Lyrics && !references.Contains(p.Key)).Select(p => p.Key).ToArray())
-            Drop(path);
+            if (active == null || path != FileFor(Bucket.Lyrics, active)) Drop(path);
         Trim(0, 0);
         cleaned = Now;
     }, true);
 
     public CacheStats Stats()
     {
-        Mutate(() => { }, true);
+        Mutate(() => { });
         lock (gate)
         {
             int Count(Bucket kind) => index.Values.Count(x => x.Kind == kind);
@@ -205,7 +209,10 @@ internal sealed class LyricsCache
         }, true);
     }
 
-    public void Remove(Bucket kind, string key) => Mutate(() => Drop(FileFor(kind, key)));
+    public void Remove(Bucket kind, string key, long? epoch = null) => Mutate(() =>
+    {
+        if (epoch == null || epoch == Generation) Drop(FileFor(kind, key));
+    });
     public void Invalidate() => Interlocked.Increment(ref generation);
     public void ResetMemory() { lock (gate) memory.Clear(); }
 
@@ -261,6 +268,8 @@ internal sealed class LyricsCache
                 return;
             }
             var dir = Path.GetDirectoryName(path)!;
+            var parent = Path.GetDirectoryName(root)!;
+            if (Directory.Exists(parent) && !Safe(parent) || Directory.Exists(root) && !Safe(root)) return;
             Directory.CreateDirectory(dir);
             if (!SafeFolder(dir)) return;
             var temp = path + ".tmp";
@@ -288,10 +297,9 @@ internal sealed class LyricsCache
     public Lyrics? Body(string key, out bool stale)
     {
         var e = Get(Bucket.Lyrics, key);
-        stale = e?.Saved.AddDays(e.Body?.Status == Status.Synced ? 30 : 1) <= Now;
+        stale = e != null && Now - e.Saved >= TimeSpan.FromDays(e.Body?.Status == Status.Synced ? 30 : 1);
         return e?.Body;
     }
     public void SaveBody(string key, Lyrics lyrics, long epoch) =>
         Put(Bucket.Lyrics, new(key, Now, Now.AddDays(lyrics.Status == Status.Synced ? 90 : 7), Body: lyrics), epoch);
 }
-

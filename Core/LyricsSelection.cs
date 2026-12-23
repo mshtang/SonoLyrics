@@ -34,7 +34,12 @@ public sealed record SearchResults(long Revision, Candidate[] Items, bool Failed
 
 public sealed partial class LyricsSession
 {
+    private readonly SharedRequests<Lyrics> loads = new();
+    private readonly SharedRequests<Candidate[]> searches = new();
     private volatile MatchChoice? pending;
+
+    private Task<Lyrics> LoadOnceAsync(string source, string id, Func<CancellationToken, Task<Lyrics>> load, CancellationToken token)
+        => TimedAsync(ct => loads.RunAsync($"{Cache.Generation}|{source}|{id}", load, ct), token);
     public MatchChoice? Pending => pending;
     public long Revision => Interlocked.Read(ref revision);
 
@@ -46,12 +51,12 @@ public sealed partial class LyricsSession
     }
 
     private async Task<Lyrics> ResolveAsync(SearchProvider provider, Track track, Binding? selected,
-        long epoch, CancellationToken token)
+        long epoch, CancellationToken token, bool background = false)
     {
         var key = MapKey(provider.Name, track);
         var cached = provider.CacheAllowed ? selected ?? Cache.Match(key) : null;
         string? exclude = null;
-        if (cached != null && Compatible(track, cached, selected != null))
+        if (cached != null && cached.Source == provider.Name && Compatible(track, cached, selected != null))
         {
             var known = await FromBindingAsync(provider, cached, epoch, token);
             if (known.Status != Status.Missing) return known;
@@ -61,7 +66,7 @@ public sealed partial class LyricsSession
                 return known;
             }
             exclude = cached.Id;
-            Cache.Remove(Bucket.Matches, key);
+            Cache.Remove(Bucket.Matches, key, epoch);
         }
         if (provider.CacheAllowed && Cache.Miss(key)) return new(Status.Missing, provider.Name);
         var ranked = await TimedAsync(ct => provider is NetEaseProvider net
@@ -74,6 +79,7 @@ public sealed partial class LyricsSession
         bool confirmed = false;
         int? gap = ranked.Length > 1 ? best.Score - ranked[1].Score : null;
         var close = ranked.TakeWhile(c => best.Score - c.Score <= Matcher.CloseGap).ToArray();
+        if (background && (close.Length > 1 || best.Score < 88)) return new(Status.Missing, provider.Name);
         if (close.Length > 1)
         {
             var choice = new MatchChoice(close);
@@ -93,7 +99,7 @@ public sealed partial class LyricsSession
             }
         }
         token.ThrowIfCancellationRequested();
-        var result = await TimedAsync(best.Load, token);
+        var result = await LoadOnceAsync(best.Source, best.Id, best.Load, token);
         token.ThrowIfCancellationRequested();
         result = result with { Match = $"{best.Id} · {best.Score}/100" };
         if (provider.CacheAllowed)
@@ -113,7 +119,11 @@ public sealed partial class LyricsSession
 
         async Task<Candidate[]?> SearchOne(SearchProvider source)
         {
-            try { return await TimedAsync(ct => source.SearchAsync(query, null, ct), token); }
+            try
+            {
+                return await TimedAsync(ct => searches.RunAsync($"{ticket}|{source.Name}|{query}",
+                    shared => source.SearchAsync(query, null, shared), ct), token);
+            }
             catch (Exception)
             {
                 token.ThrowIfCancellationRequested();
@@ -133,7 +143,7 @@ public sealed partial class LyricsSession
         if (Revision != results.Revision || !results.Items.Contains(selected)) return Status.Missing;
         var epoch = Cache.Generation;
         Lyrics result;
-        try { result = await TimedAsync(selected.Load, token); }
+        try { result = await LoadOnceAsync(selected.Source, selected.Id, selected.Load, token); }
         catch (Exception)
         {
             token.ThrowIfCancellationRequested();

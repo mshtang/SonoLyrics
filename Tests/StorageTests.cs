@@ -43,6 +43,27 @@ public sealed class StorageTests : IDisposable
     }
 
     [Fact]
+    public void EnforcesByteLimitAndPersistsDisabledSetting()
+    {
+        const int cap = 64 * 1024;
+        var cache = new LyricsCache(folder.FullName, limits: new(Bytes: cap));
+        for (int i = 0; i < 10; i++)
+        {
+            cache.SaveBody("test|" + i, new(Status.Plain, "test", Text: new string('a', 15000)), 0);
+            Assert.InRange(cache.Stats().Bytes, 1, cap);
+        }
+        Assert.Null(cache.Body("test|0", out _));
+        Assert.NotNull(cache.Body("test|9", out _));
+        cache.Clear(enable: false);
+        cache = new LyricsCache(folder.FullName);
+        Assert.False(cache.Enabled);
+        cache.SaveMiss("empty", 12, 0);
+        Assert.Equal(0, cache.Stats().Bytes);
+        cache.Clear(enable: true);
+        Assert.True(new LyricsCache(folder.FullName).Enabled);
+    }
+
+    [Fact]
     public void ReadsDoNotExtendFreshnessOrHardExpiry()
     {
         var clock = new Clock();
