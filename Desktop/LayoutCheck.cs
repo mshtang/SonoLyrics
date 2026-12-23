@@ -148,6 +148,9 @@ public sealed partial class MainWindow
         ToggleMinimal(this, new());
         await Task.Delay(500);
         await Capture("minimal");
+        if (MiniNext.Text != displayed!.Lines![4].Text || MiniBlur.Source == null ||
+            Microsoft.UI.Xaml.Controls.Canvas.GetTop(MiniPreview) + MiniPreview.Height > Root.ActualHeight)
+            throw new InvalidOperationException("Missing, unblurred or clipped strip preview");
         if (MiniLine.Text != displayed!.Lines![3].Text || MiniLine.TextHighlighters.Count != 1 ||
             Root.ActualHeight > 100 || !minimal)
             throw new InvalidOperationException("Strip line, highlight or height mismatch");
@@ -157,6 +160,14 @@ public sealed partial class MainWindow
         if (!StripActions.IsHitTestVisible || MiniLine.TransformToVisual(Root).TransformPoint(default) != offset)
             throw new InvalidOperationException("Strip controls moved lyrics");
         SetHover(false);
+        SetCurrent(4, true);
+        UpdateTiming(72000);
+        await Capture("minimal-advanced");
+        if (MiniLine.Text != displayed.Lines[4].Text || MiniNext.Text != displayed.Lines[5].Text ||
+            MiniBlur.Source == null || MiniLine.Opacity < .99)
+            throw new InvalidOperationException("Strip failed to advance");
+        SetCurrent(3, false);
+        UpdateTiming(68000);
         AppWindow.Resize(new(Pixels(360), AppWindow.Size.Height));
         await Task.Delay(300);
         if (MiniLine.TransformToVisual(Root).TransformPoint(default).X < 0)

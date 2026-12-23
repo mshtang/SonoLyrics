@@ -39,6 +39,8 @@ public sealed partial class MainWindow
         if (minimal)
         {
             pan.Stop();
+            turn.Stop();
+            previewRevision++;
             syllable = -1;
             if (highlighted >= 0) rows[highlighted].Original.TextHighlighters.Clear();
             RememberStrip();
@@ -64,7 +66,7 @@ public sealed partial class MainWindow
         mode = DisplayMode.Minimal;
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
         int width = Math.Min((int)(area.Width * .9), Pixels(Math.Clamp(stripBounds?.Width ?? 760, 360, 4096)));
-        int height = Math.Min(area.Height, Pixels(style.Size * 2 + 16));
+        int height = Math.Min(area.Height, Pixels(80));
         int x = stripBounds?.X ?? area.X + (area.Width - width) / 2;
         int y = stripBounds?.Y ?? area.Y + area.Height - height - Pixels(48);
         var floating = OverlappedPresenter.Create();
@@ -139,7 +141,7 @@ public sealed partial class MainWindow
     }
 
     private readonly Storyboard pan = new();
-    private (string Text, double Width, double Height, int Index, Transport? State)? stripLayout;
+    private (string Text, string Next, double Width, double Height, int Index, Transport? State)? stripLayout;
 
     private void RenderStrip(long? position)
     {
@@ -150,10 +152,23 @@ public sealed partial class MainWindow
             ? snapshot?.Track == null ? Message.Text : Song.Text + (Artist.Text.Length == 0 ? "" : " · " + Artist.Text)
             : index < 0 || position >= LyricCursor.GapStart(lines, index) ? "♫" : lines[index].Text;
         double width = Root.ActualWidth - 36, height = Root.ActualHeight;
-        var layout = (text, width, height, index, snapshot?.State);
+        string next = lines != null && position != null && index + 1 < lines.Length
+            ? lines[index + 1].Text : "";
+        var layout = (text, next, width, height, index, snapshot?.State);
         if (stripLayout == layout) return;
         bool changed = stripLayout?.Text != text || stripLayout?.Index != index;
+        bool advance = stripLayout is { } old && old.Index + 1 == index && old.Next == text
+            && old.Width == width && old.Height == height && text.Length > 0;
+        bool relayout = changed || stripLayout?.Next != next || stripLayout?.Width != width || stripLayout?.Height != height;
         stripLayout = layout;
+        if (relayout) turn.Stop();
+        if (advance)
+        {
+            MiniOld.Text = MiniLine.Text;
+            MiniOld.FontSize = MiniLine.FontSize;
+            Canvas.SetLeft(MiniOld, Canvas.GetLeft(MiniCurrent) + MiniShift.X);
+            Canvas.SetTop(MiniOld, Canvas.GetTop(MiniCurrent));
+        }
         pan.Stop();
         pan.Children.Clear();
         MiniClip.Rect = new(0, 0, width, height);
@@ -161,9 +176,8 @@ public sealed partial class MainWindow
         {
             MiniLine.TextHighlighters.Clear();
             MiniLine.Text = text;
-            Fade(MiniLine);
         }
-        MiniLine.FontSize = Math.Clamp(style.Size, 24, 42);
+        MiniLine.FontSize = 26;
         var unlimited = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
         MiniLine.Measure(unlimited);
         if (MiniLine.DesiredSize.Width > width)
@@ -172,8 +186,10 @@ public sealed partial class MainWindow
             MiniLine.Measure(unlimited);
         }
         double overflow = MiniLine.DesiredSize.Width - width;
-        Canvas.SetLeft(MiniLine, Math.Max(0, -overflow / 2));
-        Canvas.SetTop(MiniLine, (height - MiniLine.DesiredSize.Height) / 2);
+        Canvas.SetLeft(MiniCurrent, Math.Max(0, -overflow / 2));
+        double center = next.Length == 0 ? height / 2 : height / 2 - 15;
+        Canvas.SetTop(MiniCurrent, center - MiniLine.DesiredSize.Height / 2);
+        if (relayout) LayoutPreview(next, width, height, center, advance, changed);
         MiniShift.X = 0;
         if (overflow <= 0) return;
         double elapsed = 0, duration = Math.Max(4000, overflow * 30);

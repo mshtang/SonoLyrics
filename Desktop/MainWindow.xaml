@@ -143,9 +143,21 @@
   <Grid x:Name="Strip" Grid.Row="3" Visibility="Collapsed" Background="Transparent">
    <Canvas x:Name="MiniCanvas" Margin="18,0" IsHitTestVisible="False">
     <Canvas.Clip><RectangleGeometry x:Name="MiniClip"/></Canvas.Clip>
-    <TextBlock x:Name="MiniLine" FontWeight="SemiBold" Foreground="White" TextWrapping="NoWrap">
-     <TextBlock.RenderTransform><TranslateTransform x:Name="MiniShift"/></TextBlock.RenderTransform>
+    <TextBlock x:Name="MiniOld" FontWeight="SemiBold" Foreground="White" Opacity="0">
+     <TextBlock.RenderTransform><TranslateTransform x:Name="OldShift"/></TextBlock.RenderTransform>
     </TextBlock>
+    <Grid x:Name="MiniCurrent" RenderTransformOrigin=".5,.5">
+     <Grid.RenderTransform><CompositeTransform x:Name="MiniRise"/></Grid.RenderTransform>
+     <Image x:Name="RisingBlur" Stretch="Fill" Opacity="0"/>
+     <TextBlock x:Name="MiniLine" FontWeight="SemiBold" Foreground="White">
+      <TextBlock.RenderTransform><TranslateTransform x:Name="MiniShift"/></TextBlock.RenderTransform>
+     </TextBlock>
+    </Grid>
+    <Grid x:Name="MiniPreview" Opacity=".68">
+     <Grid.RenderTransform><TranslateTransform x:Name="PreviewShift"/></Grid.RenderTransform>
+     <TextBlock x:Name="MiniNext" Foreground="White" FontSize="18" TextTrimming="CharacterEllipsis"/>
+     <Image x:Name="MiniBlur" Stretch="Fill"/>
+    </Grid>
    </Canvas>
    <Grid x:Name="Grip" Background="Transparent" PointerPressed="BeginDrag" PointerMoved="MoveStrip"
          PointerReleased="EndDrag" PointerCanceled="EndDrag" PointerCaptureLost="EndDrag" DoubleTapped="RestoreStrip"/>
