@@ -87,7 +87,7 @@ public sealed class SonosSource : IPlaybackSource, IAsyncDisposable
             var artist = Field("creator");
             var duration = Ms(pos.TrackDuration);
             var song = new Track(Field("title"), artist.Length > 0 ? artist : Field("artist"),
-                Field("album"), duration is > 0 ? duration : null);
+                Field("album"), duration is > 0 ? duration : null, AppleTrack.StableId(MediaUri));
             var mode = RawState switch
             {
                 "PLAYING" => Transport.Playing,

@@ -108,7 +108,7 @@ public abstract class CatalogProvider : SearchProvider
     }
 }
 
-public sealed class NetEaseProvider : CatalogProvider
+public sealed partial class NetEaseProvider : CatalogProvider
 {
     public override string Name => "网易云音乐";
 

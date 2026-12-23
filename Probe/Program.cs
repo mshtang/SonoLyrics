@@ -4,6 +4,15 @@ using System.Text.Json;
 
 try
 {
+    if (args is ["--cn"])
+    {
+        bool ok = true;
+        foreach (var song in new Track[] {
+            new("Finland", "Tanya Chua", "", 349000, AppleTrack.StableId("x-sonosapi-hls-static:song%3a1738418148?sid=204")),
+            new("True Stroy", "John Stoniae", "", 218000, AppleTrack.StableId("x-sonos-http:song%3a1707509162?sid=204")) })
+            ok &= await CheckAsync(song);
+        return ok ? 0 : 1;
+    }
     if (args is ["--netease-smoke"])
     {
         var netease = new NetEaseProvider();
@@ -61,6 +70,12 @@ try
         Console.Error.WriteLine($"{Number(room.Id)}. {room.Name} -> {Number(room.Coordinator)}");
 
     if (args.Length == 0) return 0;
+    if (args is ["--apple", var number] && int.TryParse(number, out var n) && n > 0 && n <= rooms.Count)
+    {
+        var sample = await source.ReadAsync(rooms[n - 1], default).WaitAsync(TimeSpan.FromSeconds(8));
+        Console.WriteLine($"{sample.Room.Name} {sample.State} {sample.Track?.StableId ?? "No Apple ID"}");
+        return sample.Track is { StableId: not null } current && await CheckAsync(current) ? 0 : 1;
+    }
     if (args.Length != 2 || !int.TryParse(args[0], out int index) || index < 1 || index > rooms.Count ||
         !int.TryParse(args[1], out int seconds) || seconds is < 1 or > 3600)
     {
@@ -126,3 +141,11 @@ catch (Exception error)
 }
 
 static bool Present(string? value) => !string.IsNullOrWhiteSpace(value);
+
+static async Task<bool> CheckAsync(Track song)
+{
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+    var result = await new NetEaseProvider().FindAsync(song, timeout.Token);
+    Console.WriteLine($"{song.StableId} {result.Source} {result.Status} lines={result.Lines?.Length}");
+    return result.Status == Status.Synced;
+}

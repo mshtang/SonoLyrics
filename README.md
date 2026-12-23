@@ -28,6 +28,7 @@
 
 - **同步显示**　订阅播放和分组变化，按时间戳切换歌词。通知不可用时自动轮询。逐字高亮和翻译取决于歌词源提供的数据。
 - **选择版本**　默认先查网易云音乐，再查 LRCLIB。可启用 Apple Music，需在本机提供 Media User Token。遇到多个相近结果时有 10 秒选择时间，超时使用首选版本，也可[手动搜索](evidence/search.png)。
+- **中文曲名匹配**　网易云自动搜索时，若能从 Sonos 识别 Apple Music 歌曲 ID，会先用它向 iTunes 中国区查询中文曲名和歌手。无需令牌，查询失败或未匹配时沿用原始信息。
 - **桌面显示**　支持置顶、专辑封面配色、[窄窗口](evidence/compact.png)和[外观设置](evidence/appearance.png)。滚动浏览后点“回到当前歌词”继续跟随。
 - **已知限制**　时间精度取决于音箱读数、歌词版本和标注。分组变化、长时间自动续订及音画误差还需进一步实机验证。详见[验证记录](evidence/README.md)。
 
@@ -87,3 +88,4 @@ dotnet run --project Probe -c Release --no-build -- --lyrics-smoke
 - 只运行一个 SonoLyrics 窗口时执行 ./measure.ps1，持续 30 分钟按分钟记录进程 CPU、工作集、私有内存和句柄数。结果写入 evidence/resources.csv。
 - [第三方声明](THIRD-PARTY.md) 和 [回归记录](evidence/README.md) 列出已验证范围和仍需硬件测量的项目。
 - 运行 dotnet run --project Probe -c Release --no-build -- --netease-smoke 验证网易云音乐固定曲目的搜索、歌词解析与译文匹配。测试不会输出歌词。
+- 运行 `dotnet run --project Probe -- --cn` 在线验证《芬兰距离》和《真人真事》。运行 `dotnet run --project Probe` 查看房间序号，再用 `dotnet run --project Probe -- --apple 4` 只读检查指定房间的当前歌曲，需将 4 换成实际序号。探测会显示歌曲 ID 和歌词行数。

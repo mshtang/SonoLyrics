@@ -13,7 +13,7 @@ public abstract class SearchProvider : IProvider
     // A null track indicates a free-text search. Keep all versions for explicit selection.
     public abstract Task<Candidate[]> SearchAsync(string query, Track? track, CancellationToken token);
 
-    internal async Task<Candidate[]> RankedAsync(Track track, CancellationToken token)
+    internal virtual async Task<Candidate[]> RankedAsync(Track track, CancellationToken token)
     {
         if (string.IsNullOrWhiteSpace(track.Title)) return [];
         var hits = await SearchAsync($"{track.Title} {track.Artist}".Trim(), track, token);
