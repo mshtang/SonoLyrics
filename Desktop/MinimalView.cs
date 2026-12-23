@@ -4,6 +4,7 @@ using Windows.Graphics;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
+using System.Runtime.InteropServices;
 
 namespace SonoLyrics;
 
@@ -16,6 +17,17 @@ public sealed partial class MainWindow
     private bool minimal => mode == DisplayMode.Minimal;
     private double Density => Root.XamlRoot.RasterizationScale;
     private int Pixels(double dip) => (int)Math.Round(dip * Density);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(nint window, int attribute, ref uint value, int size);
+
+    private void SetStripBorder(bool hidden)
+    {
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)) return;
+        const int borderColor = 34; // DWMWA_BORDER_COLOR
+        uint color = hidden ? 0xFFFFFFFEu : 0xFFFFFFFFu; // NONE / DEFAULT
+        DwmSetWindowAttribute(WinRT.Interop.WindowNative.GetWindowHandle(this), borderColor, ref color, sizeof(uint));
+    }
 
     private void RememberStrip()
     {
@@ -31,6 +43,7 @@ public sealed partial class MainWindow
             if (highlighted >= 0) rows[highlighted].Original.TextHighlighters.Clear();
             RememberStrip();
             AppWindow.SetPresenter(presenter);
+            SetStripBorder(false);
             AppWindow.MoveAndResize(previousWindow);
             if (wasMaximized) presenter.Maximize();
             mode = DisplayMode.Normal;
@@ -59,6 +72,7 @@ public sealed partial class MainWindow
         floating.IsMaximizable = floating.IsMinimizable = floating.IsResizable = false;
         floating.IsAlwaysOnTop = true;
         AppWindow.SetPresenter(floating);
+        SetStripBorder(true);
         AppWindow.MoveAndResize(new(Math.Clamp(x, area.X, area.X + area.Width - width),
             Math.Clamp(y, area.Y, area.Y + area.Height - height), width, height));
         ModeChanged();
