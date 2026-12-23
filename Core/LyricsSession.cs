@@ -87,7 +87,7 @@ public sealed partial class LyricsSession(IEnumerable<IProvider> providers, stri
         return new(failed ? Status.Unavailable : Status.Missing);
     }
 
-    private static bool Valid(Lyrics result) => result.Status switch
+    internal static bool Valid(Lyrics result) => result.Status switch
     {
         Status.Plain => !string.IsNullOrWhiteSpace(result.Text),
         Status.Synced => result.Lines is { Length: > 0 } lines
@@ -96,3 +96,4 @@ public sealed partial class LyricsSession(IEnumerable<IProvider> providers, stri
         _ => false
     };
 }
+
