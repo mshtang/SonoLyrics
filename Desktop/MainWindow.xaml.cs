@@ -94,6 +94,7 @@ public sealed partial class MainWindow : Window
             motion.Stop();
             ClosePicker();
             lifetime.Cancel();
+            UpdateKeepAwake();
             _ = lyrics.ChangeAsync(null);
             Save();
             await sonos.DisposeAsync();
@@ -255,6 +256,7 @@ public sealed partial class MainWindow : Window
 
     private void Tick()
     {
+        UpdateKeepAwake();
         // A button can capture the pointer and swallow the final exit event.
         if (minimal && hovering && GetCursorPos(out var mouse)) CheckStripExit(mouse);
         long now = Environment.TickCount64;

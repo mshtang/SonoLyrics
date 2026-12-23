@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Animation;
+using System.Runtime.InteropServices;
 using Windows.System;
 using Microsoft.UI.Input;
 using Windows.Graphics;
@@ -111,11 +112,29 @@ public sealed partial class MainWindow
 
     private void ModeChanged()
     {
+        UpdateKeepAwake();
         stripLayout = null;
         hovering = false;
         touchUntil = 0;
         lastMove = Environment.TickCount64;
         ResizeView();
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern uint SetThreadExecutionState(uint flags);
+
+    private bool keepingAwake;
+
+    // Windows ties the continuous request to the calling thread. Always update it on the UI thread.
+    private void UpdateKeepAwake()
+    {
+        bool required = fullscreen && connected && snapshot?.State == Transport.Playing
+            && !lifetime.IsCancellationRequested;
+        if (required == keepingAwake) return;
+
+        const uint ES_CONTINUOUS = 0x80000000, ES_SYSTEM_REQUIRED = 1, ES_DISPLAY_REQUIRED = 2;
+        uint flags = required ? ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED : ES_CONTINUOUS;
+        if (SetThreadExecutionState(flags) != 0) keepingAwake = required;
     }
 
     private void ExitFocusClick(object sender, RoutedEventArgs args)
