@@ -58,6 +58,7 @@
      <MenuFlyout Placement="BottomEdgeAlignedRight" ShouldConstrainToRootBounds="True">
       <MenuFlyoutItem Text="外观与歌词" Click="OpenAppearance"/>
       <MenuFlyoutItem Text="歌词来源" Click="OpenSources"/>
+      <MenuFlyoutItem Text="缓存管理" Click="OpenCache"/>
       <MenuFlyoutSeparator/>
       <MenuFlyoutItem Text="刷新房间" Command="{x:Bind Rediscover}"/>
       <MenuFlyoutItem x:Name="MiniMenu" Text="极简模式 (F8)" Click="ToggleMinimal"/>
@@ -179,10 +180,11 @@
     <TextBlock x:Name="PickerTitle" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
     <Button Grid.Column="1" x:Name="PickerAction" Click="PickerActionClick"/>
    </Grid>
-   <Grid Grid.Row="1" x:Name="SearchBar" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+   <Grid Grid.Row="1" x:Name="SearchBar" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
     <TextBox x:Name="Keywords" PlaceholderText="歌名、歌手或专辑" MaxLength="200" KeyDown="SearchKey"
              AutomationProperties.Name="搜索关键词"/>
     <Button Grid.Column="1" Content="搜索" Click="SubmitSearch"/>
+    <Button Grid.Column="2" Content="忘记匹配" Click="ForgetMatch" ToolTipService.ToolTip="忘记这首歌的匹配，下次播放时重新查找"/>
    </Grid>
    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="6">
     <TextBlock x:Name="PickerHint" Foreground="#A5CBC7" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="13"/>

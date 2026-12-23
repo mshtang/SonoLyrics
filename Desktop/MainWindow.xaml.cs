@@ -94,6 +94,7 @@ public sealed partial class MainWindow : Window
         Root.Loaded += async (_, _) =>
         {
             await LoadSources();
+            _ = lyrics.MaintainAsync(lifetime.Token);
             if (!lifetime.IsCancellationRequested) { timer.Start(); Tick(); }
         };
 #endif
@@ -254,6 +255,7 @@ public sealed partial class MainWindow : Window
         EmptyArtist.Text = Artist.Text;
         Shade.Opacity = snapshot?.State == Transport.Paused ? .22 : 0;
         UpdateChrome();
+        if (lyrics.MatchWarning != null) kind = lyrics.MatchWarning;
         if (lyrics.Pending != null) kind = "选择歌词";
         Message.Text = song == null ? status : kind;
         RenderStrip(position);

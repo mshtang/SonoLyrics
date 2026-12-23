@@ -77,8 +77,16 @@ public sealed partial class MainWindow
         Keywords.Text = current.Title;
         Keywords.Focus(FocusState.Programmatic);
         Keywords.SelectAll();
-        PickerHint.Text = "搜索已启用的来源，选择结果替换本次播放的歌词。";
+        PickerHint.Text = "直接搜索已启用的来源，成功加载后记住你选择的版本。";
         Options.Children.Clear();
+    }
+
+    private async void ForgetMatch(object sender, RoutedEventArgs args)
+    {
+        if (manualRevision != lyrics.Revision) return;
+        var ticket = manualRevision;
+        await lyrics.ForgetAsync();
+        if (ticket == manualRevision) PickerHint.Text = "已忘记这首歌的匹配。下次播放时重新查找。";
     }
 
     private async void SearchKey(object sender, KeyRoutedEventArgs args)

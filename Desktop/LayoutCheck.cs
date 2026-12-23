@@ -97,6 +97,7 @@ public sealed partial class MainWindow
             throw new InvalidOperationException("Local protection round trip failed");
         sources = new(Apple: true);
         await ShowSourcesAsync();
+        await ShowCacheAsync();
         await ShowAppearanceAsync();
         await ShowAboutAsync();
         style = new(Soften: true);
