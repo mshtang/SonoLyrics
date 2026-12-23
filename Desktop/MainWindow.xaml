@@ -162,7 +162,7 @@
     </Grid>
    </Canvas>
    <Grid x:Name="Grip" Background="Transparent" PointerPressed="BeginDrag" PointerMoved="MoveStrip"
-         PointerReleased="EndDrag" PointerCanceled="EndDrag" PointerCaptureLost="EndDrag" DoubleTapped="RestoreStrip"/>
+         PointerReleased="ReleaseDrag" PointerCanceled="EndDrag" PointerCaptureLost="EndDrag" DoubleTapped="RestoreStrip"/>
    <StackPanel x:Name="StripHint" Orientation="Horizontal" Spacing="8" Visibility="Collapsed"
                HorizontalAlignment="Center" VerticalAlignment="Top">
     <TextBlock x:Name="StripStatus" VerticalAlignment="Center" Foreground="White" Opacity=".9"/>

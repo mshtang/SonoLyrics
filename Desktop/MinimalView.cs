@@ -1,4 +1,5 @@
 using Microsoft.UI.Windowing;
+using Microsoft.UI.Input;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Composition;
 using WinRT;
@@ -26,7 +27,7 @@ public sealed partial class MainWindow
     private static extern int DwmSetWindowAttribute(nint window, int attribute, ref uint value, int size);
 
     private delegate nint FrameProc(nint hwnd, uint message, nuint wParam, nint lParam, nuint id, nuint data);
-    private static readonly FrameProc StripFrame = HandleStripFrame;
+    private FrameProc? stripFrame;
 
     [DllImport("comctl32.dll")]
     private static extern bool SetWindowSubclass(nint hwnd, FrameProc proc, nuint id, nuint data);
@@ -35,10 +36,50 @@ public sealed partial class MainWindow
     [DllImport("comctl32.dll")]
     private static extern nint DefSubclassProc(nint hwnd, uint message, nuint wParam, nint lParam);
 
-    // WinUI retains WS_DLGFRAME on fixed-size presenters. Use the entire window
-    // as client area during WM_NCCALCSIZE, including when moving between displays.
-    private static nint HandleStripFrame(nint hwnd, uint message, nuint wParam, nint lParam, nuint id, nuint data)
-        => message == 0x0083 ? 0 : DefSubclassProc(hwnd, message, wParam, lParam);
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WindowRect { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MinMaxInfo
+    {
+        public PointInt32 Reserved, MaxSize, MaxPosition, MinTrackSize, MaxTrackSize;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(nint hwnd, out WindowRect bounds);
+
+    private nint HandleStripFrame(nint hwnd, uint message, nuint wParam, nint lParam, nuint id, nuint data)
+    {
+        if (message == 0x0083) return 0; // WM_NCCALCSIZE: draw across the full window.
+        if (message == 0x0084 && GetWindowRect(hwnd, out var rect)) // WM_NCHITTEST
+        {
+            int x = (short)lParam, y = (short)(lParam >> 16);
+            int grip = Pixels(8);
+            int horizontal = x < rect.Left + grip ? -1 : x >= rect.Right - grip ? 1 : 0;
+            int vertical = y < rect.Top + grip ? -1 : y >= rect.Bottom - grip ? 1 : 0;
+            return StripHit(horizontal, vertical);
+        }
+        var result = DefSubclassProc(hwnd, message, wParam, lParam);
+        if (message == 0x0232) QueueResizeBorders(); // WM_EXITSIZEMOVE
+        if (message == 0x0024) // WM_GETMINMAXINFO
+        {
+            var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+            int maxWidth = (int)(area.Width * .9), maxHeight = Math.Min(area.Height, Pixels(160));
+            var limits = Marshal.PtrToStructure<MinMaxInfo>(lParam);
+            limits.MinTrackSize = new(Math.Min(Pixels(360), maxWidth), Math.Min(Pixels(64), maxHeight));
+            limits.MaxTrackSize = new(maxWidth, maxHeight);
+            Marshal.StructureToPtr(limits, lParam, false);
+        }
+        return result;
+    }
+
+    private static int StripHit(int horizontal, int vertical) => (horizontal, vertical) switch
+    {
+        (-1, -1) => 13, (0, -1) => 12, (1, -1) => 14, // HTTOPLEFT, HTTOP, HTTOPRIGHT
+        (-1, 0) => 10, (1, 0) => 11,                 // HTLEFT, HTRIGHT
+        (-1, 1) => 16, (0, 1) => 15, (1, 1) => 17,   // HTBOTTOMLEFT, HTBOTTOM, HTBOTTOMRIGHT
+        _ => 1 // HTCLIENT
+    };
 
     [DllImport("user32.dll")]
     private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
@@ -46,8 +87,21 @@ public sealed partial class MainWindow
     private void SetStripBorder(bool hidden)
     {
         var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
-        if (hidden) SetWindowSubclass(hwnd, StripFrame, 1, 0);
-        else RemoveWindowSubclass(hwnd, StripFrame, 1);
+        stripFrame ??= HandleStripFrame;
+        if (hidden)
+        {
+            SetWindowSubclass(hwnd, stripFrame, 1, 0);
+            Strip.SizeChanged += ResizeBorders;
+            QueueResizeBorders();
+        }
+        else
+        {
+            RemoveWindowSubclass(hwnd, stripFrame, 1);
+            Strip.SizeChanged -= ResizeBorders;
+            var input = InputNonClientPointerSource.GetForWindowId(AppWindow.Id);
+            foreach (var side in new[] { NonClientRegionKind.TopBorder, NonClientRegionKind.BottomBorder,
+                NonClientRegionKind.LeftBorder, NonClientRegionKind.RightBorder }) input.ClearRegionRects(side);
+        }
         // FRAMECHANGED | NOACTIVATE | NOZORDER | NOMOVE | NOSIZE
         SetWindowPos(hwnd, 0, 0, 0, 0, 0, 0x37);
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)) return;
@@ -58,6 +112,20 @@ public sealed partial class MainWindow
         uint color = hidden ? 0xFFFFFFFEu : 0xFFFFFFFFu; // NONE / DEFAULT
         DwmSetWindowAttribute(hwnd, borderColor, ref color, sizeof(uint));
     }
+
+    private void ResizeBorders(object sender, SizeChangedEventArgs args) => QueueResizeBorders();
+
+    // Let WinUI finish recalculating the title bar before registering the new borders.
+    private void QueueResizeBorders() => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+    {
+        if (!minimal || lifetime.IsCancellationRequested) return;
+        int w = AppWindow.Size.Width, h = AppWindow.Size.Height, g = Pixels(8);
+        var input = InputNonClientPointerSource.GetForWindowId(AppWindow.Id);
+        input.SetRegionRects(NonClientRegionKind.TopBorder, [new(0, 0, w, g)]);
+        input.SetRegionRects(NonClientRegionKind.BottomBorder, [new(0, h - g, w, g)]);
+        input.SetRegionRects(NonClientRegionKind.LeftBorder, [new(0, 0, g, h)]);
+        input.SetRegionRects(NonClientRegionKind.RightBorder, [new(w - g, 0, g, h)]);
+    });
 
     private DesktopAcrylicController? acrylic;
     private readonly Microsoft.UI.Xaml.Media.Brush normalBackground;
@@ -118,6 +186,11 @@ public sealed partial class MainWindow
             RememberStrip();
             SetStripBorder(false);
             AppWindow.SetPresenter(presenter);
+            if (AppWindowTitleBar.IsCustomizationSupported())
+            {
+                ExtendsContentIntoTitleBar = true;
+                SetTitleBar(DragArea);
+            }
             AppWindow.MoveAndResize(previousWindow);
             if (wasMaximized) presenter.Maximize();
             mode = DisplayMode.Normal;
@@ -142,8 +215,15 @@ public sealed partial class MainWindow
         int x = stripBounds?.X ?? area.X + (area.Width - width) / 2;
         int y = stripBounds?.Y ?? area.Y + area.Height - height - Pixels(48);
         var floating = OverlappedPresenter.Create();
-        floating.IsMaximizable = floating.IsMinimizable = floating.IsResizable = false;
-        floating.SetBorderAndTitleBar(false, false);
+        // The extended WinUI title bar otherwise leaves a one-pixel line above the acrylic.
+        if (ExtendsContentIntoTitleBar)
+        {
+            SetTitleBar(null);
+            ExtendsContentIntoTitleBar = false;
+        }
+        floating.IsMaximizable = floating.IsMinimizable = false;
+        floating.IsResizable = true;
+        floating.SetBorderAndTitleBar(true, false);
         floating.IsAlwaysOnTop = true;
         AppWindow.SetPresenter(floating);
         AppWindow.MoveAndResize(new(Math.Clamp(x, area.X, area.X + area.Width - width),
@@ -209,10 +289,10 @@ public sealed partial class MainWindow
     private void BeginDrag(object sender, PointerRoutedEventArgs e)
     {
         var point = e.GetCurrentPoint(Strip);
-        if (!point.Properties.IsLeftButtonPressed || dragPointer != null ||
-            !ScreenPoint(e, out dragStart) || !Grip.CapturePointer(e.Pointer)) return;
+        if (!point.Properties.IsLeftButtonPressed || dragPointer != null || !Grip.CapturePointer(e.Pointer)) return;
         dragPointer = e.Pointer.PointerId;
         dragBounds = new(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height);
+        dragStart = new(dragBounds.X + Pixels(point.Position.X), dragBounds.Y + Pixels(point.Position.Y));
         edge = point.Position.X < 8 ? -1 : point.Position.X > Strip.ActualWidth - 8 ? 1 : 0;
         verticalEdge = point.Position.Y < 8 ? -1 : point.Position.Y > Strip.ActualHeight - 8 ? 1 : 0;
     }
@@ -247,6 +327,12 @@ public sealed partial class MainWindow
             bounds.Height = height;
             if (width != AppWindow.Size.Width || height != AppWindow.Size.Height) AppWindow.MoveAndResize(bounds);
         }
+    }
+
+    private void ReleaseDrag(object sender, PointerRoutedEventArgs e)
+    {
+        MoveStrip(sender, e);
+        EndDrag(sender, e);
     }
 
     private void EndDrag(object sender, PointerRoutedEventArgs e)

@@ -1,5 +1,6 @@
 #if LAYOUT_CHECK
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml.Media.Imaging;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Windows.Graphics.Imaging;
@@ -175,6 +176,24 @@ public sealed partial class MainWindow
         Close();
     }
 
+    private void CheckStripBorders()
+    {
+        if (ExtendsContentIntoTitleBar || AppWindow.Presenter is not Microsoft.UI.Windowing.OverlappedPresenter
+            { IsResizable: true, HasTitleBar: false })
+            throw new InvalidOperationException("Strip needs a resizable frame without a title bar");
+        var input = InputNonClientPointerSource.GetForWindowId(AppWindow.Id);
+        int w = AppWindow.Size.Width, h = AppWindow.Size.Height, g = Pixels(8);
+        void Check(NonClientRegionKind side, Windows.Graphics.RectInt32 expected)
+        {
+            if (!input.GetRegionRects(side).Contains(expected))
+                throw new InvalidOperationException($"Missing or stale strip region: {side}");
+        }
+        Check(NonClientRegionKind.TopBorder, new(0, 0, w, g));
+        Check(NonClientRegionKind.BottomBorder, new(0, h - g, w, g));
+        Check(NonClientRegionKind.LeftBorder, new(0, 0, g, h));
+        Check(NonClientRegionKind.RightBorder, new(w - g, 0, g, h));
+    }
+
     private async Task CheckStrip()
     {
         var size = AppWindow.Size;
@@ -182,6 +201,7 @@ public sealed partial class MainWindow
         presenter.IsAlwaysOnTop = false;
         ToggleMinimal(this, new());
         await Task.Delay(500);
+        CheckStripBorders();
         await Capture("minimal");
         if (!AppWindow.ClientSize.Equals(AppWindow.Size))
             throw new InvalidOperationException("Strip still has a non-client frame");
@@ -230,6 +250,7 @@ public sealed partial class MainWindow
         edge = verticalEdge = 1;
         MoveStripTo(new(dragStart.X + Pixels(100), dragStart.Y + Pixels(200)));
         await Capture("minimal-large");
+        CheckStripBorders();
         if (AppWindow.Size.Height != Pixels(160) || MiniLine.FontSize <= 26 || MiniNext.FontSize <= 18)
             throw new InvalidOperationException("Strip did not scale up");
         MoveStripTo(new(dragStart.X - Pixels(900), dragStart.Y - Pixels(100)));
@@ -256,6 +277,7 @@ public sealed partial class MainWindow
         await Task.Delay(400);
         if (Math.Abs(AppWindow.Size.Width - Pixels(360)) > 1 || AppWindow.Size.Height != Pixels(64))
             throw new InvalidOperationException("Lost strip width");
+        CheckStripBorders();
         ToggleMinimal(this, new());
         await Task.Delay(400);
         if (presenter.State != Microsoft.UI.Windowing.OverlappedPresenterState.Maximized)
