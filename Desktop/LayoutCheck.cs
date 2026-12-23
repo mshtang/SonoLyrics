@@ -148,6 +148,8 @@ public sealed partial class MainWindow
         ToggleMinimal(this, new());
         await Task.Delay(500);
         await Capture("minimal");
+        if (!AppWindow.ClientSize.Equals(AppWindow.Size))
+            throw new InvalidOperationException("Strip still has a non-client frame");
         if (MiniNext.Text != displayed!.Lines![4].Text || MiniBlur.Source == null ||
             Microsoft.UI.Xaml.Controls.Canvas.GetTop(MiniPreview) + MiniPreview.Height > Root.ActualHeight)
             throw new InvalidOperationException("Missing, unblurred or clipped strip preview");

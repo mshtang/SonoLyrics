@@ -21,12 +21,35 @@ public sealed partial class MainWindow
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(nint window, int attribute, ref uint value, int size);
 
+    private delegate nint FrameProc(nint hwnd, uint message, nuint wParam, nint lParam, nuint id, nuint data);
+    private static readonly FrameProc StripFrame = HandleStripFrame;
+
+    [DllImport("comctl32.dll")]
+    private static extern bool SetWindowSubclass(nint hwnd, FrameProc proc, nuint id, nuint data);
+    [DllImport("comctl32.dll")]
+    private static extern bool RemoveWindowSubclass(nint hwnd, FrameProc proc, nuint id);
+    [DllImport("comctl32.dll")]
+    private static extern nint DefSubclassProc(nint hwnd, uint message, nuint wParam, nint lParam);
+
+    // WinUI retains WS_DLGFRAME on fixed-size presenters. Use the entire window
+    // as client area during WM_NCCALCSIZE, including when moving between displays.
+    private static nint HandleStripFrame(nint hwnd, uint message, nuint wParam, nint lParam, nuint id, nuint data)
+        => message == 0x0083 ? 0 : DefSubclassProc(hwnd, message, wParam, lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
+
     private void SetStripBorder(bool hidden)
     {
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        if (hidden) SetWindowSubclass(hwnd, StripFrame, 1, 0);
+        else RemoveWindowSubclass(hwnd, StripFrame, 1);
+        // FRAMECHANGED | NOACTIVATE | NOZORDER | NOMOVE | NOSIZE
+        SetWindowPos(hwnd, 0, 0, 0, 0, 0, 0x37);
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)) return;
         const int borderColor = 34; // DWMWA_BORDER_COLOR
         uint color = hidden ? 0xFFFFFFFEu : 0xFFFFFFFFu; // NONE / DEFAULT
-        DwmSetWindowAttribute(WinRT.Interop.WindowNative.GetWindowHandle(this), borderColor, ref color, sizeof(uint));
+        DwmSetWindowAttribute(hwnd, borderColor, ref color, sizeof(uint));
     }
 
     private void RememberStrip()
@@ -44,8 +67,8 @@ public sealed partial class MainWindow
             syllable = -1;
             if (highlighted >= 0) rows[highlighted].Original.TextHighlighters.Clear();
             RememberStrip();
-            AppWindow.SetPresenter(presenter);
             SetStripBorder(false);
+            AppWindow.SetPresenter(presenter);
             AppWindow.MoveAndResize(previousWindow);
             if (wasMaximized) presenter.Maximize();
             mode = DisplayMode.Normal;
@@ -70,13 +93,13 @@ public sealed partial class MainWindow
         int x = stripBounds?.X ?? area.X + (area.Width - width) / 2;
         int y = stripBounds?.Y ?? area.Y + area.Height - height - Pixels(48);
         var floating = OverlappedPresenter.Create();
-        floating.SetBorderAndTitleBar(false, false);
         floating.IsMaximizable = floating.IsMinimizable = floating.IsResizable = false;
+        floating.SetBorderAndTitleBar(false, false);
         floating.IsAlwaysOnTop = true;
         AppWindow.SetPresenter(floating);
-        SetStripBorder(true);
         AppWindow.MoveAndResize(new(Math.Clamp(x, area.X, area.X + area.Width - width),
             Math.Clamp(y, area.Y, area.Y + area.Height - height), width, height));
+        SetStripBorder(true);
         ModeChanged();
         ScheduleCue();
     }
@@ -95,40 +118,60 @@ public sealed partial class MainWindow
             ToggleMinimal(sender, e);
     }
 
-    private PointInt32 ScreenPoint(PointerRoutedEventArgs e)
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out PointInt32 point);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetPointerInfo(uint pointerId, out PointerInfo info);
+
+    // POINTER_INFO on the desktop project's x64 target. Only ptPixelLocation is needed.
+    [StructLayout(LayoutKind.Explicit, Size = 96)]
+    private struct PointerInfo
     {
-        var p = e.GetCurrentPoint(Strip).Position;
-        return new(AppWindow.Position.X + Pixels(p.X), AppWindow.Position.Y + Pixels(p.Y));
+        [FieldOffset(32)] public PointInt32 PixelLocation;
+    }
+
+    private static bool ScreenPoint(PointerRoutedEventArgs e, out PointInt32 point)
+    {
+        // A queued client coordinate may predate the last AppWindow.Move.
+        if (e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse)
+            return GetCursorPos(out point);
+        bool found = GetPointerInfo(e.Pointer.PointerId, out var info);
+        point = info.PixelLocation;
+        return found;
     }
 
     private void BeginDrag(object sender, PointerRoutedEventArgs e)
     {
         var point = e.GetCurrentPoint(Strip);
-        if (!point.Properties.IsLeftButtonPressed || dragPointer != null || !Grip.CapturePointer(e.Pointer)) return;
+        if (!point.Properties.IsLeftButtonPressed || dragPointer != null ||
+            !ScreenPoint(e, out dragStart) || !Grip.CapturePointer(e.Pointer)) return;
         dragPointer = e.Pointer.PointerId;
-        dragStart = ScreenPoint(e);
         dragBounds = new(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height);
         edge = point.Position.X < 10 ? -1 : point.Position.X > Strip.ActualWidth - 10 ? 1 : 0;
     }
 
     private void MoveStrip(object sender, PointerRoutedEventArgs e)
     {
-        if (dragPointer != e.Pointer.PointerId) return;
-        var point = ScreenPoint(e);
+        if (dragPointer != e.Pointer.PointerId || !ScreenPoint(e, out var point)) return;
         int dx = point.X - dragStart.X, dy = point.Y - dragStart.Y;
         if (!dragging && Math.Max(Math.Abs(dx), Math.Abs(dy)) < Pixels(5)) return;
         dragging = true;
         if (touchUntil > 0) { touchUntil = 0; UpdateChrome(); }
         SetHover(false);
         var bounds = dragBounds;
-        if (edge == 0) AppWindow.Move(new(bounds.X + dx, bounds.Y + dy));
+        if (edge == 0)
+        {
+            var target = new PointInt32(bounds.X + dx, bounds.Y + dy);
+            if (!AppWindow.Position.Equals(target)) AppWindow.Move(target);
+        }
         else
         {
             var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
             int width = Math.Min(area.Width, Math.Max(Pixels(360), bounds.Width + edge * dx));
             if (edge < 0) bounds.X += bounds.Width - width;
             bounds.Width = width;
-            AppWindow.MoveAndResize(bounds);
+            if (width != AppWindow.Size.Width) AppWindow.MoveAndResize(bounds);
         }
     }
 
