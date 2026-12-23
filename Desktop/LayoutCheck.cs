@@ -24,6 +24,9 @@ public sealed partial class MainWindow
         Progress.Value = 35;
         State.Text = "同步歌词  ·  模拟";
         snapshot = new(new("1","示例房间","1"), null, Transport.Playing, 68000, 0);
+        await DecodeCover(await SampleCover(960), default);
+        if (Cover.Source is not BitmapImage { PixelWidth: 960 })
+            throw new InvalidOperationException("High resolution source was downsampled");
         await DecodeCover(await SampleCover(), default);
         ShowLyrics(new(Status.Synced, "模拟", [
             new(0, "A green light on the pier", "栈桥亮着一盏绿灯"),
@@ -162,6 +165,21 @@ public sealed partial class MainWindow
         if (!StripActions.IsHitTestVisible || MiniLine.TransformToVisual(Root).TransformPoint(default) != offset)
             throw new InvalidOperationException("Strip controls moved lyrics");
         SetHover(false);
+        var start = AppWindow.Position;
+        dragBounds = new(start.X, start.Y, AppWindow.Size.Width, AppWindow.Size.Height);
+        dragStart = new(start.X + 100, start.Y + 20);
+        for (int step = 1; step <= 12; step++)
+        {
+            int dx = Pixels(5) + step * 3;
+            var point = new Windows.Graphics.PointInt32(dragStart.X + dx, dragStart.Y - step * 2);
+            MoveStripTo(point);
+            MoveStripTo(point);
+            await Task.Delay(16);
+            if (AppWindow.Position.X != start.X + dx || AppWindow.Position.Y != start.Y - step * 2)
+                throw new InvalidOperationException("Strip drifted during simulated drag");
+        }
+        dragging = false;
+        AppWindow.Move(start);
         SetCurrent(4, true);
         UpdateTiming(72000);
         await Capture("minimal-advanced");
@@ -297,9 +315,8 @@ public sealed partial class MainWindow
     }
 
     // A small synthetic sunset exercises the artwork decoder without contacting a music service.
-    private static async Task<byte[]> SampleCover()
+    private static async Task<byte[]> SampleCover(int size = 240)
     {
-        const int size = 240;
         var pixels = new byte[size * size * 4];
         for (int y = 0; y < size; y++)
         for (int x = 0; x < size; x++)
@@ -320,7 +337,7 @@ public sealed partial class MainWindow
         }
         using var buffer = new InMemoryRandomAccessStream();
         var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, buffer);
-        encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, size, size, 96, 96, pixels);
+        encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)size, (uint)size, 96, 96, pixels);
         await encoder.FlushAsync();
         buffer.Seek(0);
         using var output = new MemoryStream();

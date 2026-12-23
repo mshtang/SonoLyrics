@@ -152,6 +152,7 @@ public sealed partial class MainWindow
             ScreenAlbum.Visibility = ShowWhen(Album.Text.Length > 0);
             double width = Root.ActualWidth / (solo ? 1 : 3);
             ScreenSleeve.Width = ScreenSleeve.Height = Math.Min(width * .78, Root.ActualHeight * (solo ? .51 : .43));
+            if (solo) UpgradeCover();
             ScreenTitle.FontSize = Math.Clamp(width / 13, 24, 48);
             ScreenArtist.FontSize = ScreenAlbum.FontSize = Math.Clamp(width / 22, 16, 26);
         }

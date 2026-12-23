@@ -154,6 +154,11 @@ public sealed partial class MainWindow
     private void MoveStrip(object sender, PointerRoutedEventArgs e)
     {
         if (dragPointer != e.Pointer.PointerId || !ScreenPoint(e, out var point)) return;
+        MoveStripTo(point);
+    }
+
+    private void MoveStripTo(PointInt32 point)
+    {
         int dx = point.X - dragStart.X, dy = point.Y - dragStart.Y;
         if (!dragging && Math.Max(Math.Abs(dx), Math.Abs(dy)) < Pixels(5)) return;
         dragging = true;

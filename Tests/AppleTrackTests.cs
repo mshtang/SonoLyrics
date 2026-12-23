@@ -20,6 +20,28 @@ public class AppleTrackTests
     }
 
     [Fact]
+    public async Task ArtworkMatchesLibraryCompilationsAndRejectsOtherServices()
+    {
+        int calls = 0;
+        using var client = new HttpClient(new Stub(uri =>
+        {
+            calls++;
+            Assert.Contains("term=Soundtrack&", uri.Query);
+            return new() { Content = JsonContent.Create(new { results = new[] {
+                new { artistName = "Various Artists", collectionName = "Soundtrack - EP",
+                    artworkUrl100 = "https://is1-ssl.mzstatic.com/image/100x100bb.jpg" }
+            } }) };
+        }));
+        var track = new Track("Title", "Singer", "Soundtrack - EP", 100000);
+        Assert.Null(await AppleArtwork.FindAsync(client, track, new("http://speaker/getaa?u=a%3Fsid%3D2040"), default));
+        var cover = await AppleArtwork.FindAsync(client, track, new("http://speaker/getaa?u=a%3Fsid%3D204"), default);
+        Assert.Equal("https://is1-ssl.mzstatic.com/image/1200x1200bb.jpg", cover?.AbsoluteUri);
+        Assert.Equal(1, calls);
+        Assert.True(AppleArtwork.Similar(new byte[36], Enumerable.Repeat((byte)4, 36).ToArray()));
+        Assert.False(AppleArtwork.Similar(new byte[36], Enumerable.Repeat((byte)120, 36).ToArray()));
+    }
+
+    [Fact]
     public async Task UsesLocalizedTitleForBothSearchAndRanking()
     {
         using var client = new HttpClient(new Stub(uri =>

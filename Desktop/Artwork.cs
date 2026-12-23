@@ -15,6 +15,9 @@ public sealed partial class MainWindow
         { Timeout = TimeSpan.FromSeconds(6), MaxResponseContentBufferSize = 6 * 1024 * 1024 };
     private Uri? artwork;
     private CancellationTokenSource? loadingArt;
+    private CancellationTokenSource? loadingLarge;
+    private bool triedLarge;
+    private byte[]? coverColors;
     private ImageBrush? palette;
 
     private async void UpdateArtwork(Uri? uri)
@@ -22,6 +25,9 @@ public sealed partial class MainWindow
         if (uri == artwork) return;
         artwork = uri;
         loadingArt?.Cancel();
+        loadingLarge?.Cancel();
+        triedLarge = false;
+        coverColors = null;
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         loadingArt = request;
         try
@@ -46,7 +52,28 @@ public sealed partial class MainWindow
         OldCover.Source = OldLargeCover.Source = Cover.Source = LargeCover.Source = null;
     }
 
-    private async Task DecodeCover(byte[] bytes, CancellationToken token)
+    private async void UpgradeCover()
+    {
+        if (triedLarge || loadingArt != null || artwork == null || coverColors == null ||
+            snapshot?.Track is not { } track || displayed?.Status is not (Status.Missing or Status.Unavailable) ||
+            Cover.Source is not BitmapImage image || image.PixelWidth >= Math.Min(1200, Pixels(ScreenSleeve.Width)))
+            return;
+        triedLarge = true;
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        loadingLarge = request;
+        try
+        {
+            var uri = await AppleArtwork.FindAsync(Images, track, artwork, request.Token);
+            if (uri == null) return;
+            using var response = await Images.GetAsync(uri, request.Token);
+            response.EnsureSuccessStatusCode();
+            await DecodeCover(await response.Content.ReadAsByteArrayAsync(request.Token), request.Token, image.PixelWidth);
+        }
+        catch (Exception) { /* Keep the Sonos image on lookup, network or decoding failure. */ }
+        finally { if (loadingLarge == request) loadingLarge = null; }
+    }
+
+    private async Task DecodeCover(byte[] bytes, CancellationToken token, int replacingWidth = 0)
     {
         using var stream = new InMemoryRandomAccessStream();
         await stream.WriteAsync(bytes.AsBuffer());
@@ -58,13 +85,18 @@ public sealed partial class MainWindow
         var pixels = await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore,
             new BitmapTransform { ScaledWidth = 3, ScaledHeight = 3, InterpolationMode = BitmapInterpolationMode.Fant },
             ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage);
+        var colors = pixels.DetachPixelData();
+        token.ThrowIfCancellationRequested();
+        if (replacingWidth > 0 && (decoder.PixelWidth <= replacingWidth || coverColors == null ||
+            !AppleArtwork.Similar(coverColors, colors))) return;
         var swatches = new WriteableBitmap(3, 3);
-        using (var buffer = swatches.PixelBuffer.AsStream()) buffer.Write(pixels.DetachPixelData());
+        using (var buffer = swatches.PixelBuffer.AsStream()) buffer.Write(colors);
         swatches.Invalidate();
         stream.Seek(0);
-        var image = new BitmapImage { DecodePixelWidth = 480, DecodePixelHeight = 480 };
+        var image = new BitmapImage { DecodePixelWidth = (int)Math.Min(2048u, decoder.PixelWidth) };
         await image.SetSourceAsync(stream);
         token.ThrowIfCancellationRequested();
+        coverColors = colors;
         OldCover.Source = OldLargeCover.Source = Cover.Source;
         Cover.Source = LargeCover.Source = image;
         Fade(Cover);
