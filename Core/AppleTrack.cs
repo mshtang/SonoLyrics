@@ -39,7 +39,7 @@ public sealed partial class NetEaseProvider
             long.TryParse(track.StableId.AsSpan(AppleTrack.Prefix.Length), out var id) && id > 0)
         {
             using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
-            budget.CancelAfter(2800);
+            budget.CancelAfter(3500);
             try
             {
                 var hits = await LocalizedAsync(track, id, budget.Token);
@@ -55,18 +55,43 @@ public sealed partial class NetEaseProvider
 
     private async Task<Candidate[]> LocalizedAsync(Track original, long id, CancellationToken token)
     {
-        var lookup = await catalog.GetFromJsonAsync<Lookup>(
-            $"https://itunes.apple.com/lookup?id={id}&country=cn", token);
-        var item = lookup?.Results?.FirstOrDefault(r => r.TrackId == id);
-        if (item == null || string.IsNullOrWhiteSpace(item.TrackName) || string.IsNullOrWhiteSpace(item.ArtistName)
-            || item.TrackTimeMillis <= 0 || original.DurationMs is int ms && Math.Abs((long)ms - item.TrackTimeMillis) > 5000)
-            return [];
+        foreach (var country in new[] { "cn", "hk", "tw" })
+        {
+            token.ThrowIfCancellationRequested();
+            using var region = CancellationTokenSource.CreateLinkedTokenSource(token);
+            region.CancelAfter(1000);
+            Lookup? lookup;
+            try
+            {
+                lookup = await catalog.GetFromJsonAsync<Lookup>(
+                    $"https://itunes.apple.com/lookup?id={id}&country={country}", region.Token);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or OperationCanceledException)
+            {
+                token.ThrowIfCancellationRequested();
+                continue;
+            }
 
-        // Strip soundtrack credits only. Keep Live, remix and other version labels.
-        var title = Regex.Replace(item.TrackName, @"\s*[(（][^()（）]*《[^()（）]+》(?:插曲|主题曲|片尾曲|片头曲)[)）]$", "");
-        if (!Regex.IsMatch(title + item.ArtistName, @"[\u4e00-\u9fff]")) return [];
-        var target = new Track(title, item.ArtistName, item.CollectionName ?? "", original.DurationMs ?? item.TrackTimeMillis);
-        var query = Uri.EscapeDataString(Matcher.Simplify($"{title} {item.ArtistName}"));
+            var item = lookup?.Results?.FirstOrDefault(r => r.TrackId == id);
+            if (item == null || string.IsNullOrWhiteSpace(item.TrackName) || string.IsNullOrWhiteSpace(item.ArtistName)
+                || item.TrackTimeMillis <= 0 || original.DurationMs is int ms && Math.Abs((long)ms - item.TrackTimeMillis) > 5000)
+                continue;
+
+            // Normalize before stripping soundtrack credits so 主題曲 and 主题曲 match alike.
+            var title = Regex.Replace(Matcher.Simplify(item.TrackName),
+                @"\s*[(（][^()（）]*《[^()（）]+》(?:插曲|主题曲|片尾曲|片头曲)[)）]$", "");
+            var artist = Matcher.Simplify(item.ArtistName);
+            if (string.IsNullOrWhiteSpace(title) || !Regex.IsMatch(title + artist, @"[\u4e00-\u9fff]")) continue;
+            var target = new Track(title, artist, Matcher.Simplify(item.CollectionName ?? ""),
+                original.DurationMs ?? item.TrackTimeMillis);
+            return await SearchLocalizedAsync(target, token);
+        }
+        return [];
+    }
+
+    private async Task<Candidate[]> SearchLocalizedAsync(Track target, CancellationToken token)
+    {
+        var query = Uri.EscapeDataString($"{target.Title} {target.Artist}");
         var result = await catalog.GetFromJsonAsync<Search>(
             $"https://music.163.com/api/search/get?s={query}&type=1&limit=20&offset=0", token);
         if (result?.Code != 200 || result.Result?.Songs == null) return [];

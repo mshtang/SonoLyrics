@@ -42,11 +42,34 @@ public class AppleTrackTests
         Assert.Equal(new[] { "1", "3" }, hits.Select(h => h.Id));
     }
 
-    [Fact]
-    public async Task LookupFailureFallsBackToOriginalEmptyTitle()
+    [Theory]
+    [InlineData("hk", "cn,hk")]
+    [InlineData("tw", "cn,hk,tw")]
+    [InlineData("", "cn,hk,tw")]
+    public async Task StopsAtFirstUsableRegionAndSearchesInSimplifiedChinese(string hit, string expected)
     {
-        using var client = new HttpClient(new Stub(_ => new(HttpStatusCode.ServiceUnavailable)));
+        List<string> regions = [];
+        using var client = new HttpClient(new Stub(uri =>
+        {
+            if (uri.Host == "itunes.apple.com")
+            {
+                var country = uri.Query.Split('=').Last();
+                regions.Add(country);
+                if (country == hit)
+                    return new() { Content = JsonContent.Create(new { results = new[] {
+                        new { trackId = 123, trackName = "聽見 (《電影》主題曲)", artistName = "張學友", trackTimeMillis = 200000 }
+                    } }) };
+                if (country == "hk") return new(HttpStatusCode.ServiceUnavailable);
+                return new() { Content = JsonContent.Create(new { results = Array.Empty<object>() }) };
+            }
+            Assert.Equal("music.163.com", uri.Host);
+            Assert.Contains("s=听见 张学友&", Uri.UnescapeDataString(uri.Query));
+            var songs = new[] { new { id = 42, name = "听见", artists = new[] { new { name = "张学友" } }, duration = 200000 } };
+            return new() { Content = JsonContent.Create(new { code = 200, result = new { songs } }) };
+        }));
         var hits = await new NetEaseProvider(client).RankedAsync(new("", "", "", null, "applemusic:123"), default);
-        Assert.Empty(hits);
+        Assert.Equal(expected, string.Join(",", regions));
+        if (hit == "") Assert.Empty(hits);
+        else Assert.Equal("42", Assert.Single(hits).Id);
     }
 }
