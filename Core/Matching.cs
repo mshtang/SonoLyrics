@@ -9,6 +9,14 @@ public sealed record Candidate(string Source, string Id, Track Song, Func<Cancel
 
 public abstract class SearchProvider : IProvider
 {
+    public virtual bool CacheAllowed => false;
+    internal virtual async Task<Lyrics> ReloadAsync(string id, Track song, CancellationToken token)
+    {
+        var items = await SearchAsync($"{song.Title} {song.Artist}", song, token);
+        var found = items.FirstOrDefault(c => c.Id == id);
+        return found == null ? new(Status.Missing, Name) : await found.Load(token);
+    }
+
     public abstract string Name { get; }
     // A null track indicates a free-text search. Keep all versions for explicit selection.
     public abstract Task<Candidate[]> SearchAsync(string query, Track? track, CancellationToken token);

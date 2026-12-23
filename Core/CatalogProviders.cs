@@ -42,6 +42,7 @@ internal sealed class ProviderTransport(HttpMessageHandler inner) : DelegatingHa
 
 public abstract class CatalogProvider : SearchProvider
 {
+    public override bool CacheAllowed => true;
     static CatalogProvider()
     {
         BaseApi.HttpClient = new(new ProviderTransport(new HttpClientHandler
@@ -114,6 +115,7 @@ public sealed partial class NetEaseProvider : CatalogProvider
 
     public override async Task<Candidate[]> SearchAsync(string query, Track? track, CancellationToken token)
     {
+        Requests.Count("netease.search");
         var hits = await Call(() => new NeteaseSearcher().SearchForResults(Matcher.Simplify(query)), token);
         token.ThrowIfCancellationRequested();
         if (hits == null) throw new HttpRequestException();
@@ -121,8 +123,11 @@ public sealed partial class NetEaseProvider : CatalogProvider
             Result(hit.Id, hit, ct => LoadAsync(hit.Id, ct))).ToArray();
     }
 
+    internal override Task<Lyrics> ReloadAsync(string id, Track song, CancellationToken token) => LoadAsync(id, token);
+
     private async Task<Lyrics> LoadAsync(string id, CancellationToken token)
     {
+        Requests.Count("netease.lyric");
         var result = await Call(() => new NeteaseApi().GetLyric(id), token);
         if (result?.Code != 200) return new(Status.Unavailable, Name);
         if (result.Nolyric || result.Uncollected) return new(Status.Missing, Name);
@@ -158,6 +163,8 @@ public sealed class AppleMusicProvider(string mediaUserToken) : CatalogProvider
         return (results.Results.Songs?.Data ?? []).Select(x => new AppleMusicSearchResult(x))
             .Select(hit => Result(hit.Id, hit, ct => LoadAsync(hit.Id, ct))).ToArray();
     }
+
+    internal override Task<Lyrics> ReloadAsync(string id, Track song, CancellationToken token) => LoadAsync(id, token);
 
     private async Task<Lyrics> LoadAsync(string id, CancellationToken token)
     {

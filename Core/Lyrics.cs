@@ -21,6 +21,7 @@ public interface IProvider
 public sealed class LrcLib : SearchProvider
 {
     private static readonly HttpClient Client = new() { BaseAddress = new Uri("https://lrclib.net/api/") };
+    public override bool CacheAllowed => true;
     public override string Name => "LRCLIB";
 
     public override async Task<Candidate[]> SearchAsync(string query, Track? track, CancellationToken token)
@@ -37,6 +38,7 @@ public sealed class LrcLib : SearchProvider
 
     private async Task<Candidate[]> Request(string query, CancellationToken token)
     {
+        Requests.Count("lrclib.search");
         using var request = new HttpRequestMessage(HttpMethod.Get, "search?" + query);
         request.Headers.UserAgent.ParseAdd($"SonoLyrics/{AppVersion.Current} (Windows desktop)");
         using var response = await Client.SendAsync(request, token);

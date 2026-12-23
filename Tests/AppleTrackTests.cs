@@ -32,6 +32,7 @@ public class AppleTrackTests
                         artistName = "知更", trackTimeMillis = 218182 } } }) };
             }
             Assert.Equal("music.163.com", uri.Host);
+            if (uri.Query.Contains("True")) return new() { Content = JsonContent.Create(new { code = 200, result = new { songs = Array.Empty<object>() } }) };
             Assert.Contains("s=真人真事 知更&", Uri.UnescapeDataString(uri.Query));
             var songs = new[] { "真人真事", "真人真事 (Live)", "真人真事" }.Select((name, i) =>
                 new { id = i + 1, name, artists = new[] { new { name = "知更" } }, duration = 218181 });
@@ -40,6 +41,34 @@ public class AppleTrackTests
         var track = new Track("True Stroy", "John Stoniae", "", 218000, "applemusic:1707509162");
         var hits = await new NetEaseProvider(client).RankedAsync(track, default);
         Assert.Equal(new[] { "1", "3" }, hits.Select(h => h.Id));
+    }
+
+    [Fact]
+    public async Task ReusesRegionalMissesButRetriesTransportFailures()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var cache = new LyricsCache(dir.FullName);
+            List<string> requests = [];
+            using var client = new HttpClient(new Stub(uri =>
+            {
+                if (uri.Host == "itunes.apple.com")
+                {
+                    var country = uri.Query.Split('=').Last();
+                    requests.Add(country);
+                    if (country == "hk") return new(HttpStatusCode.ServiceUnavailable);
+                    return new() { Content = JsonContent.Create(new { results = Array.Empty<object>() }) };
+                }
+                requests.Add("search");
+                return new() { Content = JsonContent.Create(new { code = 200, result = new { songs = Array.Empty<object>() } }) };
+            }));
+            var provider = new NetEaseProvider(client);
+            for (int i = 0; i < 2; i++)
+                await provider.RankCachedAsync(new("River", "Test", "", 200000, "applemusic:42"), cache, 0, default);
+            Assert.Equal(["search", "cn", "hk", "tw", "hk"], requests);
+        }
+        finally { dir.Delete(true); }
     }
 
     [Theory]
