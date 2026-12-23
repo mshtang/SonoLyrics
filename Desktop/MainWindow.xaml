@@ -83,7 +83,7 @@
     </TextBlock>
    </StackPanel>
   </Grid>
-  <Grid Grid.Row="3" ColumnDefinitions="*,*,*">
+  <Grid Grid.Row="3" ColumnDefinitions="2*,3*">
    <StackPanel x:Name="ScreenInfo" Visibility="Collapsed" VerticalAlignment="Center" Margin="24" Spacing="6">
     <StackPanel.Resources>
      <Style TargetType="TextBlock">
@@ -103,7 +103,7 @@
     <TextBlock x:Name="ScreenArtist"/>
     <TextBlock x:Name="ScreenAlbum"/>
    </StackPanel>
-   <Grid x:Name="Stage" Grid.ColumnSpan="3">
+   <Grid x:Name="Stage" Grid.ColumnSpan="2">
    <ScrollViewer x:Name="Outgoing" IsHitTestVisible="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden"/>
    <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden" ZoomMode="Disabled"/>
    <StackPanel x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="9" Margin="14">

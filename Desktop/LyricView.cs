@@ -159,7 +159,10 @@ public sealed partial class MainWindow
         float scale = current ? 1 : .82f;
         row.Group.Scale = new Vector3(scale, scale, 1);
         row.Group.Opacity = browsing || snapshot?.PositionMs == null ? .85 :
-            current ? 1 : distance <= 1 ? .57 : .33;
+            current ? 1 : fullscreen ? distance switch
+            {
+                1 => .64, 2 => .5, 3 => .4, 4 => .32, 5 => .26, _ => .22
+            } : distance <= 1 ? .57 : .33;
         row.Soft.Source = null;
         row.Content.Opacity = 1;
     }
@@ -171,10 +174,11 @@ public sealed partial class MainWindow
         highlighted = index;
         syllable = -1;
         if (browsing || minimal) return;
-        for (int i = Math.Max(0, previous - 1); i <= Math.Min(rows.Count - 1, previous + 1); i++)
+        int radius = fullscreen ? 5 : 1;
+        for (int i = Math.Max(0, previous - radius); i <= Math.Min(rows.Count - 1, previous + radius); i++)
             StyleLine(i);
-        for (int i = Math.Max(0, index - 1); i <= Math.Min(rows.Count - 1, index + 1); i++)
-            if (Math.Abs(i - previous) > 1) StyleLine(i);
+        for (int i = Math.Max(0, index - radius); i <= Math.Min(rows.Count - 1, index + radius); i++)
+            if (Math.Abs(i - previous) > radius) StyleLine(i);
         Center(smooth);
     }
 
@@ -184,12 +188,13 @@ public sealed partial class MainWindow
         motion.Stop();
         double h = Scroll.ActualHeight;
         bool timed = rows.Count > 0 && snapshot?.PositionMs != null;
-        Lines.Padding = timed ? new(0, h * .45, 0, h * .55) : new(0, 18, 0, 18);
+        double anchor = h * (fullscreen ? .5 : .45);
+        Lines.Padding = timed ? new(0, anchor, 0, h - anchor) : new(0, 18, 0, 18);
         if (!timed || h == 0) return;
         Lines.UpdateLayout();
         var block = rows[Math.Max(0, highlighted)].Group;
         var y = block.ActualOffset.Y;
-        targetOffset = Math.Clamp(y - Math.Max(0, h * .45 - block.ActualHeight / 2), 0, Scroll.ScrollableHeight);
+        targetOffset = Math.Clamp(y - Math.Max(0, anchor - block.ActualHeight / 2), 0, Scroll.ScrollableHeight);
         if (animate && highlighted >= 0 && displayed?.Lines is { } lines)
         {
             scrollMs = highlighted + 1 < lines.Length ?
@@ -206,7 +211,7 @@ public sealed partial class MainWindow
     {
         double height = Scroll.ActualHeight;
         if (height <= 0 || rows.Count == 0) return;
-        double fade = Math.Min(44, height * .16);
+        double fade = fullscreen ? height * .15 : Math.Min(44, height * .16);
         double offset = Scroll.VerticalOffset;
         int low = 0, high = rows.Count;
         while (low < high)

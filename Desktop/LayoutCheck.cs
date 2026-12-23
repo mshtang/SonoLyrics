@@ -67,8 +67,16 @@ public sealed partial class MainWindow
         ToggleScreen(this, new());
         await Task.Delay(450);
         await Capture("fullscreen");
-        if (Math.Abs(Stage.ActualWidth - Root.ActualWidth * 2 / 3) > 2)
-            throw new InvalidOperationException("Fullscreen column width");
+        double width = Root.ActualWidth;
+        var current = rows[highlighted].Group;
+        var point = current.TransformToVisual(Root).TransformPoint(default);
+        double coverX = ScreenSleeve.TransformToVisual(Root).TransformPoint(default).X + ScreenSleeve.ActualWidth / 2;
+        if (CoverShift(1920) != 50 || CoverShift(2560) != 70 || CoverShift(3840) != 110 ||
+            Math.Abs(Stage.ActualWidth - width * .6) > 2 ||
+            Math.Abs(coverX - width * .2 - CoverShift(width * Density) / Density) > 2 ||
+            Math.Abs(point.X - width * .4375) > 2 ||
+            Math.Abs(point.Y + current.ActualHeight / 2 - Root.ActualHeight / 2) > 2)
+            throw new InvalidOperationException($"Fullscreen position: cover {coverX}, lyric {point}, height {current.ActualHeight}");
         ToggleScreen(this, new());
         await Task.Delay(450);
         if (!presenter.IsAlwaysOnTop || immersive) throw new InvalidOperationException("Presenter restore failed");
@@ -127,7 +135,9 @@ public sealed partial class MainWindow
         await Task.Delay(450);
         await Capture("fullscreen-missing");
         if (Stage.Visibility == Microsoft.UI.Xaml.Visibility.Visible ||
-            Microsoft.UI.Xaml.Controls.Grid.GetColumnSpan(ScreenInfo) != 3)
+            Microsoft.UI.Xaml.Controls.Grid.GetColumnSpan(ScreenInfo) != 2 ||
+            Math.Abs(ScreenSleeve.TransformToVisual(Root).TransformPoint(default).X +
+                ScreenSleeve.ActualWidth / 2 - Root.ActualWidth / 2) > 2)
             throw new InvalidOperationException("Missing lyrics should show artwork alone");
         ToggleScreen(this, new());
         await Task.Delay(450);
