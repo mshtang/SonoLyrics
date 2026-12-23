@@ -28,7 +28,7 @@
 
 - **同步显示**　订阅播放和分组变化，按时间戳切换歌词。通知不可用时自动轮询。逐字高亮和翻译取决于歌词源提供的数据。
 - **选择版本**　默认先查网易云音乐，再查 LRCLIB。可启用 Apple Music，需在本机提供 Media User Token。遇到多个相近结果时有 10 秒选择时间，超时使用首选版本，也可[手动搜索](evidence/search.png)。
-- **中文曲名匹配**　网易云自动搜索时，若能从 Sonos 识别 Apple Music 歌曲 ID，会优先复用缓存。全英文曲目先尝试原名，需要中文信息时才用 ID 依次查询 iTunes 中国大陆、香港、台湾区，找到可用中文信息后将曲名和歌手转为简体再搜索。无需令牌，查询失败或未匹配时沿用原始信息。网易云按歌名和歌手未找到匹配时，会再试完整歌名、基础歌名加专辑名，仍按完整版本筛选。
+- **中文曲名匹配**　有 Apple Music 歌曲 ID 时，需要补齐中文信息才依次查询 iTunes 中国大陆、香港、台湾区。没有 ID 时，先用原歌名和歌手查网易云。未命中且有时长、歌名和歌手未同时包含中文时，再按香港、台湾、中国大陆的顺序用歌名和歌手搜索 iTunes。程序会核对专辑、时长和版本，将可用的中文信息转为简体并缓存，再查网易云。两种方式都无需令牌。
 - **桌面显示**　支持置顶、专辑封面配色、[窄窗口](evidence/compact.png)和[外观设置](evidence/appearance.png)。滚动浏览后点“回到当前歌词”继续跟随。
 - **已知限制**　时间精度取决于音箱读数、歌词版本和标注。分组变化、长时间自动续订及音画误差还需进一步实机验证。详见[验证记录](evidence/README.md)。
 
@@ -88,5 +88,6 @@ dotnet run --project Probe -c Release --no-build -- --lyrics-smoke
 - 只运行一个 SonoLyrics 窗口时执行 ./measure.ps1，持续 30 分钟按分钟记录进程 CPU、工作集、私有内存和句柄数。结果写入 evidence/resources.csv。
 - [第三方声明](THIRD-PARTY.md) 和 [回归记录](evidence/README.md) 列出已验证范围和仍需硬件测量的项目。
 - 运行 dotnet run --project Probe -c Release --no-build -- --netease-smoke 验证网易云音乐固定曲目的搜索、歌词解析与译文匹配。测试不会输出歌词。
+- 运行 `dotnet run --project Probe -c Release -- --cn-no-id`，用临时缓存验证《关键词》《全世界失眠》《空港曲》在没有歌曲 ID 时的网易云匹配、同步歌词和重建会话后的零请求读取。
 - 运行 `dotnet run --project Probe -- --cache` 在临时目录验证《芬兰距离》首次播放、重建会话和仅保留映射时的在线请求次数。在命令末尾追加房间序号（如 `--cache 4`），可只读使用该房间的当前曲目复测首次加载和重建会话。设置中的 **缓存管理** 可清理歌词、高清封面和匹配记录，详见[快速开始](快速开始.md#缓存管理)。
 - 运行 `dotnet run --project Probe -- --cn` 在线验证《芬兰距离》和《真人真事》。运行 `dotnet run --project Probe` 查看房间序号，再用 `dotnet run --project Probe -- --apple 4` 只读检查指定房间的当前歌曲，需将 4 换成实际序号。探测会显示歌曲 ID 和歌词行数。

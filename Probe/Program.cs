@@ -4,6 +4,19 @@ using System.Text.Json;
 
 try
 {
+    if (args is ["--cn-no-id"])
+    {
+        int failures = 0;
+        foreach (var (song, expected) in new (Track, string)[] {
+            (new("The Key", "JJ Lin", "From M.E. To Myself", 207000), "40147554"),
+            (new("全世界失眠", "Eason Chan", "反正是我 (國)", 249000), "67381"),
+            (new("空港曲", "Song Dongye", "空港曲 - Single", 300000), "473441409") })
+        {
+            Console.WriteLine(song.Title);
+            failures += await CheckCacheAsync(song, false, expected);
+        }
+        return failures;
+    }
     if (args is ["--cache"])
         return await CheckCacheAsync(new("Finland", "Tanya Chua", "", 349000, "applemusic:1738418148"), true);
     if (args is ["--cn"])
@@ -158,7 +171,7 @@ static async Task<bool> CheckAsync(Track song)
     return result.Status == Status.Synced;
 }
 
-static async Task<int> CheckCacheAsync(Track song, bool testEviction)
+static async Task<int> CheckCacheAsync(Track song, bool testEviction, string? expectedId = null)
 {
     var folder = Directory.CreateTempSubdirectory("SonoLyricsProbe-");
     try
@@ -176,6 +189,9 @@ static async Task<int> CheckCacheAsync(Track song, bool testEviction)
             var counts = Requests.Snapshot().ToDictionary(p => p.Key, p => p.Value - before.GetValueOrDefault(p.Key));
             Console.WriteLine($"{phase} {elapsed.ElapsedMilliseconds}ms {session.Current?.Status} {session.Current?.Match} {JsonSerializer.Serialize(counts)}");
             if (session.Current?.Status is not (Status.Synced or Status.Plain)
+                || expectedId != null && (session.Current.Source != "网易云音乐" ||
+                    session.Current.Status != Status.Synced || phase == "cold" &&
+                    session.Current.Match?.StartsWith(expectedId + " ", StringComparison.Ordinal) != true)
                 || testEviction && session.Current.Source != "网易云音乐"
                 || phase == "restart" && counts.Values.Sum() != 0
                 || phase == "mapping-only" && (counts.Values.Sum() != 1 || counts.GetValueOrDefault("netease.lyric") != 1))

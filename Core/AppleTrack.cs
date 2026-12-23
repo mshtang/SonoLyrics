@@ -28,7 +28,7 @@ public sealed partial class NetEaseProvider
     private record Lookup(Recording[]? Results);
     private record Recording(long TrackId, string TrackName, string ArtistName, string? CollectionName, int TrackTimeMillis);
     private record Search(int Code, Results? Result);
-    private record Results(Song[]? Songs);
+    private record Results(Song[]? Songs, int? SongCount);
     private record Song(long Id, string Name, Artist[] Artists, Album? Album, int Duration);
     private record Artist(string Name);
     private record Album(string Name);
@@ -64,8 +64,7 @@ public sealed partial class NetEaseProvider
             {
                 token.ThrowIfCancellationRequested();
                 if (!responses.TryGetValue(query, out var hits))
-                    responses[query] = hits = apple ? await SearchLocalizedAsync(query, token) :
-                        await SearchAsync(query, song, token);
+                    responses[query] = hits = await SearchCatalogAsync(query, token);
                 var ranked = Matcher.Rank(song, hits);
                 if (primaryOnly || ranked.Length > 0) return ranked;
             }
@@ -73,13 +72,20 @@ public sealed partial class NetEaseProvider
             return [];
         }
 
-        if (!apple) return await SearchOnce(original);
-        static bool Chinese(string text) => Regex.IsMatch(text, @"[\u4e00-\u9fff]");
         var known = cache?.Title(original.Key)?.Song;
         bool title = Chinese(original.Title), artist = Chinese(original.Artist);
         if (known == null && title && artist) return await SearchOnce(original);
         Candidate[] first = [];
-        if (known == null && !title && !artist && !Chinese(original.Album))
+        if (!apple && known == null)
+        {
+            if (!string.IsNullOrWhiteSpace(original.StableId) || string.IsNullOrWhiteSpace(original.Title) ||
+                string.IsNullOrWhiteSpace(original.Artist) || original.DurationMs is not > 0)
+                return await SearchOnce(original);
+            // Defer broader title/album queries until after localization to stay within the provider timeout.
+            first = await SearchOnce(original, primaryOnly: true);
+            if (first.Length > 0) return first;
+        }
+        else if (known == null && !title && !artist && !Chinese(original.Album))
         {
             try { first = await SearchOnce(original, primaryOnly: true); }
             catch (Exception e) when (e is HttpRequestException or System.Text.Json.JsonException) { }
@@ -98,9 +104,54 @@ public sealed partial class NetEaseProvider
         return first.Length > 0 ? first : await SearchOnce(original);
     }
 
+    private static bool Chinese(string text) => Regex.IsMatch(text, @"[\u4e00-\u9fff]");
+
+    private static Track? LocalTrack(Recording item)
+    {
+        if (item.TrackId <= 0 || string.IsNullOrWhiteSpace(item.TrackName) ||
+            string.IsNullOrWhiteSpace(item.ArtistName) || item.TrackTimeMillis <= 0) return null;
+        var title = Regex.Replace(Matcher.Simplify(item.TrackName),
+            @"\s*[(（][^()（）]*《[^()（）]+》(?:插曲|主题曲|片尾曲|片头曲)[)）]$", "");
+        return string.IsNullOrWhiteSpace(title) ? null : new Track(title, Matcher.Simplify(item.ArtistName),
+            Matcher.Simplify(item.CollectionName ?? ""), item.TrackTimeMillis, AppleTrack.Prefix + item.TrackId);
+    }
+
+    private static Track? SelectRecording(Track original, Recording[] items)
+    {
+        static string Version(string name) => Regex.Match(Matcher.Simplify(name),
+            @"\b(live|acoustic|remix|remaster(?:ed)?|instrumental|karaoke|piano|cover|demo)\b|现场|伴奏|纯音乐|翻唱|重制",
+            RegexOptions.IgnoreCase).Value.ToLowerInvariant();
+        var title = Matcher.Key(original.Title);
+        var artist = Matcher.Key(original.Artist);
+        var album = Matcher.AlbumKey(original.Album);
+        var version = Version(original.Title);
+        var choices = new List<(Track Song, int Score, int Delta)>();
+        foreach (var item in items)
+        {
+            if (item == null || LocalTrack(item) is not { } song || Version(song.Title) != version) continue;
+            int delta = Math.Abs(original.DurationMs!.Value - song.DurationMs!.Value);
+            bool sameTitle = title == Matcher.Key(song.Title), sameArtist = artist == Matcher.Key(song.Artist);
+            bool sameAlbum = album.Length > 0 && album == Matcher.AlbumKey(song.Album);
+            if (delta > 5000 || Chinese(original.Title) && !sameTitle || Chinese(original.Artist) && !sameArtist) continue;
+            // A fully translated hit has no shared text. Require a unique close recording.
+            if (!sameAlbum && delta > (sameTitle || sameArtist ? 2000 : 1000)) continue;
+            choices.Add((song, (sameAlbum ? 4 : 0) + (sameTitle ? 2 : 0) + (sameArtist ? 1 : 0), delta));
+        }
+        if (choices.Count == 0) return null;
+        var best = choices.OrderByDescending(c => c.Score).ThenBy(c => c.Delta).First();
+        if (best.Score == 0 && best.Song.StableId != AppleTrack.Prefix + items[0]?.TrackId) return null;
+        if (choices.Any(c => c.Score == best.Score &&
+            (c.Song.Title != best.Song.Title || c.Song.Artist != best.Song.Artist))) return null;
+        return best.Song;
+    }
+
     private async Task<Track?> LocalizedAsync(Track original, long id, LyricsCache? cache, long epoch, CancellationToken token)
     {
-        foreach (var country in new[] { "cn", "hk", "tw" })
+        bool search = id <= 0;
+        var path = search
+            ? "search?term=" + Uri.EscapeDataString($"{original.Title} {original.Artist}".Trim()) + "&entity=song&limit=20"
+            : $"lookup?id={id}";
+        foreach (var country in search ? new[] { "hk", "tw", "cn" } : new[] { "cn", "hk", "tw" })
         {
             token.ThrowIfCancellationRequested();
             var miss = $"{original.Key}|{country}";
@@ -112,41 +163,36 @@ public sealed partial class NetEaseProvider
             {
                 Requests.Count("itunes." + country);
                 lookup = await catalog.GetFromJsonAsync<Lookup>(
-                    $"https://itunes.apple.com/lookup?id={id}&country={country}", region.Token);
+                    $"https://itunes.apple.com/{path}&country={country}", region.Token);
             }
             catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or OperationCanceledException)
             {
                 token.ThrowIfCancellationRequested();
                 continue;
             }
-            if (lookup?.Results is { Length: 0 }) cache?.SaveMiss(miss, 168, epoch);
-            var item = lookup?.Results?.FirstOrDefault(r => r?.TrackId == id);
-            if (item == null || string.IsNullOrWhiteSpace(item.TrackName) || string.IsNullOrWhiteSpace(item.ArtistName)
-                || item.TrackTimeMillis <= 0 || original.DurationMs is int ms && Math.Abs((long)ms - item.TrackTimeMillis) > 5000)
-                continue;
-
-            var title = Regex.Replace(Matcher.Simplify(item.TrackName),
-                @"\s*[(（][^()（）]*《[^()（）]+》(?:插曲|主题曲|片尾曲|片头曲)[)）]$", "");
-            var artist = Matcher.Simplify(item.ArtistName);
-            if (string.IsNullOrWhiteSpace(title)) continue;
-            if (!Regex.IsMatch(title + artist, @"[\u4e00-\u9fff]"))
+            if (lookup?.Results is not { } items) continue;
+            var target = search ? SelectRecording(original, items) :
+                items.FirstOrDefault(r => r?.TrackId == id) is { } item ? LocalTrack(item) : null;
+            if (target == null || !Chinese(target.Title + target.Artist) ||
+                search && QueryKey(target with { DurationMs = original.DurationMs }) == QueryKey(original))
             {
-                cache?.SaveMiss(miss, 168, epoch);
+                if (search || items.Length == 0 || target != null) cache?.SaveMiss(miss, search ? 12 : 168, epoch);
                 continue;
             }
-            var target = new Track(title, artist, Matcher.Simplify(item.CollectionName ?? ""), item.TrackTimeMillis);
+            if (original.DurationMs is int ms && Math.Abs((long)ms - target.DurationMs!.Value) > 5000) continue;
             cache?.SaveTitle(original.Key, new(country, target), epoch);
             return target;
         }
         return null;
     }
 
-    private async Task<Candidate[]> SearchLocalizedAsync(string keywords, CancellationToken token)
+    private async Task<Candidate[]> SearchCatalogAsync(string keywords, CancellationToken token)
     {
         Requests.Count("netease.search");
         var query = Uri.EscapeDataString(keywords);
         var result = await catalog.GetFromJsonAsync<Search>(
             $"https://music.163.com/api/search/get?s={query}&type=1&limit=20&offset=0", token);
+        if (result?.Code == 200 && result.Result?.SongCount == 0) return [];
         if (result?.Code != 200 || result.Result?.Songs == null) throw new HttpRequestException();
         return result.Result.Songs
             .Where(s => s.Id > 0 && s.Duration > 0 && s.Artists is { Length: > 0 } && !string.IsNullOrEmpty(s.Name))

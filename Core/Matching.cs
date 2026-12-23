@@ -47,8 +47,11 @@ internal static class Matcher
     internal static string Simplify(string text) => text.Any(c => c is >= '\u4e00' and <= '\u9fff')
         ? ChineseConverter.Convert(text, ChineseConversionDirection.TraditionalToSimplified) : text;
 
-    private static string Key(string value) =>
+    internal static string Key(string value) =>
         new(Simplify(value.Normalize(NormalizationForm.FormKC)).ToUpperInvariant().Where(char.IsLetterOrDigit).ToArray());
+
+    internal static string AlbumKey(string value) =>
+        Key(Regex.Replace(value, @"\s*(?:[(（][国國][)）]|-\s*Single)\s*$", "", RegexOptions.IgnoreCase));
 
     private static HashSet<string> Artists(string names) =>
         Regex.Split(names, @"\s*(?:[,，、;；]|\s&\s|\sfeat\.\s)\s*", RegexOptions.IgnoreCase)
@@ -79,8 +82,8 @@ internal static class Matcher
         if (title.Length == 0 || title != Key(hit.Title)) return 0;
         var a = Artists(target.Artist);
         var b = Artists(hit.Artist);
-        var album = Key(target.Album);
-        var other = Key(hit.Album);
+        var album = AlbumKey(target.Album);
+        var other = AlbumKey(hit.Album);
         bool sameAlbum = album.Length > 0 && album == other;
         bool episode = SameEpisode(album, other);
         int? delta = target.DurationMs is > 0 && hit.DurationMs is > 0

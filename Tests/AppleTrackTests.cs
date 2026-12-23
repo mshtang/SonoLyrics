@@ -20,6 +20,138 @@ public class AppleTrackTests
     }
 
     [Fact]
+    public async Task MissingIdUsesAlbumAndReusesSimplifiedSearchMetadata()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            Track source = new("全世界失眠", "Eason Chan", "反正是我 (國)", 249000);
+            List<string> requests = [];
+            using var client = new HttpClient(new Stub(uri =>
+            {
+                if (uri.Host == "itunes.apple.com")
+                {
+                    Assert.Equal("/search", uri.AbsolutePath);
+                    Assert.Contains("term=全世界失眠 Eason Chan&", Uri.UnescapeDataString(uri.Query));
+                    requests.Add(uri.Query.Split('=').Last());
+                    return new() { Content = JsonContent.Create(new { results = new[] {
+                        new { trackId = 542922106, trackName = "全世界失眠", artistName = "陳奕迅", collectionName = "你的陳奕迅國語精選", trackTimeMillis = 249200 },
+                        new { trackId = 542592490, trackName = "全世界失眠", artistName = "陳奕迅", collectionName = "反正是我 (國)", trackTimeMillis = 249200 }
+                    } }) };
+                }
+                requests.Add(Uri.UnescapeDataString(uri.Query.Split('&')[0][3..]));
+                var songs = new[] {
+                    new { id = 65381, name = "全世界失眠", artists = new[] { new { name = "陈奕迅" } }, album = new { name = "你的陈奕迅 国语精选" }, duration = 249000 },
+                    new { id = 67381, name = "全世界失眠", artists = new[] { new { name = "陈奕迅" } }, album = new { name = "反正是我" }, duration = 250626 }
+                };
+                return new() { Content = JsonContent.Create(new { code = 200, result = new { songs } }) };
+            }));
+            for (int i = 0; i < 2; i++)
+            {
+                var cache = new LyricsCache(folder.FullName);
+                var hits = await new NetEaseProvider(client).RankCachedAsync(source, cache, 0, default);
+                Assert.Equal("67381", hits[0].Id);
+                Assert.True(hits[0].Score - hits[1].Score > Matcher.CloseGap);
+                Assert.Equal("applemusic:542592490", cache.Title(source.Key)?.Song.StableId);
+            }
+            Assert.Equal(["全世界失眠 Eason Chan", "hk", "全世界失眠 陈奕迅", "全世界失眠 陈奕迅"], requests);
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Theory]
+    [InlineData("The Key", "JJ Lin", "From M.E. To Myself", 207000, "關鍵詞", "林俊傑", "和自己對話", 207814, "关键词", "林俊杰", "和自己对话", 210266)]
+    [InlineData("空港曲", "Song Dongye", "空港曲 - Single", 300000, "空港曲", "宋冬野", "空港曲 - Single", 300373, "空港曲", "宋冬野", "空港曲", 300288)]
+    public async Task SearchFallsThroughWrongVersionsAndDurations(string title, string artist, string album, int ms,
+        string localTitle, string localArtist, string localAlbum, int localMs, string name, string singer, string record, int duration)
+    {
+        List<string> calls = [];
+        using var client = new HttpClient(new Stub(uri =>
+        {
+            if (uri.Host == "itunes.apple.com")
+            {
+                Assert.Equal("/search", uri.AbsolutePath);
+                var country = uri.Query.Split('=').Last();
+                calls.Add(country);
+                var results = new[] {
+                    new { trackId = 1, trackName = localTitle, artistName = localArtist, collectionName = localAlbum, trackTimeMillis = localMs }
+                };
+                if (country == "hk") results[0] = results[0] with { trackName = localTitle + " (Live)" };
+                if (country == "tw") results[0] = results[0] with { trackTimeMillis = ms - 5233 };
+                return new() { Content = JsonContent.Create(new { results }) };
+            }
+            var query = Uri.UnescapeDataString(uri.Query.Split('&')[0][3..]);
+            calls.Add(query);
+            if (query == $"{title} {artist}")
+                return new() { Content = JsonContent.Create(new { code = 200, result = new { songCount = 0 } }) };
+            var songs = new[] { new { id = 42, name, artists = new[] { new { name = singer } }, album = new { name = record }, duration } };
+            return new() { Content = JsonContent.Create(new { code = 200, result = new { songs } }) };
+        }));
+        var hits = await new NetEaseProvider(client).RankedAsync(new(title, artist, album, ms), default);
+        Assert.Equal("42", Assert.Single(hits).Id);
+        Assert.Equal([$"{title} {artist}", "hk", "tw", "cn", $"{name} {singer}"], calls);
+    }
+
+    [Fact]
+    public async Task OriginalMatchSkipsAppleSearch()
+    {
+        int calls = 0;
+        using var client = new HttpClient(new Stub(uri =>
+        {
+            calls++;
+            Assert.Equal("music.163.com", uri.Host);
+            var songs = new[] { new { id = 1, name = "Yellow", artists = new[] { new { name = "Coldplay" } }, duration = 266000 } };
+            return new() { Content = JsonContent.Create(new { code = 200, result = new { songs } }) };
+        }));
+        var hits = await new NetEaseProvider(client).RankedAsync(new("Yellow", "Coldplay", "Parachutes", 266000), default);
+        Assert.Single(hits);
+        Assert.Equal(1, calls);
+    }
+
+    private sealed class Backup : IProvider
+    {
+        public string Name => "LRCLIB";
+        public bool CacheAllowed => false;
+        public Task<Lyrics> FindAsync(Track track, CancellationToken token) =>
+            Task.FromResult(new Lyrics(Status.Plain, Name, Text: track.Title));
+    }
+
+    [Fact]
+    public async Task AmbiguousTranslationsFallBackAndCacheOnlyDefinitiveMisses()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            List<string> calls = [];
+            using var client = new HttpClient(new Stub(uri =>
+            {
+                if (uri.Host == "music.163.com")
+                {
+                    calls.Add("net");
+                    return new() { Content = JsonContent.Create(new { code = 200, result = new { songCount = 0 } }) };
+                }
+                var country = uri.Query.Split('=').Last();
+                calls.Add(country);
+                if (country == "tw") return new(HttpStatusCode.ServiceUnavailable);
+                var results = new[] {
+                    new { trackId = 1, trackName = "甲", artistName = "乙", trackTimeMillis = 200001 },
+                    new { trackId = 2, trackName = "丙", artistName = "丁", trackTimeMillis = 200002 }
+                };
+                return new() { Content = JsonContent.Create(new { results }) };
+            }));
+            for (int i = 0; i < 2; i++)
+            {
+                var session = new LyricsSession([new NetEaseProvider(client), new Backup()], folder.FullName);
+                await session.ChangeAsync(new("River", "Test", "", 200000));
+                Assert.Equal("LRCLIB", session.Current?.Source);
+                Assert.Equal("River", session.Current?.Text);
+            }
+            Assert.Equal(["net", "hk", "tw", "cn", "net", "tw"], calls);
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public async Task ArtworkMatchesLibraryCompilationsAndRejectsOtherServices()
     {
         int calls = 0;
