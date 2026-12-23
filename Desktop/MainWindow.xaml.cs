@@ -43,6 +43,10 @@ public sealed partial class MainWindow : Window
     {
         Rediscover = new RelayCommand(Refresh);
         InitializeComponent();
+        normalBackground = Root.Background;
+        MiniLine.Loaded += (_, _) => AddTextShadow(LineShadow, MiniLine);
+        MiniNext.Loaded += (_, _) => AddTextShadow(NextShadow, MiniNext);
+        Closed += (_, _) => acrylic?.Dispose();
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "SonoLyrics.ico"));
         Directory.CreateDirectory(Folder);
         var dispatcher = DispatcherQueue;
@@ -224,6 +228,8 @@ public sealed partial class MainWindow : Window
 
     private void Tick()
     {
+        // A button can capture the pointer and swallow the final exit event.
+        if (minimal && hovering && GetCursorPos(out var mouse)) CheckStripExit(mouse);
         long now = Environment.TickCount64;
         if (slowChecks && !sonos.EventsReady) nextPoll = Math.Min(nextPoll, lastPoll + 1500);
         if (!busy && now >= nextPoll) _ = Poll();
@@ -245,6 +251,7 @@ public sealed partial class MainWindow : Window
             Status.Synced => position == null ? "纯文本 · 进度未知" : "同步歌词",
             Status.Plain => "纯文本",
             Status.Unavailable => "歌词数据源不可用",
+            Status.Instrumental => "纯音乐",
             Status.Missing => "暂无歌词",
             _ => "歌词加载中…"
         };

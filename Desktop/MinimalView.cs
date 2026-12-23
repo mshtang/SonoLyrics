@@ -1,4 +1,8 @@
 using Microsoft.UI.Windowing;
+using Microsoft.UI.Composition.SystemBackdrops;
+using Microsoft.UI.Composition;
+using WinRT;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml;
 using Windows.Graphics;
 using Microsoft.UI.Xaml.Input;
@@ -10,7 +14,7 @@ namespace SonoLyrics;
 
 public sealed partial class MainWindow
 {
-    private sealed record StripBounds(int X, int Y, double Width);
+    private sealed record StripBounds(int X, int Y, double Width, double Height = 80);
     private StripBounds? stripBounds;
     private RectInt32 previousWindow;
     private bool wasMaximized;
@@ -47,14 +51,59 @@ public sealed partial class MainWindow
         // FRAMECHANGED | NOACTIVATE | NOZORDER | NOMOVE | NOSIZE
         SetWindowPos(hwnd, 0, 0, 0, 0, 0, 0x37);
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)) return;
+        const int cornerPreference = 33; // DWMWA_WINDOW_CORNER_PREFERENCE
+        uint corner = hidden ? 2u : 0u; // ROUND / DEFAULT
+        DwmSetWindowAttribute(hwnd, cornerPreference, ref corner, sizeof(uint));
         const int borderColor = 34; // DWMWA_BORDER_COLOR
         uint color = hidden ? 0xFFFFFFFEu : 0xFFFFFFFFu; // NONE / DEFAULT
         DwmSetWindowAttribute(hwnd, borderColor, ref color, sizeof(uint));
     }
 
+    private DesktopAcrylicController? acrylic;
+    private readonly Microsoft.UI.Xaml.Media.Brush normalBackground;
+
+    private void SetStripBackdrop(bool enabled)
+    {
+        acrylic?.Dispose();
+        acrylic = null;
+        if (enabled && DesktopAcrylicController.IsSupported())
+        {
+            // Let the existing album gradient supply the colour, with system blur behind it.
+            var controller = new DesktopAcrylicController();
+            controller.SetSystemBackdropConfiguration(new SystemBackdropConfiguration { IsInputActive = true });
+            controller.TintOpacity = 0;
+            controller.LuminosityOpacity = 0;
+            controller.FallbackColor = Windows.UI.Color.FromArgb(255, 40, 50, 60);
+            if (controller.AddSystemBackdropTarget(this.As<ICompositionSupportsSystemBackdrop>()))
+                acrylic = controller;
+            else controller.Dispose();
+        }
+        Root.Background = acrylic == null ? normalBackground : null;
+        Backdrop.Visibility = ShowWhen(acrylic == null);
+        UpdateStripTint();
+    }
+
+    // A single wash avoids multiplying opacity across the normal view's stacked layers.
+    private void UpdateStripTint() => StripTint.Background = acrylic == null ? null :
+        style.Colors && palette != null ? palette : Backdrop.Background;
+
+    private static void AddTextShadow(Grid host, TextBlock text)
+    {
+        var compositor = ElementCompositionPreview.GetElementVisual(host).Compositor;
+        var shadow = compositor.CreateDropShadow();
+        shadow.Mask = text.GetAlphaMask();
+        shadow.BlurRadius = 5;
+        shadow.Opacity = .85f;
+        shadow.Offset = new(0, 1, 0);
+        var visual = compositor.CreateSpriteVisual();
+        visual.RelativeSizeAdjustment = System.Numerics.Vector2.One;
+        visual.Shadow = shadow;
+        ElementCompositionPreview.SetElementChildVisual(host, visual);
+    }
+
     private void RememberStrip()
     {
-        stripBounds = new(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width / Density);
+        stripBounds = new(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width / Density, AppWindow.Size.Height / Density);
     }
 
     private void ToggleMinimal(object sender, RoutedEventArgs args)
@@ -63,7 +112,7 @@ public sealed partial class MainWindow
         {
             pan.Stop();
             turn.Stop();
-            previewRevision++;
+            SetStripBackdrop(false);
             syllable = -1;
             if (highlighted >= 0) rows[highlighted].Original.TextHighlighters.Clear();
             RememberStrip();
@@ -88,8 +137,8 @@ public sealed partial class MainWindow
         UpdateInterlude(null);
         mode = DisplayMode.Minimal;
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-        int width = Math.Min((int)(area.Width * .9), Pixels(Math.Clamp(stripBounds?.Width ?? 760, 360, 4096)));
-        int height = Math.Min(area.Height, Pixels(80));
+        int width = Math.Min((int)(area.Width * .9), Pixels(Math.Max(stripBounds?.Width ?? 760, 360)));
+        int height = Math.Min(area.Height, Pixels(Math.Clamp(stripBounds?.Height ?? 80, 64, 160)));
         int x = stripBounds?.X ?? area.X + (area.Width - width) / 2;
         int y = stripBounds?.Y ?? area.Y + area.Height - height - Pixels(48);
         var floating = OverlappedPresenter.Create();
@@ -100,6 +149,7 @@ public sealed partial class MainWindow
         AppWindow.MoveAndResize(new(Math.Clamp(x, area.X, area.X + area.Width - width),
             Math.Clamp(y, area.Y, area.Y + area.Height - height), width, height));
         SetStripBorder(true);
+        SetStripBackdrop(true);
         ModeChanged();
         ScheduleCue();
     }
@@ -107,8 +157,23 @@ public sealed partial class MainWindow
     private uint? dragPointer;
     private PointInt32 dragStart;
     private RectInt32 dragBounds;
-    private int edge;
+    private int edge, verticalEdge;
     private bool dragging;
+
+    private void CheckStripExit(PointInt32 mouse)
+    {
+        var origin = AppWindow.Position;
+        if (mouse.X < origin.X || mouse.Y < origin.Y ||
+            mouse.X >= origin.X + AppWindow.Size.Width || mouse.Y >= origin.Y + AppWindow.Size.Height)
+            SetHover(false);
+    }
+
+    private void SearchFromStrip(object sender, RoutedEventArgs args)
+    {
+        if (!minimal || displayed?.Status != Status.Missing || snapshot?.Track == null) return;
+        ToggleMinimal(sender, args);
+        OpenSearch(sender, args);
+    }
 
     private void CloseApp(object sender, RoutedEventArgs args) => Close();
 
@@ -148,7 +213,8 @@ public sealed partial class MainWindow
             !ScreenPoint(e, out dragStart) || !Grip.CapturePointer(e.Pointer)) return;
         dragPointer = e.Pointer.PointerId;
         dragBounds = new(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height);
-        edge = point.Position.X < 10 ? -1 : point.Position.X > Strip.ActualWidth - 10 ? 1 : 0;
+        edge = point.Position.X < 8 ? -1 : point.Position.X > Strip.ActualWidth - 8 ? 1 : 0;
+        verticalEdge = point.Position.Y < 8 ? -1 : point.Position.Y > Strip.ActualHeight - 8 ? 1 : 0;
     }
 
     private void MoveStrip(object sender, PointerRoutedEventArgs e)
@@ -165,7 +231,7 @@ public sealed partial class MainWindow
         if (touchUntil > 0) { touchUntil = 0; UpdateChrome(); }
         SetHover(false);
         var bounds = dragBounds;
-        if (edge == 0)
+        if (edge == 0 && verticalEdge == 0)
         {
             var target = new PointInt32(bounds.X + dx, bounds.Y + dy);
             if (!AppWindow.Position.Equals(target)) AppWindow.Move(target);
@@ -173,10 +239,13 @@ public sealed partial class MainWindow
         else
         {
             var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-            int width = Math.Min(area.Width, Math.Max(Pixels(360), bounds.Width + edge * dx));
+            int width = Math.Min((int)(area.Width * .9), Math.Max(Pixels(360), bounds.Width + edge * dx));
+            int height = Math.Min(area.Height, Math.Clamp(bounds.Height + verticalEdge * dy, Pixels(64), Pixels(160)));
             if (edge < 0) bounds.X += bounds.Width - width;
+            if (verticalEdge < 0) bounds.Y += bounds.Height - height;
             bounds.Width = width;
-            if (width != AppWindow.Size.Width) AppWindow.MoveAndResize(bounds);
+            bounds.Height = height;
+            if (width != AppWindow.Size.Width || height != AppWindow.Size.Height) AppWindow.MoveAndResize(bounds);
         }
     }
 
@@ -189,7 +258,7 @@ public sealed partial class MainWindow
     }
 
     private readonly Storyboard pan = new();
-    private (string Text, string Next, double Width, double Height, int Index, Transport? State)? stripLayout;
+    private (string Text, string Next, string Hint, double Width, double Height, int Index, Transport? State)? stripLayout;
 
     private void RenderStrip(long? position)
     {
@@ -202,9 +271,16 @@ public sealed partial class MainWindow
         double width = Root.ActualWidth - 36, height = Root.ActualHeight;
         string next = lines != null && position != null && index + 1 < lines.Length
             ? lines[index + 1].Text : "";
-        var layout = (text, next, width, height, index, snapshot?.State);
+        string hint = snapshot?.Track == null ? "" : displayed?.Status switch
+        {
+            Status.Missing => "未找到歌词",
+            Status.Unavailable => "歌词数据源不可用",
+            null => lyrics.Pending == null ? "歌词加载中…" : "正在选择歌词版本…",
+            _ => ""
+        };
+        var layout = (text, next, hint, width, height, index, snapshot?.State);
         if (stripLayout == layout) return;
-        bool changed = stripLayout?.Text != text || stripLayout?.Index != index;
+        bool changed = stripLayout?.Text != text || stripLayout?.Index != index || stripLayout?.Hint != hint;
         bool advance = stripLayout is { } old && old.Index + 1 == index && old.Next == text
             && old.Width == width && old.Height == height && text.Length > 0;
         bool relayout = changed || stripLayout?.Next != next || stripLayout?.Width != width || stripLayout?.Height != height;
@@ -225,7 +301,16 @@ public sealed partial class MainWindow
             MiniLine.TextHighlighters.Clear();
             MiniLine.Text = text;
         }
-        MiniLine.FontSize = 26;
+        StripHint.Visibility = ShowWhen(hint.Length > 0);
+        StripSearch.Visibility = ShowWhen(displayed?.Status == Status.Missing);
+        if (hint.Length > 0)
+        {
+            StripStatus.Text = hint;
+            StripStatus.FontSize = SearchLabel.FontSize = Math.Clamp(Math.Round(height * .2), 13, 20);
+            StripHint.Margin = new(0, height * .5, 0, 0);
+            StripHint.Height = height * .46;
+        }
+        MiniLine.FontSize = Math.Clamp(Math.Round(height * 26 / 80), 18, 52);
         var unlimited = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
         MiniLine.Measure(unlimited);
         if (MiniLine.DesiredSize.Width > width)
@@ -235,7 +320,7 @@ public sealed partial class MainWindow
         }
         double overflow = MiniLine.DesiredSize.Width - width;
         Canvas.SetLeft(MiniCurrent, Math.Max(0, -overflow / 2));
-        double center = next.Length == 0 ? height / 2 : height / 2 - 15;
+        double center = next.Length == 0 && hint.Length == 0 ? height / 2 : height * .3125;
         Canvas.SetTop(MiniCurrent, center - MiniLine.DesiredSize.Height / 2);
         if (relayout) LayoutPreview(next, width, height, center, advance, changed);
         MiniShift.X = 0;

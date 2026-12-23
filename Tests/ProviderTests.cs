@@ -6,6 +6,20 @@ public class ProviderTests
     static readonly Track Song = new("River", "Test", "Water", 210000);
 
     [Fact]
+    public async Task InstrumentalIsDistinctFromMissingButDoesNotBlockLyrics()
+    {
+        var music = new Stub(_ => Task.FromResult(new Lyrics(Status.Instrumental)));
+        var miss = new Stub(_ => Task.FromResult(new Lyrics(Status.Missing)));
+        var text = new Stub(_ => Task.FromResult(new Lyrics(Status.Plain, Text: "River")));
+        var session = new LyricsSession([miss, music], ".");
+        await session.ChangeAsync(Song);
+        Assert.Equal(Status.Instrumental, session.Current?.Status);
+        session.SetSources([music, text]);
+        await session.ChangeAsync(Song);
+        Assert.Equal(Status.Plain, session.Current?.Status);
+    }
+
+    [Fact]
     public void RegistrationRespectsOptInAndPriority()
     {
         Assert.Equal(["网易云音乐", "LRCLIB"], new SourceSettings().Create(null).Select(p => p.Name));

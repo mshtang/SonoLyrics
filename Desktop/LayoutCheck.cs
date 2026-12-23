@@ -1,4 +1,5 @@
 #if LAYOUT_CHECK
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media.Imaging;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Windows.Graphics.Imaging;
@@ -90,6 +91,27 @@ public sealed partial class MainWindow
         ToggleFocusMode(this, new());
         var song = new Track("海边的信 (Live)", "示例歌手", "海岸音乐会", 192000);
         snapshot = snapshot with { Track = song };
+        ToggleMinimal(this, new());
+        await Task.Delay(350);
+        var synced = displayed;
+        ShowLyrics(new(Status.Instrumental));
+        RenderStrip(null);
+        if (StripHint.Visibility == Visibility.Visible) throw new InvalidOperationException("Instrumental search prompt");
+        ShowLyrics(new(Status.Unavailable));
+        RenderStrip(null);
+        if (StripSearch.Visibility == Visibility.Visible) throw new InvalidOperationException("Outage search prompt");
+        ShowLyrics(new(Status.Missing));
+        RenderStrip(null);
+        await Capture("minimal-missing");
+        if (StripHint.Visibility != Visibility.Visible || StripSearch.Visibility != Visibility.Visible ||
+            StripStatus.Text != "未找到歌词") throw new InvalidOperationException("Missing search prompt");
+        SearchFromStrip(this, new());
+        await Task.Delay(350);
+        if (minimal || manualRevision == null || Keywords.Text != song.Title || Backdrop.Visibility != Visibility.Visible)
+            throw new InvalidOperationException("Strip search failed");
+        ClosePicker();
+        ShowLyrics(synced);
+        SetCurrent(3, false);
         Candidate[] candidates = [
             new("网易云音乐", "1", song, _ => throw new NotSupportedException()),
             new("网易云音乐", "2", song with { Album = "海岸音乐会 · 现场版", DurationMs = 193000 },
@@ -163,19 +185,25 @@ public sealed partial class MainWindow
         await Capture("minimal");
         if (!AppWindow.ClientSize.Equals(AppWindow.Size))
             throw new InvalidOperationException("Strip still has a non-client frame");
-        if (MiniNext.Text != displayed!.Lines![4].Text || MiniBlur.Source == null ||
+        if (MiniNext.Text != displayed!.Lines![4].Text || MiniNext.Opacity < .99 ||
             Microsoft.UI.Xaml.Controls.Canvas.GetTop(MiniPreview) + MiniPreview.Height > Root.ActualHeight)
-            throw new InvalidOperationException("Missing, unblurred or clipped strip preview");
+            throw new InvalidOperationException("Missing, blurred or clipped strip preview");
         if (MiniLine.Text != displayed!.Lines![3].Text || MiniLine.TextHighlighters.Count != 1 ||
             Root.ActualHeight > 100 || !minimal)
             throw new InvalidOperationException("Strip line, highlight or height mismatch");
+        if (Microsoft.UI.Composition.SystemBackdrops.DesktopAcrylicController.IsSupported() &&
+            (acrylic == null || StripTint.Background != palette || Backdrop.Visibility == Visibility.Visible))
+            throw new InvalidOperationException("Strip acrylic not attached");
         var offset = MiniLine.TransformToVisual(Root).TransformPoint(default);
         SetHover(true);
         await Capture("minimal-actions");
         if (!StripActions.IsHitTestVisible || MiniLine.TransformToVisual(Root).TransformPoint(default) != offset)
             throw new InvalidOperationException("Strip controls moved lyrics");
-        SetHover(false);
         var start = AppWindow.Position;
+        CheckStripExit(new(start.X + AppWindow.Size.Width, start.Y + Pixels(20)));
+        await Task.Delay(250);
+        if (StripActions.IsHitTestVisible || StripActions.Opacity > .01)
+            throw new InvalidOperationException("Actions remained visible after leaving the right edge");
         dragBounds = new(start.X, start.Y, AppWindow.Size.Width, AppWindow.Size.Height);
         dragStart = new(start.X + 100, start.Y + 20);
         for (int step = 1; step <= 12; step++)
@@ -194,13 +222,22 @@ public sealed partial class MainWindow
         UpdateTiming(72000);
         await Capture("minimal-advanced");
         if (MiniLine.Text != displayed.Lines[4].Text || MiniNext.Text != displayed.Lines[5].Text ||
-            MiniBlur.Source == null || MiniLine.Opacity < .99)
+            MiniNext.Opacity < .99 || MiniLine.Opacity < .99)
             throw new InvalidOperationException("Strip failed to advance");
         SetCurrent(3, false);
         UpdateTiming(68000);
-        AppWindow.Resize(new(Pixels(360), AppWindow.Size.Height));
+        dragBounds = new(start.X, start.Y, AppWindow.Size.Width, AppWindow.Size.Height);
+        edge = verticalEdge = 1;
+        MoveStripTo(new(dragStart.X + Pixels(100), dragStart.Y + Pixels(200)));
+        await Capture("minimal-large");
+        if (AppWindow.Size.Height != Pixels(160) || MiniLine.FontSize <= 26 || MiniNext.FontSize <= 18)
+            throw new InvalidOperationException("Strip did not scale up");
+        MoveStripTo(new(dragStart.X - Pixels(900), dragStart.Y - Pixels(100)));
+        dragging = false;
+        edge = verticalEdge = 0;
         await Task.Delay(300);
-        if (MiniLine.TransformToVisual(Root).TransformPoint(default).X < 0)
+        if (AppWindow.Size.Height != Pixels(64) || MiniLine.FontSize >= 26 ||
+            MiniLine.TransformToVisual(Root).TransformPoint(default).X < 0)
             throw new InvalidOperationException("Strip clipped short lyric");
         clock.Sample(snapshot! with { SampleMs = Environment.TickCount64, PositionMs = 41000 }, seek: true);
         ScheduleCue();
@@ -217,7 +254,7 @@ public sealed partial class MainWindow
         await Task.Delay(400);
         ToggleMinimal(this, new());
         await Task.Delay(400);
-        if (Math.Abs(AppWindow.Size.Width - Pixels(360)) > 1)
+        if (Math.Abs(AppWindow.Size.Width - Pixels(360)) > 1 || AppWindow.Size.Height != Pixels(64))
             throw new InvalidOperationException("Lost strip width");
         ToggleMinimal(this, new());
         await Task.Delay(400);
@@ -361,6 +398,8 @@ public sealed partial class MainWindow
         var bitmap = new RenderTargetBitmap();
         await bitmap.RenderAsync(element ?? Root);
         var pixels = await bitmap.GetPixelsAsync();
+        if (name == "minimal" && acrylic != null && Math.Abs(pixels.ToArray()[3] - 89) > 2)
+            throw new InvalidOperationException("Album wash should be 65% transparent");
         using var buffer = new InMemoryRandomAccessStream();
         var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, buffer);
         encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied,

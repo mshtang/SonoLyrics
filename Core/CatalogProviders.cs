@@ -130,7 +130,8 @@ public sealed partial class NetEaseProvider : CatalogProvider
         Requests.Count("netease.lyric");
         var result = await Call(() => new NeteaseApi().GetLyric(id), token);
         if (result?.Code != 200) return new(Status.Unavailable, Name);
-        if (result.Nolyric || result.Uncollected) return new(Status.Missing, Name);
+        if (result.Nolyric) return new(Status.Instrumental, Name);
+        if (result.Uncollected) return new(Status.Missing, Name);
         return Parse(result.Lrc?.Lyric, LyricsRawTypes.Lrc, result.Tlyric?.Lyric);
     }
 }

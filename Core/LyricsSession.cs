@@ -65,6 +65,7 @@ public sealed partial class LyricsSession(IEnumerable<IProvider> providers, stri
     private async Task<Lyrics> LookupAsync(Track track, long epoch, CancellationToken token)
     {
         bool failed = false;
+        Lyrics? instrumental = null;
         var selected = Cache.Match(Identity(track), true);
         if (selected != null && !Compatible(track, selected, true)) selected = null;
         var order = Volatile.Read(ref sources);
@@ -93,6 +94,12 @@ public sealed partial class LyricsSession(IEnumerable<IProvider> providers, stri
                 token.ThrowIfCancellationRequested();
                 if (result.Status != Status.Unavailable) outages.TryRemove(provider.Name, out _);
                 if (result.Status == Status.Missing) continue;
+                // Keep looking for actual lyrics before accepting an instrumental flag.
+                if (result.Status == Status.Instrumental)
+                {
+                    instrumental ??= result;
+                    continue;
+                }
                 if (Valid(result)) return result;
                 outages[provider.Name] = DateTimeOffset.UtcNow.AddMinutes(1);
                 failed = true;
@@ -104,7 +111,7 @@ public sealed partial class LyricsSession(IEnumerable<IProvider> providers, stri
                 failed = true;
             }
         }
-        return new(failed ? Status.Unavailable : Status.Missing);
+        return instrumental ?? new(failed ? Status.Unavailable : Status.Missing);
     }
 
     private async Task RetryPreferredAsync(SearchProvider provider, Track track, long epoch)

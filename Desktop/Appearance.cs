@@ -47,10 +47,13 @@ public sealed partial class MainWindow
         Root.SizeChanged += (_, _) => ResizeView();
         Scroll.SizeChanged += (_, _) => DispatcherQueue.TryEnqueue(() => Center(false));
         Root.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(TrackPointer), true);
-        Root.PointerExited += (_, e) =>
+        Root.AddHandler(UIElement.PointerExitedEvent, new PointerEventHandler((_, e) =>
         {
-            if (ReferenceEquals(e.OriginalSource, Root)) SetHover(false);
-        };
+            if (e.Pointer.PointerDeviceType != PointerDeviceType.Mouse) return;
+            var p = e.GetCurrentPoint(Root).Position;
+            if (ReferenceEquals(e.OriginalSource, Root) || p.X < 0 || p.Y < 0 ||
+                p.X >= Root.ActualWidth || p.Y >= Root.ActualHeight) SetHover(false);
+        }), true);
         Root.AddHandler(UIElement.TappedEvent, new TappedEventHandler((_, e) =>
         {
             if (e.PointerDeviceType != PointerDeviceType.Mouse && (immersive || minimal) && Picker.Visibility == Visibility.Collapsed)
@@ -157,7 +160,7 @@ public sealed partial class MainWindow
             ScreenInfo.Margin = new(24 + 2 * shift, 24, 24, 24);
             ScreenSleeve.Width = ScreenSleeve.Height = Math.Max(0, Math.Min(width - 48 - 2 * shift,
                 Math.Min(width * .78, Root.ActualHeight * (solo ? .51 : .43))));
-            if (!solo || displayed?.Status is Status.Missing or Status.Unavailable) UpgradeCover();
+            if (!solo || displayed?.Status is Status.Missing or Status.Unavailable or Status.Instrumental) UpgradeCover();
             ScreenTitle.FontSize = Math.Clamp(width / 13, 24, 48);
             ScreenArtist.FontSize = ScreenAlbum.FontSize = Math.Clamp(width / 22, 16, 26);
         }

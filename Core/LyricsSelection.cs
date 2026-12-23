@@ -149,7 +149,7 @@ public sealed partial class LyricsSession
             token.ThrowIfCancellationRequested();
             return Status.Unavailable;
         }
-        if (!Valid(result)) return result.Status == Status.Missing ? Status.Missing : Status.Unavailable;
+        if (!Valid(result)) return result.Status is Status.Missing or Status.Instrumental ? Status.Missing : Status.Unavailable;
         Track? song;
         lock (gate)
         {

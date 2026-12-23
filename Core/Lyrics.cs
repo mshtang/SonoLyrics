@@ -7,7 +7,7 @@ namespace SonoLyrics;
 
 public record Syllable(int StartMs, int Offset, int Length);
 public record Line(int StartMs, string Text, string? Translation = null, Syllable[]? Syllables = null, int? EndMs = null);
-public enum Status { Missing, Unavailable, Plain, Synced }
+public enum Status { Missing, Unavailable, Plain, Synced, Instrumental }
 public record Lyrics(Status Status, string Source = "", Line[]? Lines = null, string? Text = null,
     string? Match = null);
 
@@ -26,17 +26,17 @@ public sealed class LrcLib : SearchProvider
 
     public override async Task<Candidate[]> SearchAsync(string query, Track? track, CancellationToken token)
     {
-        if (track == null) return await Request("q=" + Uri.EscapeDataString(query), token);
+        if (track == null) return await Request("q=" + Uri.EscapeDataString(query), null, token);
         var filters = $"track_name={Uri.EscapeDataString(track.Title)}&artist_name={Uri.EscapeDataString(track.Artist)}";
         if (!string.IsNullOrWhiteSpace(track.Album))
         {
-            var precise = await Request(filters + "&album_name=" + Uri.EscapeDataString(track.Album), token);
+            var precise = await Request(filters + "&album_name=" + Uri.EscapeDataString(track.Album), track, token);
             if (Matcher.Rank(track, precise).Length > 0) return precise;
         }
-        return await Request(filters, token);
+        return await Request(filters, track, token);
     }
 
-    private async Task<Candidate[]> Request(string query, CancellationToken token)
+    private async Task<Candidate[]> Request(string query, Track? track, CancellationToken token)
     {
         Requests.Count("lrclib.search");
         using var request = new HttpRequestMessage(HttpMethod.Get, "search?" + query);
@@ -44,25 +44,31 @@ public sealed class LrcLib : SearchProvider
         using var response = await Client.SendAsync(request, token);
         response.EnsureSuccessStatusCode();
         var results = await response.Content.ReadFromJsonAsync<List<SearchResultItem>>(token);
-        return Candidates(results ?? throw new InvalidDataException()).ToArray();
+        return Candidates(results ?? throw new InvalidDataException(), track);
     }
 
-    private IEnumerable<Candidate> Candidates(IEnumerable<SearchResultItem> items)
+    private Candidate[] Candidates(IEnumerable<SearchResultItem> items, Track? track)
     {
+        List<Candidate> lyrics = [], instrumental = [];
         foreach (var item in items)
         {
             if (item?.TrackName is null || item.ArtistName is null) continue;
             bool timed = !string.IsNullOrWhiteSpace(item.SyncedLyrics);
-            if (!timed && string.IsNullOrWhiteSpace(item.PlainLyrics)) continue;
+            if (!timed && string.IsNullOrWhiteSpace(item.PlainLyrics) && item.Instrumental != true) continue;
             var song = new Track(item.TrackName, item.ArtistName, item.AlbumName ?? "",
                 item.Duration > 0 ? (int)(item.Duration * 1000) : null);
-            yield return new(Name, item.Id.ToString(), song, _ => Task.FromResult(Parse(item)), Timed: timed);
+            var options = !timed && string.IsNullOrWhiteSpace(item.PlainLyrics) ? instrumental : lyrics;
+            options.Add(new(Name, item.Id.ToString(), song, _ => Task.FromResult(Parse(item)), Timed: timed));
         }
+        // Never offer empty versions for manual selection or alongside matched lyrics.
+        if (track == null || instrumental.Count == 0 || Matcher.Rank(track, lyrics).Length > 0)
+            return lyrics.ToArray();
+        return Matcher.Rank(track, instrumental).Take(1).ToArray();
     }
 
     internal Lyrics Match(Track track, IEnumerable<SearchResultItem> items)
     {
-        var hit = Matcher.Rank(track, Candidates(items)).FirstOrDefault();
+        var hit = Matcher.Rank(track, Candidates(items, track)).FirstOrDefault();
         return hit == null ? new(Status.Missing, Name) : hit.Load(default).GetAwaiter().GetResult();
     }
 
@@ -76,6 +82,7 @@ public sealed class LrcLib : SearchProvider
                 .Select(g => Combine(g.Key, g.Select(l => l.Text).Distinct().ToArray())).ToArray();
             if (lines?.Length > 0) return new(Status.Synced, Name, lines, Match: "Catalog selection");
         }
+        if (item.Instrumental == true && string.IsNullOrWhiteSpace(item.PlainLyrics)) return new(Status.Instrumental, Name);
         return string.IsNullOrWhiteSpace(item.PlainLyrics) ? new(Status.Missing, Name) :
             new(Status.Plain, Name, Text: item.PlainLyrics, Match: "Catalog selection");
     }

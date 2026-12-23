@@ -141,6 +141,7 @@
    <TextBlock Grid.Row="1" Grid.Column="2" x:Name="Duration" FontSize="12" Opacity=".8"/>
   </Grid>
   <Grid x:Name="Strip" Grid.Row="3" Visibility="Collapsed" Background="Transparent">
+   <Grid x:Name="StripTint" Opacity=".35" IsHitTestVisible="False"/>
    <Canvas x:Name="MiniCanvas" Margin="18,0" IsHitTestVisible="False">
     <Canvas.Clip><RectangleGeometry x:Name="MiniClip"/></Canvas.Clip>
     <TextBlock x:Name="MiniOld" FontWeight="SemiBold" Foreground="White" Opacity="0">
@@ -148,38 +149,51 @@
     </TextBlock>
     <Grid x:Name="MiniCurrent" RenderTransformOrigin=".5,.5">
      <Grid.RenderTransform><CompositeTransform x:Name="MiniRise"/></Grid.RenderTransform>
-     <Image x:Name="RisingBlur" Stretch="Fill" Opacity="0"/>
-     <TextBlock x:Name="MiniLine" FontWeight="SemiBold" Foreground="White">
-      <TextBlock.RenderTransform><TranslateTransform x:Name="MiniShift"/></TextBlock.RenderTransform>
-     </TextBlock>
+     <Grid>
+      <Grid.RenderTransform><TranslateTransform x:Name="MiniShift"/></Grid.RenderTransform>
+      <Grid x:Name="LineShadow"/>
+      <TextBlock x:Name="MiniLine" FontWeight="SemiBold" Foreground="White"/>
+     </Grid>
     </Grid>
     <Grid x:Name="MiniPreview" Opacity=".68">
      <Grid.RenderTransform><TranslateTransform x:Name="PreviewShift"/></Grid.RenderTransform>
+     <Grid x:Name="NextShadow"/>
      <TextBlock x:Name="MiniNext" Foreground="White" FontSize="18" TextTrimming="CharacterEllipsis"/>
-     <Image x:Name="MiniBlur" Stretch="Fill"/>
     </Grid>
    </Canvas>
    <Grid x:Name="Grip" Background="Transparent" PointerPressed="BeginDrag" PointerMoved="MoveStrip"
          PointerReleased="EndDrag" PointerCanceled="EndDrag" PointerCaptureLost="EndDrag" DoubleTapped="RestoreStrip"/>
-   <StackPanel x:Name="StripActions" Orientation="Horizontal" Spacing="6" Margin="0,0,12,0"
-               HorizontalAlignment="Right" VerticalAlignment="Center" Opacity="0" IsHitTestVisible="False">
+   <StackPanel x:Name="StripHint" Orientation="Horizontal" Spacing="8" Visibility="Collapsed"
+               HorizontalAlignment="Center" VerticalAlignment="Top">
+    <TextBlock x:Name="StripStatus" VerticalAlignment="Center" Foreground="White" Opacity=".9"/>
+    <Button x:Name="StripSearch" Click="SearchFromStrip" Padding="4,1" Background="Transparent"
+            BorderThickness="0" Foreground="#8EF4FF" AutomationProperties.Name="手动搜索歌词">
+     <StackPanel Orientation="Horizontal" Spacing="5">
+      <FontIcon Glyph="&#xE721;" FontSize="14"/>
+      <TextBlock x:Name="SearchLabel" Text="手动搜索"/>
+     </StackPanel>
+    </Button>
+   </StackPanel>
+   <StackPanel x:Name="StripActions" Orientation="Horizontal" Spacing="2" Margin="0,8,8,0"
+               HorizontalAlignment="Right" VerticalAlignment="Top" Opacity="0" IsHitTestVisible="False">
     <StackPanel.OpacityTransition><ScalarTransition Duration="0:0:0.15"/></StackPanel.OpacityTransition>
     <StackPanel.Resources>
      <Style TargetType="Button">
-      <Setter Property="Width" Value="44"/>
-      <Setter Property="Height" Value="44"/>
+      <Setter Property="Width" Value="40"/>
+      <Setter Property="Height" Value="28"/>
       <Setter Property="Padding" Value="0"/>
-      <Setter Property="CornerRadius" Value="22"/>
-      <Setter Property="Background" Value="#F31A2330"/>
-      <Setter Property="BorderBrush" Value="#48FFFFFF"/>
+      <Setter Property="CornerRadius" Value="5"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Foreground" Value="White"/>
      </Style>
     </StackPanel.Resources>
     <Button x:Name="RestoreButton" Click="ToggleMinimal" ToolTipService.ToolTip="返回普通模式 (F8)" AutomationProperties.Name="返回普通模式">
-     <FontIcon Glyph="&#xE923;" FontSize="16"/>
+     <FontIcon Glyph="&#xE923;" FontSize="14"/>
     </Button>
     <Button x:Name="QuitButton" Click="CloseApp" ToolTipService.ToolTip="退出 SonoLyrics" AutomationProperties.Name="退出 SonoLyrics">
      <Button.Resources><SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#D13438"/></Button.Resources>
-     <FontIcon Glyph="&#xE8BB;" FontSize="16"/>
+     <FontIcon Glyph="&#xE8BB;" FontSize="14"/>
     </Button>
    </StackPanel>
   </Grid>

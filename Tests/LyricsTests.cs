@@ -23,6 +23,12 @@ public class LyricsTests
             Song with { DurationMs = 180000 } })
             Assert.Equal(Status.Missing, provider.Match(other, [item]).Status);
         Assert.Equal(Status.Missing, provider.Match(Song, []).Status);
+        item.SyncedLyrics = item.PlainLyrics = "";
+        item.Instrumental = true;
+        Assert.Equal(Status.Instrumental, provider.Match(Song, [item]).Status);
+        SearchResultItem sung = new() { TrackName = "月", ArtistName = "甲", AlbumName = "春",
+            Duration = 200, PlainLyrics = "月光" };
+        Assert.Equal(Status.Plain, provider.Match(Song, [item, sung]).Status);
     }
 
     sealed class Provider(Func<Track, Task<Lyrics>> find, bool cache = false) : IProvider
