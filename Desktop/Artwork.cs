@@ -52,8 +52,7 @@ public sealed partial class MainWindow
         }
         finally { if (loadingArt == request) loadingArt = null; }
         palette = null;
-        UpdateStripTint();
-        Tint.Opacity = 0;
+        ApplyPalette();
         OldCover.Source = OldLargeCover.Source = Cover.Source = LargeCover.Source = null;
     }
 
@@ -116,6 +115,7 @@ public sealed partial class MainWindow
 
     private void ApplyPalette()
     {
+        UpdateFlowColors();
         UpdateStripTint();
         if (!style.Colors || palette == null) { Tint.Opacity = 0; return; }
         var previous = Tint.Children.OfType<Grid>().FirstOrDefault()?.Background;

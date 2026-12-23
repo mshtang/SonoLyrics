@@ -112,6 +112,7 @@ public sealed partial class MainWindow
 
     private void ModeChanged()
     {
+        UpdateBackgroundMotion();
         UpdateKeepAwake();
         stripLayout = null;
         hovering = false;

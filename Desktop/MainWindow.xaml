@@ -24,6 +24,7 @@
    <Grid x:Name="Tint" Opacity="0">
     <Grid.OpacityTransition><ScalarTransition Duration="0:0:0.65"/></Grid.OpacityTransition>
    </Grid>
+   <Grid x:Name="Flow"/>
    <Grid x:Name="Shade" Background="Black" Opacity="0">
     <Grid.OpacityTransition><ScalarTransition Duration="0:0:0.4"/></Grid.OpacityTransition>
    </Grid>

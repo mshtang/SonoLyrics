@@ -50,7 +50,11 @@ public sealed partial class MainWindow : Window
         normalBackground = Root.Background;
         MiniLine.Loaded += (_, _) => AddTextShadow(LineShadow, MiniLine);
         MiniNext.Loaded += (_, _) => AddTextShadow(NextShadow, MiniNext);
-        Closed += (_, _) => acrylic?.Dispose();
+        Closed += (_, _) =>
+        {
+            StopBackgroundMotion();
+            acrylic?.Dispose();
+        };
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "SonoLyrics.ico"));
         Directory.CreateDirectory(Folder);
         var dispatcher = DispatcherQueue;

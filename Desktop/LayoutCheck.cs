@@ -57,6 +57,18 @@ public sealed partial class MainWindow
         ToggleFocusMode(this, new());
         await Task.Delay(350);
         await Capture("immersive");
+        CheckBackgroundMotion(true);
+        var firstFrame = await BackgroundFrame();
+        await Task.Delay(1500);
+        var secondFrame = await BackgroundFrame();
+        if (firstFrame.SequenceEqual(secondFrame))
+            throw new InvalidOperationException("Immersive background did not move");
+        style = style with { Colors = false };
+        ApplyPalette();
+        await Task.Delay(1100);
+        await Capture("immersive-default");
+        style = style with { Colors = true };
+        ApplyPalette();
         RevealByTouch();
         if (!ExitFocus.IsHitTestVisible || browsing || touchUntil - Environment.TickCount64 < 4900)
             throw new InvalidOperationException("Touch reveal interrupted playback or timing");
@@ -64,11 +76,13 @@ public sealed partial class MainWindow
         UpdateChrome();
         if (ExitFocus.IsHitTestVisible) throw new InvalidOperationException("Touch reveal did not expire");
         ToggleFocusMode(this, new());
+        CheckBackgroundMotion(false);
         clock.Sample(snapshot with { State = Transport.Paused, SampleMs = Environment.TickCount64 }, seek: true);
         ScheduleCue();
         ToggleScreen(this, new());
         await Task.Delay(450);
         await Capture("fullscreen");
+        CheckBackgroundMotion(true);
         double width = Root.ActualWidth;
         var current = rows[highlighted].Group;
         var point = current.TransformToVisual(Root).TransformPoint(default);
@@ -82,6 +96,7 @@ public sealed partial class MainWindow
         ToggleScreen(this, new());
         await Task.Delay(450);
         if (!presenter.IsAlwaysOnTop || immersive) throw new InvalidOperationException("Presenter restore failed");
+        CheckBackgroundMotion(false);
         await CheckStrip();
         ToggleFocusMode(this, new());
         ToggleScreen(this, new());
@@ -89,6 +104,7 @@ public sealed partial class MainWindow
         ExitFocusClick(this, new());
         await Task.Delay(350);
         if (mode != DisplayMode.Immersive) throw new InvalidOperationException("Lost prior mode");
+        CheckBackgroundMotion(true);
         ToggleFocusMode(this, new());
         var song = new Track("海边的信 (Live)", "示例歌手", "海岸音乐会", 192000);
         snapshot = snapshot with { Track = song };
@@ -157,6 +173,7 @@ public sealed partial class MainWindow
         ToggleScreen(this, new());
         await Task.Delay(450);
         await Capture("fullscreen-missing");
+        CheckBackgroundMotion(true);
         if (Stage.Visibility == Microsoft.UI.Xaml.Visibility.Visible ||
             Microsoft.UI.Xaml.Controls.Grid.GetColumnSpan(ScreenInfo) != 2 ||
             Math.Abs(ScreenSleeve.TransformToVisual(Root).TransformPoint(default).X +
@@ -174,6 +191,20 @@ public sealed partial class MainWindow
         await Capture("offline");
         await CheckCueTimer();
         Close();
+    }
+
+    private async Task<byte[]> BackgroundFrame()
+    {
+        var bitmap = new RenderTargetBitmap();
+        await bitmap.RenderAsync(Backdrop, 64, 64);
+        return (await bitmap.GetPixelsAsync()).ToArray();
+    }
+
+    private void CheckBackgroundMotion(bool enabled)
+    {
+        var visual = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementChildVisual(Flow);
+        if ((visual != null) != enabled || flowBrushes.Count != (enabled ? 3 : 0))
+            throw new InvalidOperationException($"Unexpected background in {mode}");
     }
 
     private void CheckStripBorders()
@@ -203,6 +234,7 @@ public sealed partial class MainWindow
         await Task.Delay(500);
         CheckStripBorders();
         await Capture("minimal");
+        CheckBackgroundMotion(false);
         if (!AppWindow.ClientSize.Equals(AppWindow.Size))
             throw new InvalidOperationException("Strip still has a non-client frame");
         if (MiniNext.Text != displayed!.Lines![4].Text || MiniNext.Opacity < .99 ||
