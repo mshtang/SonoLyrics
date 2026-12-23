@@ -58,6 +58,7 @@ public sealed partial class LyricsSession
         string? exclude = null;
         if (cached != null && cached.Source == provider.Name && Compatible(track, cached, selected != null))
         {
+            MatchLog.Step("cached-match", new { cached.Id, manual = selected != null });
             var known = await FromBindingAsync(provider, cached, epoch, token);
             if (known.Status != Status.Missing) return known;
             if (selected != null)
@@ -68,12 +69,18 @@ public sealed partial class LyricsSession
             exclude = cached.Id;
             Cache.Remove(Bucket.Matches, key, epoch);
         }
-        if (provider.CacheAllowed && Cache.Miss(key)) return new(Status.Missing, provider.Name);
+        if (provider.CacheAllowed && Cache.Miss(key))
+        {
+            MatchLog.Step("cached-match-miss");
+            return new(Status.Missing, provider.Name);
+        }
         var ranked = await TimedAsync(ct => provider is NetEaseProvider net
             ? net.RankCachedAsync(track, Cache, epoch, ct) : provider.RankedAsync(track, ct), token);
         if (ranked.Length == 0 && provider.CacheAllowed && provider is not NetEaseProvider)
             Cache.SaveMiss(key, 12, epoch);
+        int before = ranked.Length;
         ranked = ranked.Where(c => c.Id != exclude && (!provider.CacheAllowed || !Cache.Miss("body|" + c.Source + "|" + c.Id))).ToArray();
+        if (before != ranked.Length) MatchLog.Step("excluded-missing-lyrics", before - ranked.Length);
         if (ranked.Length == 0) return new(Status.Missing, provider.Name);
         var best = ranked[0];
         bool confirmed = false;
@@ -99,6 +106,7 @@ public sealed partial class LyricsSession
             }
         }
         token.ThrowIfCancellationRequested();
+        MatchLog.Step("load-lyrics", new { best.Id, best.Score, confirmed, song = MatchLog.Song(best.Song) });
         var result = await LoadOnceAsync(best.Source, best.Id, best.Load, token);
         token.ThrowIfCancellationRequested();
         result = result with { Match = $"{best.Id} · {best.Score}/100", Recording = best.Song };
@@ -119,14 +127,18 @@ public sealed partial class LyricsSession
 
         async Task<Candidate[]?> SearchOne(SearchProvider source)
         {
+            using var log = new MatchLog(cachePath, source.Name, playing, "manual-search");
             try
             {
-                return await TimedAsync(ct => searches.RunAsync($"{ticket}|{source.Name}|{query}",
+                var hits = await TimedAsync(ct => searches.RunAsync($"{ticket}|{source.Name}|{query}",
                     shared => source.SearchAsync(query, null, shared), ct), token);
+                if (hits.Length == 0 && !token.IsCancellationRequested) log.Fail("empty");
+                return hits;
             }
-            catch (Exception)
+            catch (Exception error)
             {
                 token.ThrowIfCancellationRequested();
+                log.Fail("exception", error);
                 return null;
             }
         }
@@ -142,14 +154,21 @@ public sealed partial class LyricsSession
     {
         if (Revision != results.Revision || !results.Items.Contains(selected)) return Status.Missing;
         var epoch = Cache.Generation;
+        using var log = new MatchLog(cachePath, selected.Source, playing, "manual-load");
+        MatchLog.Step("load-lyrics", new { selected.Id, song = MatchLog.Song(selected.Song) });
         Lyrics result;
         try { result = await LoadOnceAsync(selected.Source, selected.Id, selected.Load, token); }
-        catch (Exception)
+        catch (Exception error)
         {
             token.ThrowIfCancellationRequested();
+            log.Fail("exception", error);
             return Status.Unavailable;
         }
-        if (!Valid(result)) return result.Status is Status.Missing or Status.Instrumental ? Status.Missing : Status.Unavailable;
+        if (!Valid(result))
+        {
+            if (!token.IsCancellationRequested && result.Status != Status.Instrumental) log.Fail(result.Status.ToString());
+            return result.Status is Status.Missing or Status.Instrumental ? Status.Missing : Status.Unavailable;
+        }
         Track? song;
         lock (gate)
         {

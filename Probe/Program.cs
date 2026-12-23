@@ -10,7 +10,8 @@ try
         foreach (var (song, expected) in new (Track, string)[] {
             (new("The Key", "JJ Lin", "From M.E. To Myself", 207000), "40147554"),
             (new("全世界失眠", "Eason Chan", "反正是我 (國)", 249000), "67381"),
-            (new("空港曲", "Song Dongye", "空港曲 - Single", 300000), "473441409") })
+            (new("空港曲", "Song Dongye", "空港曲 - Single", 300000), "473441409"),
+            (new("爱不单行", "Ye Xuanqing", "爱不单行 - Single", 237000), "1990676893") })
         {
             Console.WriteLine(song.Title);
             failures += await CheckCacheAsync(song, false, expected);
@@ -196,6 +197,7 @@ static async Task<int> CheckCacheAsync(Track song, bool testEviction, string? ex
                         "40147554" => ("关键词", "林俊杰"),
                         "67381" => ("全世界失眠", "陈奕迅"),
                         "473441409" => ("空港曲", "宋冬野"),
+                        "1990676893" => ("爱不单行", "叶炫清"),
                         _ => throw new InvalidOperationException()
                     })) return 1;
             }

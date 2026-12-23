@@ -20,6 +20,63 @@ public class AppleTrackTests
     }
 
     [Fact]
+    public async Task RescoresOriginalHitsBeforeLocalizedSearchAndRejectsBackingTrack()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            Track source = new("爱不单行", "Ye Xuanqing", "爱不单行 - Single", 237000);
+            Track localized = source with { Artist = "叶炫清" };
+            var cache = new LyricsCache(folder.FullName);
+            cache.SaveMiss(NetEaseProvider.QueryKey(source).Replace("query:3:", "query:2:"), 12, 0);
+            cache.SaveMiss(NetEaseProvider.QueryKey(localized), 12, 0);
+            List<string> requests = [];
+            using var client = new HttpClient(new Stub(uri =>
+            {
+                if (uri.Host == "itunes.apple.com")
+                {
+                    requests.Add("itunes");
+                    return new() { Content = JsonContent.Create(new { results = new[] {
+                        new { trackId = 1873260709, trackName = "愛不單行", artistName = "葉炫清",
+                            collectionName = "愛不單行 - Single", trackTimeMillis = 237656 }
+                    } }) };
+                }
+                requests.Add(Uri.UnescapeDataString(uri.Query.Split('&')[0][3..]));
+                var songs = new[] { "爱不单行 (伴奏)", "爱不单行" }.Select((name, i) =>
+                    new { id = 1990676894 - i, name, artists = new[] { new { name = "叶炫清" } },
+                        album = new { name = "爱不单行" }, duration = 237656 });
+                return new() { Content = JsonContent.Create(new { code = 200, result = new { songs } }) };
+            }));
+            var provider = new NetEaseProvider(client);
+            for (int i = 0; i < 2; i++)
+            {
+                var hit = Assert.Single(await provider.RankCachedAsync(source, cache, 0, default));
+                Assert.Equal("1990676893", hit.Id);
+                Assert.Equal(100, hit.Score);
+            }
+            Assert.Equal(["爱不单行 Ye Xuanqing", "itunes", "爱不单行 Ye Xuanqing"], requests);
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
+    public async Task SingleAlbumDoesNotRepeatTitleOrExpandSpellingVariants()
+    {
+        List<string> requests = [];
+        using var client = new HttpClient(new Stub(uri =>
+        {
+            var query = Uri.UnescapeDataString(uri.Query.Split('&')[0][3..]);
+            requests.Add(query);
+            var songs = new[] { "想象", "想像 (Live)" }
+                .Select((name, i) => new { id = i + 1, name, artists = new[] { new { name = "歌手" } }, duration = 180000 });
+            return new() { Content = JsonContent.Create(new { code = 200, result = new { songs } }) };
+        }));
+        var hits = await new NetEaseProvider(client).RankedAsync(new("想像", "歌手", "想像 - Single", 180000), default);
+        Assert.Empty(hits);
+        Assert.Equal(["想像 歌手", "想像"], requests);
+    }
+
+    [Fact]
     public async Task MissingIdUsesAlbumAndReusesSimplifiedSearchMetadata()
     {
         var folder = Directory.CreateTempSubdirectory();
@@ -54,7 +111,7 @@ public class AppleTrackTests
                 Assert.True(hits[0].Score - hits[1].Score > Matcher.CloseGap);
                 Assert.Equal("applemusic:542592490", cache.Title(source.Key)?.Song.StableId);
             }
-            Assert.Equal(["全世界失眠 Eason Chan", "hk", "全世界失眠 陈奕迅", "全世界失眠 陈奕迅"], requests);
+            Assert.Equal(["全世界失眠 Eason Chan", "hk", "全世界失眠 陈奕迅"], requests);
         }
         finally { folder.Delete(true); }
     }
@@ -183,7 +240,7 @@ public class AppleTrackTests
             Track source = new("都挺好 (Live)", "Sean Tang", "这!就是原创 第九期 (Live)", 279000, "applemusic:1681570090");
             Track local = source with { Artist = "唐汉霄", StableId = null };
             cache.SaveTitle(source.Key, new("cn", local), 0);
-            cache.SaveMiss(NetEaseProvider.QueryKey(local).Replace("query:2:", "query:1:"), 12, 0);
+            cache.SaveMiss(NetEaseProvider.QueryKey(local).Replace("query:3:", "query:2:"), 12, 0);
             List<string> queries = [];
             using var client = new HttpClient(new Stub(uri =>
             {

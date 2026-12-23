@@ -37,7 +37,7 @@ public sealed partial class NetEaseProvider
         RankCachedAsync(track, null, 0, token);
 
     internal static string QueryKey(Track song) =>
-        "query:2:" + Matcher.Simplify($"{song.Title} {song.Artist}".Trim()).ToUpperInvariant() + "|" + song.Album + "|" + song.DurationMs;
+        "query:3:" + Matcher.Simplify($"{song.Title} {song.Artist}".Trim()).ToUpperInvariant() + "|" + song.Album + "|" + song.DurationMs;
 
     private static IEnumerable<string> Queries(Track song)
     {
@@ -47,7 +47,8 @@ public sealed partial class NetEaseProvider
         static string BaseName(string name) => Regex.Replace(name,
             @"\s*[(（](?:live|现场|現場|acoustic|remix|remaster(?:ed)?)[)）]\s*$", "", RegexOptions.IgnoreCase).Trim();
         string title = BaseName(song.Title), album = BaseName(song.Album);
-        if (title.Length > 0 && album.Length > 0 && title != album) yield return $"{title} {album}";
+        if (title.Length > 0 && album.Length > 0 && Matcher.Key(title) != Matcher.AlbumKey(album))
+            yield return $"{title} {album}";
     }
 
     internal async Task<Candidate[]> RankCachedAsync(Track original, LyricsCache? cache, long epoch, CancellationToken token)
@@ -55,17 +56,44 @@ public sealed partial class NetEaseProvider
         long id = 0;
         bool apple = original.StableId?.StartsWith(AppleTrack.Prefix, StringComparison.Ordinal) == true &&
             long.TryParse(original.StableId.AsSpan(AppleTrack.Prefix.Length), out id) && id > 0;
-        var responses = new Dictionary<string, Candidate[]>(StringComparer.OrdinalIgnoreCase);
+        // A query is fetched once. Each target only scores candidates it hasn't seen yet.
+        var fetched = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var pool = new List<Candidate>();
+        var evaluated = new Dictionary<Track, int>();
+        Candidate[] RankNew(Track target)
+        {
+            int start = evaluated.GetValueOrDefault(target);
+            evaluated[target] = pool.Count;
+            return Matcher.Rank(target, pool.Skip(start));
+        }
+
+        Track? localized = null;
         async Task<Candidate[]> SearchOnce(Track song, bool primaryOnly = false)
         {
+            if (string.IsNullOrWhiteSpace(song.Title)) { MatchLog.Step("empty-title"); return []; }
+            if (pool.Count > evaluated.GetValueOrDefault(song))
+            {
+                MatchLog.Step("rerank", MatchLog.Song(song));
+                var previous = RankNew(song);
+                if (previous.Length > 0) return previous;
+            }
             var key = QueryKey(song);
-            if (string.IsNullOrWhiteSpace(song.Title) || cache?.Miss(key) == true) return [];
-            foreach (var query in Queries(song).Select(Matcher.Simplify).Distinct(StringComparer.OrdinalIgnoreCase))
+            if (cache?.Miss(key) == true) { MatchLog.Step("cached-query-miss", MatchLog.Song(song)); return []; }
+            foreach (var query in Queries(song).Select(Matcher.Simplify))
             {
                 token.ThrowIfCancellationRequested();
-                if (!responses.TryGetValue(query, out var hits))
-                    responses[query] = hits = await SearchCatalogAsync(query, token);
-                var ranked = Matcher.Rank(song, hits);
+                if (fetched.Contains(query)) continue;
+                MatchLog.Step("search", query);
+                pool.AddRange(await SearchCatalogAsync(query, token));
+                fetched.Add(query);
+                // With warm iTunes metadata the original query can still be the only one
+                // that returns the right recording. Try both identities on its results.
+                if (song == original && localized != null && localized != original)
+                {
+                    var translated = RankNew(localized);
+                    if (translated.Length > 0) return translated;
+                }
+                var ranked = RankNew(song);
                 if (primaryOnly || ranked.Length > 0) return ranked;
             }
             cache?.SaveMiss(key, 12, epoch);
@@ -73,33 +101,30 @@ public sealed partial class NetEaseProvider
         }
 
         var known = cache?.Title(original.Key)?.Song;
+        if (known != null) MatchLog.Step("cached-metadata", MatchLog.Song(known));
         bool title = Chinese(original.Title), artist = Chinese(original.Artist);
-        if (known == null && title && artist) return await SearchOnce(original);
+        bool canSearch = string.IsNullOrWhiteSpace(original.StableId) && original.DurationMs > 0 &&
+            !string.IsNullOrWhiteSpace(original.Title) && !string.IsNullOrWhiteSpace(original.Artist);
+        if (known == null && (title && artist || !apple && !canSearch)) return await SearchOnce(original);
         Candidate[] first = [];
-        if (!apple && known == null)
-        {
-            if (!string.IsNullOrWhiteSpace(original.StableId) || string.IsNullOrWhiteSpace(original.Title) ||
-                string.IsNullOrWhiteSpace(original.Artist) || original.DurationMs is not > 0)
-                return await SearchOnce(original);
-            // Defer broader title/album queries until after localization to stay within the provider timeout.
-            first = await SearchOnce(original, primaryOnly: true);
-            if (first.Length > 0) return first;
-        }
-        else if (known == null && !title && !artist && !Chinese(original.Album))
+        if (known == null && (!apple || !title && !artist && !Chinese(original.Album)))
         {
             try { first = await SearchOnce(original, primaryOnly: true); }
-            catch (Exception e) when (e is HttpRequestException or System.Text.Json.JsonException) { }
-            if (first.FirstOrDefault()?.Score >= 88) return first;
+            catch (Exception e) when (apple && e is (HttpRequestException or System.Text.Json.JsonException))
+            { MatchLog.Step("search-error", MatchLog.Error(e)); }
+            if (first.Length > 0 && (!apple || first[0].Score >= 88)) return first;
         }
         var local = known ?? await LocalizedAsync(original, id, cache, epoch, token);
         if (local?.DurationMs is int duration && (original.DurationMs == null || Math.Abs((long)duration - original.DurationMs.Value) <= 5000))
         {
             try
             {
-                var hits = await SearchOnce(local with { DurationMs = original.DurationMs ?? local.DurationMs });
+                localized = local with { DurationMs = original.DurationMs ?? local.DurationMs };
+                var hits = await SearchOnce(localized);
                 if (hits.Length > 0) return hits;
             }
-            catch (Exception e) when (e is HttpRequestException or System.Text.Json.JsonException) { }
+            catch (Exception e) when (e is HttpRequestException or System.Text.Json.JsonException)
+            { MatchLog.Step("localized-search-error", MatchLog.Error(e)); }
         }
         return first.Length > 0 ? first : await SearchOnce(original);
     }
@@ -120,17 +145,14 @@ public sealed partial class NetEaseProvider
 
     private static Track? SelectRecording(Track original, Recording[] items, bool simplify)
     {
-        static string Version(string name) => Regex.Match(Matcher.Simplify(name),
-            @"\b(live|acoustic|remix|remaster(?:ed)?|instrumental|karaoke|piano|cover|demo)\b|现场|伴奏|纯音乐|翻唱|重制",
-            RegexOptions.IgnoreCase).Value.ToLowerInvariant();
         var title = Matcher.Key(original.Title);
         var artist = Matcher.Key(original.Artist);
         var album = Matcher.AlbumKey(original.Album);
-        var version = Version(original.Title);
+        var version = Matcher.Version(original.Title);
         var choices = new List<(Track Song, int Score, int Delta)>();
         foreach (var item in items)
         {
-            if (item == null || LocalTrack(item, simplify) is not { } song || Version(song.Title) != version) continue;
+            if (item == null || LocalTrack(item, simplify) is not { } song || Matcher.Version(song.Title) != version) continue;
             int delta = Math.Abs(original.DurationMs!.Value - song.DurationMs!.Value);
             bool sameTitle = title == Matcher.Key(song.Title), sameArtist = artist == Matcher.Key(song.Artist);
             bool sameAlbum = album.Length > 0 && album == Matcher.AlbumKey(song.Album);
@@ -167,7 +189,8 @@ public sealed partial class NetEaseProvider
         {
             token.ThrowIfCancellationRequested();
             var miss = $"{original.Key}|{country}";
-            if (cache?.Miss(miss) == true) continue;
+            if (cache?.Miss(miss) == true) { MatchLog.Step("itunes-cached-miss", country); continue; }
+            MatchLog.Step("itunes", new { country, method = search ? "search" : "lookup" });
             using var region = CancellationTokenSource.CreateLinkedTokenSource(token);
             region.CancelAfter(1000);
             Lookup? lookup;
@@ -180,11 +203,13 @@ public sealed partial class NetEaseProvider
             catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or OperationCanceledException)
             {
                 token.ThrowIfCancellationRequested();
+                MatchLog.Step("itunes-error", MatchLog.Error(ex));
                 continue;
             }
-            if (lookup?.Results is not { } items) continue;
+            if (lookup?.Results is not { } items) { MatchLog.Step("itunes-invalid-response"); continue; }
             var target = search ? SelectRecording(original, items, simplify) :
                 items.FirstOrDefault(r => r?.TrackId == id) is { } item ? LocalTrack(item, simplify) : null;
+            MatchLog.Step("itunes-results", new { count = items.Length, candidate = target == null ? null : MatchLog.Song(target) });
             if (target == null || (display is { } language
                 ? !OriginalCredits.UsesScript(target, language, japaneseCatalog: true)
                 : !Chinese(target.Title + target.Artist) ||
@@ -193,7 +218,8 @@ public sealed partial class NetEaseProvider
                 if (search || items.Length == 0 || target != null) cache?.SaveMiss(miss, search ? 12 : 168, epoch);
                 continue;
             }
-            if (original.DurationMs is int ms && Math.Abs((long)ms - target.DurationMs!.Value) > 5000) continue;
+            if (original.DurationMs is int ms && Math.Abs((long)ms - target.DurationMs!.Value) > 5000)
+            { MatchLog.Step("itunes-duration-mismatch"); continue; }
             token.ThrowIfCancellationRequested();
             cache?.SaveTitle(key, new(country, target), epoch);
             return target;

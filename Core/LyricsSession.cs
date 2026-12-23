@@ -86,6 +86,7 @@ public sealed partial class LyricsSession(IEnumerable<IProvider> providers, stri
         foreach (var provider in order.OrderByDescending(p => p.Name == selected?.Source))
         {
             token.ThrowIfCancellationRequested();
+            using var log = new MatchLog(cachePath, provider.Name, track);
             try
             {
                 var result = provider is SearchProvider catalog
@@ -93,7 +94,7 @@ public sealed partial class LyricsSession(IEnumerable<IProvider> providers, stri
                     : await SimpleAsync(provider, track, epoch, token);
                 token.ThrowIfCancellationRequested();
                 if (result.Status != Status.Unavailable) outages.TryRemove(provider.Name, out _);
-                if (result.Status == Status.Missing) continue;
+                if (result.Status == Status.Missing) { log.Fail("missing"); continue; }
                 // Keep looking for actual lyrics before accepting an instrumental flag.
                 if (result.Status == Status.Instrumental)
                 {
@@ -101,12 +102,14 @@ public sealed partial class LyricsSession(IEnumerable<IProvider> providers, stri
                     continue;
                 }
                 if (Valid(result)) return result;
+                log.Fail(result.Status == Status.Unavailable ? "unavailable" : "invalid-lyrics");
                 outages[provider.Name] = DateTimeOffset.UtcNow.AddMinutes(1);
                 failed = true;
             }
-            catch (Exception)
+            catch (Exception error)
             {
                 token.ThrowIfCancellationRequested();
+                log.Fail("exception", error);
                 outages[provider.Name] = DateTimeOffset.UtcNow.AddMinutes(1);
                 failed = true;
             }

@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.RegularExpressions;
 
 namespace SonoLyrics;
 
@@ -18,11 +17,9 @@ public sealed partial class LyricsSession
     private static bool Compatible(Track current, Binding saved, bool manual)
     {
         if (!manual && saved.Rules != 1) return false;
-        static string Version(string name) => Regex.Match(name,
-            @"\b(live|acoustic|remix|remaster(?:ed)?)\b|现场|現場|重制", RegexOptions.IgnoreCase).Value.ToLowerInvariant();
         var original = saved.Original;
         if (current.DurationMs is int a && original.DurationMs is int b && Math.Abs((long)a - b) > 5000) return false;
-        return current.Title.Length == 0 || original.Title.Length == 0 || Version(current.Title) == Version(original.Title);
+        return current.Title.Length == 0 || original.Title.Length == 0 || Matcher.Version(current.Title) == Matcher.Version(original.Title);
     }
 
     private void Remember(Track original, Candidate hit, Lyrics result, bool manual, int? gap, long epoch)
@@ -51,7 +48,12 @@ public sealed partial class LyricsSession
                 _ = Task.Run(() => RefreshAsync(source, match, hit, epoch));
             return hit with { Recording = match.Song };
         }
-        if (Cache.Miss("body|" + key)) return new(Status.Missing, source.Name);
+        if (Cache.Miss("body|" + key))
+        {
+            MatchLog.Step("cached-lyrics-miss", match.Id);
+            return new(Status.Missing, source.Name);
+        }
+        MatchLog.Step("reload-lyrics", match.Id);
         var result = await LoadOnceAsync(source.Name, match.Id, ct => source.ReloadAsync(match.Id, match.Song, ct), token);
         token.ThrowIfCancellationRequested();
         if (Valid(result) && result.Source == source.Name) Cache.SaveBody(key, result, epoch);

@@ -91,6 +91,6 @@ dotnet run --project Probe -c Release --no-build -- --lyrics-smoke
 - 只运行一个 SonoLyrics 窗口时执行 ./measure.ps1，持续 30 分钟按分钟记录进程 CPU、工作集、私有内存和句柄数。结果写入 evidence/resources.csv。
 - [第三方声明](THIRD-PARTY.md) 和 [回归记录](evidence/README.md) 列出已验证范围和仍需硬件测量的项目。
 - 运行 dotnet run --project Probe -c Release --no-build -- --netease-smoke 验证网易云音乐固定曲目的搜索、歌词解析与译文匹配。测试不会输出歌词。
-- 运行 `dotnet run --project Probe -c Release -- --cn-no-id`，用临时缓存验证《关键词》《全世界失眠》《空港曲》在没有歌曲 ID 时的网易云匹配、同步歌词和重建会话后的零请求读取。
+- 运行 `dotnet run --project Probe -c Release -- --cn-no-id`，用临时缓存验证《关键词》《全世界失眠》《空港曲》《爱不单行》在没有歌曲 ID 时的网易云匹配、同步歌词和重建会话后的零请求读取。
 - 运行 `dotnet run --project Probe -- --cache` 在临时目录验证《芬兰距离》首次播放、重建会话和仅保留映射时的在线请求次数。在命令末尾追加房间序号（如 `--cache 4`），可只读使用该房间的当前曲目复测首次加载和重建会话。设置中的 **缓存管理** 可清理歌词、高清封面和匹配记录，详见[快速开始](快速开始.md#缓存管理)。
 - 运行 `dotnet run --project Probe -- --cn` 在线验证《芬兰距离》和《真人真事》。运行 `dotnet run --project Probe` 查看房间序号，再用 `dotnet run --project Probe -- --apple 4` 只读检查指定房间的当前歌曲，需将 4 换成实际序号。探测会显示歌曲 ID 和歌词行数。

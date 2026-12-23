@@ -29,14 +29,18 @@ public sealed class LrcLib : SearchProvider
     public override bool CacheAllowed => true;
     public override string Name => "LRCLIB";
 
-    public override async Task<Candidate[]> SearchAsync(string query, Track? track, CancellationToken token)
+    // Album fallback needs the ranked result, so do not score it again in the base class.
+    public override Task<Candidate[]> SearchAsync(string query, Track? track, CancellationToken token) =>
+        track == null ? Request("q=" + Uri.EscapeDataString(query), null, token) : RankedAsync(track, token);
+
+    internal override async Task<Candidate[]> RankedAsync(Track track, CancellationToken token)
     {
-        if (track == null) return await Request("q=" + Uri.EscapeDataString(query), null, token);
+        if (string.IsNullOrWhiteSpace(track.Title)) return [];
         var filters = $"track_name={Uri.EscapeDataString(track.Title)}&artist_name={Uri.EscapeDataString(track.Artist)}";
         if (!string.IsNullOrWhiteSpace(track.Album))
         {
             var precise = await Request(filters + "&album_name=" + Uri.EscapeDataString(track.Album), track, token);
-            if (Matcher.Rank(track, precise).Length > 0) return precise;
+            if (precise.Length > 0) return precise;
         }
         return await Request(filters, track, token);
     }
@@ -44,11 +48,13 @@ public sealed class LrcLib : SearchProvider
     private async Task<Candidate[]> Request(string query, Track? track, CancellationToken token)
     {
         Requests.Count("lrclib.search");
+        if (track != null) MatchLog.Step("lrclib-search", new { withAlbum = query.Contains("&album_name=") });
         using var request = new HttpRequestMessage(HttpMethod.Get, "search?" + query);
         request.Headers.UserAgent.ParseAdd($"SonoLyrics/{AppVersion.Current} (Windows desktop)");
         using var response = await Client.SendAsync(request, token);
         response.EnsureSuccessStatusCode();
         var results = await response.Content.ReadFromJsonAsync<List<SearchResultItem>>(token);
+        MatchLog.Step("lrclib-results", results?.Count);
         return Candidates(results ?? throw new InvalidDataException(), track);
     }
 
@@ -66,14 +72,15 @@ public sealed class LrcLib : SearchProvider
             options.Add(new(Name, item.Id.ToString(), song, _ => Task.FromResult(Parse(item)), Timed: timed));
         }
         // Never offer empty versions for manual selection or alongside matched lyrics.
-        if (track == null || instrumental.Count == 0 || Matcher.Rank(track, lyrics).Length > 0)
-            return lyrics.ToArray();
+        if (track == null) return lyrics.ToArray();
+        var ranked = Matcher.Rank(track, lyrics);
+        if (ranked.Length > 0 || instrumental.Count == 0) return ranked;
         return Matcher.Rank(track, instrumental).Take(1).ToArray();
     }
 
     internal Lyrics Match(Track track, IEnumerable<SearchResultItem> items)
     {
-        var hit = Matcher.Rank(track, Candidates(items, track)).FirstOrDefault();
+        var hit = Candidates(items, track).FirstOrDefault();
         return hit == null ? new(Status.Missing, Name) : hit.Load(default).GetAwaiter().GetResult();
     }
 
