@@ -76,6 +76,27 @@ public sealed partial class LyricsSession
     }
 
     public Task<CacheStats> CacheInfoAsync() => Task.Run(Cache.Stats);
+
+    // Validate cached and downloaded images with the same decoder and source swatches.
+    public async Task LoadLargeCoverAsync(string key, Func<CancellationToken, Task<byte[]?>> download,
+        Func<byte[], CancellationToken, Task<bool>> display, CancellationToken token)
+    {
+        long epoch = Cache.Generation;
+        var cached = await Task.Run(() => Cache.Cover(key), token);
+        token.ThrowIfCancellationRequested();
+        if (cached != null)
+        {
+            try { if (await display(cached, token)) return; }
+            catch (Exception ex) when (ex is InvalidDataException or ArgumentException or
+                System.Runtime.InteropServices.COMException or IOException) { }
+            token.ThrowIfCancellationRequested();
+            await Task.Run(() => Cache.Remove(Bucket.Covers, key, epoch), token);
+        }
+        var bytes = await download(token);
+        token.ThrowIfCancellationRequested();
+        if (bytes != null && await display(bytes, token))
+            await Task.Run(() => Cache.SaveCover(key, bytes, epoch), token);
+    }
     public Task ClearCacheAsync(bool includeChoices = false, bool? enabled = null) =>
         Task.Run(() => Cache.Clear(includeChoices, enabled));
 

@@ -11,6 +11,62 @@ public sealed class StorageTests : IDisposable
     public void Dispose() => folder.Delete(true);
 
     [Fact]
+    public async Task VerifiedLargeCoverSkipsNetworkAfterRestartAndRecoversFromCorruption()
+    {
+        int requests = 0;
+        byte[] image = new byte[1200000];
+        Task<byte[]?> Fetch(CancellationToken token)
+        {
+            requests++;
+            return Task.FromResult<byte[]?>(image);
+        }
+        Task<bool> Display(byte[] bytes, CancellationToken token) =>
+            Task.FromResult(bytes.SequenceEqual(image));
+        var session = new LyricsSession([], folder.FullName);
+        await session.LoadLargeCoverAsync("album", Fetch, Display, default);
+        session = new LyricsSession([], folder.FullName);
+        await session.LoadLargeCoverAsync("album", Fetch, Display, default);
+        Assert.Equal(1, requests);
+        var info = await session.CacheInfoAsync();
+        Assert.Equal(500L << 20, info.Capacity);
+        Assert.Equal(1, info.Covers);
+        Assert.InRange(info.Bytes, image.Length, image.Length + 65536L);
+        var file = Assert.Single(folder.GetFiles("*.img", SearchOption.AllDirectories));
+        File.WriteAllBytes(file.FullName, [1]);
+        await session.LoadLargeCoverAsync("album", Fetch, Display, default);
+        Assert.Equal(2, requests);
+        Assert.Equal(image.Length, new FileInfo(file.FullName).Length);
+        await session.ClearCacheAsync();
+        Assert.Equal(0, (await session.CacheInfoAsync()).Covers);
+        await session.LoadLargeCoverAsync("bad", Fetch, (_, _) => Task.FromResult(false), default);
+        Assert.Equal(0, (await session.CacheInfoAsync()).Covers);
+        await session.ClearCacheAsync(enabled: false);
+        await session.LoadLargeCoverAsync("album", Fetch, Display, default);
+        Assert.Empty(folder.GetFiles("*.img", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public void CoversShareQuotaExpireAfterInactivityAndRespectClear()
+    {
+        var clock = new Clock();
+        var cache = new LyricsCache(folder.FullName, clock, new(Bytes: 65536));
+        cache.SaveCover("first", new byte[40000], 0);
+        cache.SaveCover("second", new byte[40000], 0);
+        Assert.Null(cache.Cover("first"));
+        clock.Time = clock.Time.AddDays(80);
+        Assert.NotNull(cache.Cover("second"));
+        clock.Time = clock.Time.AddDays(20);
+        cache.Clean();
+        Assert.Equal(1, cache.Stats().Covers);
+        clock.Time = clock.Time.AddDays(91);
+        cache.Clean();
+        Assert.Equal(0, cache.Stats().Covers);
+        cache.Clear();
+        cache.SaveCover("late", [1], 0);
+        Assert.Null(cache.Cover("late"));
+    }
+
+    [Fact]
     public void EvictionAndClearingKeepConfirmedChoicesAndPreferences()
     {
         var clock = new Clock();

@@ -11,10 +11,10 @@ public sealed partial class MainWindow
     {
         var enabled = new ToggleSwitch { Header = "磁盘缓存", OnContent = "已开启", OffContent = "已关闭" };
         var usage = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        var size = new ProgressBar { Maximum = 100, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var size = new ProgressBar { HorizontalAlignment = HorizontalAlignment.Stretch };
         var details = new TextBlock { TextWrapping = TextWrapping.Wrap };
         var hint = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13,
-            Text = "每天自动清理。关闭磁盘缓存或清理缓存会移除歌词和自动匹配，保留你确认的版本。" };
+            Text = "每天自动清理。关闭磁盘缓存或清理缓存会移除歌词、高清封面和自动匹配，保留你确认的版本。" };
         var clear = new Button { Content = "清理缓存" };
         var all = new Button { Content = "删除全部缓存和确认记录" };
         var confirm = new CheckBox { Content = "同时删除我确认的所有版本", Visibility = Visibility.Collapsed };
@@ -37,15 +37,16 @@ public sealed partial class MainWindow
             {
                 if (change != null) await change();
 #if LAYOUT_CHECK
-                CacheStats info = new(true, 33792000, 1270, 1594, 28, DateTimeOffset.Now, null);
+                CacheStats info = new(true, 33792000, 1270, 1594, 28, DateTimeOffset.Now, null, 36);
 #else
                 var info = await lyrics.CacheInfoAsync();
 #endif
                 enabled.IsOn = info.Enabled;
+                size.Maximum = info.Capacity / 1048576d;
                 size.Value = info.Bytes / 1048576d;
-                usage.Text = $"已用 {size.Value:F2} / 100 MiB";
+                usage.Text = $"已用 {size.Value:F2} / {size.Maximum:F0} MiB";
                 var last = info.Cleaned?.ToLocalTime().ToString("g") ?? "尚未清理";
-                details.Text = $"歌词 {info.Songs} 首 · 自动匹配 {info.Matches} 条 · 已确认 {info.Choices} 条\n上次清理 {last}";
+                details.Text = $"歌词 {info.Songs} 首 · 高清封面 {info.Covers} 张\n自动匹配 {info.Matches} 条 · 已确认 {info.Choices} 条\n上次清理 {last}";
                 status.Text = info.Warning ?? (change == null ? "" : "已更新");
                 confirm.IsChecked = false;
                 confirm.Visibility = Visibility.Collapsed;

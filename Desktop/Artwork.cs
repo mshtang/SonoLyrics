@@ -17,6 +17,7 @@ public sealed partial class MainWindow
     private CancellationTokenSource? loadingArt;
     private CancellationTokenSource? loadingLarge;
     private bool triedLarge;
+    private string? coverKey;
     private byte[]? coverColors;
     private ImageBrush? palette;
 
@@ -27,6 +28,7 @@ public sealed partial class MainWindow
         loadingArt?.Cancel();
         loadingLarge?.Cancel();
         triedLarge = false;
+        coverKey = null;
         coverColors = null;
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         loadingArt = request;
@@ -38,6 +40,8 @@ public sealed partial class MainWindow
                 response.EnsureSuccessStatusCode();
                 var bytes = await response.Content.ReadAsByteArrayAsync(request.Token);
                 await DecodeCover(bytes, request.Token);
+                request.Token.ThrowIfCancellationRequested();
+                coverKey = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
                 return;
             }
         }
@@ -54,8 +58,8 @@ public sealed partial class MainWindow
 
     private async void UpgradeCover()
     {
-        if (triedLarge || loadingArt != null || artwork == null || coverColors == null ||
-            snapshot?.Track is not { } track || displayed?.Status is not (Status.Missing or Status.Unavailable) ||
+        if (triedLarge || loadingArt != null || artwork is not { } source || coverKey is not { } key ||
+            snapshot?.Track is not { } track ||
             Cover.Source is not BitmapImage image || image.PixelWidth >= Math.Min(1200, Pixels(ScreenSleeve.Width)))
             return;
         triedLarge = true;
@@ -63,17 +67,20 @@ public sealed partial class MainWindow
         loadingLarge = request;
         try
         {
-            var uri = await AppleArtwork.FindAsync(Images, track, artwork, request.Token);
-            if (uri == null) return;
-            using var response = await Images.GetAsync(uri, request.Token);
-            response.EnsureSuccessStatusCode();
-            await DecodeCover(await response.Content.ReadAsByteArrayAsync(request.Token), request.Token, image.PixelWidth);
+            await lyrics.LoadLargeCoverAsync(key, async token =>
+            {
+                var uri = await AppleArtwork.FindAsync(Images, track, source, token);
+                if (uri == null) return null;
+                using var response = await Images.GetAsync(uri, token);
+                response.EnsureSuccessStatusCode();
+                return await response.Content.ReadAsByteArrayAsync(token);
+            }, (bytes, token) => DecodeCover(bytes, token, image.PixelWidth), request.Token);
         }
         catch (Exception) { /* Keep the Sonos image on lookup, network or decoding failure. */ }
         finally { if (loadingLarge == request) loadingLarge = null; }
     }
 
-    private async Task DecodeCover(byte[] bytes, CancellationToken token, int replacingWidth = 0)
+    private async Task<bool> DecodeCover(byte[] bytes, CancellationToken token, int replacingWidth = 0)
     {
         using var stream = new InMemoryRandomAccessStream();
         await stream.WriteAsync(bytes.AsBuffer());
@@ -88,7 +95,7 @@ public sealed partial class MainWindow
         var colors = pixels.DetachPixelData();
         token.ThrowIfCancellationRequested();
         if (replacingWidth > 0 && (decoder.PixelWidth <= replacingWidth || coverColors == null ||
-            !AppleArtwork.Similar(coverColors, colors))) return;
+            !AppleArtwork.Similar(coverColors, colors))) return false;
         var swatches = new WriteableBitmap(3, 3);
         using (var buffer = swatches.PixelBuffer.AsStream()) buffer.Write(colors);
         swatches.Invalidate();
@@ -103,6 +110,7 @@ public sealed partial class MainWindow
         Fade(LargeCover);
         palette = new ImageBrush { ImageSource = swatches, Stretch = Stretch.Fill };
         ApplyPalette();
+        return true;
     }
 
     private void ApplyPalette()

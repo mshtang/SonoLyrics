@@ -6,16 +6,17 @@ using System.Text.Encodings.Web;
 
 namespace SonoLyrics;
 
-internal enum Bucket { Misses, Lyrics, Metadata, Matches, Selections }
+internal enum Bucket { Misses, Covers, Lyrics, Metadata, Matches, Selections }
 internal record Binding(string Source, string Id, Track Original, Track Song, int Score, int? Gap, int Rules = 1)
 {
     public string BodyKey => Source + "|" + Id;
 }
 internal record LocalTitle(string Region, Track Song);
-internal record CacheLimits(long Bytes = 95L << 20, int Files = 10000, long Reserved = 5L << 20, int Choices = 5000);
-public record CacheStats(bool Enabled, long Bytes, int Songs, int Matches, int Choices, DateTimeOffset? Cleaned, string? Warning);
+internal record CacheLimits(long Bytes = 495L << 20, int Files = 10000, long Reserved = 5L << 20, int Choices = 5000);
+public record CacheStats(bool Enabled, long Bytes, int Songs, int Matches, int Choices, DateTimeOffset? Cleaned,
+    string? Warning, int Covers = 0, long Capacity = 500L << 20);
 
-// Only the five owned subdirectories participate in eviction. All disk operations run on workers.
+// Only owned subdirectories participate in eviction. All disk operations run on workers.
 internal sealed class LyricsCache
 {
     private record Entry(string Key, DateTimeOffset Saved, DateTimeOffset Expires,
@@ -40,7 +41,8 @@ internal sealed class LyricsCache
     private bool indexed;
     private long stamp;
     private static readonly System.Text.RegularExpressions.Regex OwnedName =
-        new(@"^[A-F0-9]{64}\.json(?:\.tmp)?$");
+        new(@"^[A-F0-9]{64}\.(?:json|img)(?:\.tmp)?$");
+    private const int CoverLimit = 6 << 20;
     private readonly int cluster = 4096;
     private DateTimeOffset Now => clock.GetUtcNow();
     public long Generation => Interlocked.Read(ref generation);
@@ -63,7 +65,8 @@ internal sealed class LyricsCache
     private static extern bool GetDiskFreeSpace(string path, out uint sectors, out uint bytes, out uint free, out uint total);
 
     private static string Hash(string key) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
-    private string FileFor(Bucket kind, string key) => Path.Combine(root, kind.ToString(), Hash(key) + ".json");
+    private static string Extension(Bucket kind) => kind == Bucket.Covers ? ".img" : ".json";
+    private string FileFor(Bucket kind, string key) => Path.Combine(root, kind.ToString(), Hash(key) + Extension(kind));
     private long Size(long length) => Math.Max(1, (length + cluster - 1) / cluster) * cluster;
     private static bool Safe(string path) => (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0;
     private bool SafeFolder(string path) => Safe(Path.GetDirectoryName(root)!) && Safe(root) && Safe(path);
@@ -130,11 +133,17 @@ internal sealed class LyricsCache
             foreach (var path in Directory.EnumerateFiles(dir))
             {
                 if (!OwnedName.IsMatch(Path.GetFileName(path)) || !Safe(path)) continue;
-                if (path.EndsWith(".tmp")) { File.Delete(path); continue; }
-                if (!path.EndsWith(".json")) continue;
+                if (path.EndsWith(Extension(kind) + ".tmp")) { File.Delete(path); continue; }
+                if (!path.EndsWith(Extension(kind))) continue;
+                var info = new FileInfo(path);
+                if (kind == Bucket.Covers)
+                {
+                    if (!UsableCover(info)) { File.Delete(path); continue; }
+                    index[path] = new(kind, Size(info.Length), info.LastWriteTimeUtc, info.LastWriteTimeUtc.AddDays(90), null);
+                    continue;
+                }
                 var entry = ReadFile(path, kind);
                 if (entry == null) { File.Delete(path); memory.Remove(path); continue; }
-                var info = new FileInfo(path);
                 index[path] = new(kind, Size(info.Length), info.LastWriteTimeUtc, entry.Expires, entry.Match?.BodyKey);
             }
         }
@@ -162,7 +171,7 @@ internal sealed class LyricsCache
             Drop(path);
             bytes -= item.Bytes;
             files--;
-            if (bytes <= limits.Bytes * 75 / 95 && files <= limits.Files * 4 / 5
+            if (bytes <= limits.Bytes * 4 / 5 && files <= limits.Files * 4 / 5
                 && bytes + extra <= limits.Bytes && files + count <= limits.Files) break;
         }
     }
@@ -185,7 +194,7 @@ internal sealed class LyricsCache
         {
             int Count(Bucket kind) => index.Values.Count(x => x.Kind == kind);
             return new(enabled, index.Values.Sum(x => x.Bytes), Count(Bucket.Lyrics),
-                Count(Bucket.Matches), Count(Bucket.Selections), cleaned, warning);
+                Count(Bucket.Matches), Count(Bucket.Selections), cleaned, warning, Count(Bucket.Covers), limits.Bytes + limits.Reserved);
         }
     }
 
@@ -250,14 +259,47 @@ internal sealed class LyricsCache
 
     private void Put(Bucket kind, Entry entry, long epoch)
     {
-        bool choice = kind == Bucket.Selections;
-        if ((!enabled && !choice) || epoch != Generation) return;
+        if ((!enabled && kind != Bucket.Selections) || epoch != Generation) return;
         var data = JsonSerializer.SerializeToUtf8Bytes(entry, Json);
         if (data.Length > 1 << 20) return;
+        Write(kind, entry.Key, data, epoch, entry);
+    }
+
+    private bool UsableCover(FileInfo info) => info.Length is > 0 and <= CoverLimit &&
+        info.LastWriteTimeUtc > Now.UtcDateTime.AddDays(-90);
+
+    public byte[]? Cover(string key)
+    {
+        lock (gate)
+        {
+            if (!enabled) return null;
+            var path = FileFor(Bucket.Covers, key);
+            try
+            {
+                var info = new FileInfo(path);
+                if (!info.Exists || !SafeFolder(info.DirectoryName!) || !Safe(path) || !UsableCover(info)) return null;
+                var bytes = File.ReadAllBytes(path);
+                if (info.LastWriteTimeUtc.Date < Now.UtcDateTime.Date) File.SetLastWriteTimeUtc(path, Now.UtcDateTime);
+                index[path] = new(Bucket.Covers, Size(bytes.Length), Now, Now.AddDays(90), null);
+                return bytes;
+            }
+            catch (Exception e) when (StorageError(e)) { return null; }
+        }
+    }
+
+    public void SaveCover(string key, byte[] bytes, long epoch)
+    {
+        if (enabled && bytes.Length is > 0 and <= CoverLimit && Size(bytes.Length) <= limits.Bytes)
+            Write(Bucket.Covers, key, bytes, epoch);
+    }
+
+    private void Write(Bucket kind, string key, byte[] data, long epoch, Entry? entry = null)
+    {
+        bool choice = kind == Bucket.Selections;
         Mutate(() =>
         {
             if (epoch != Generation || (!enabled && !choice)) return;
-            string path = FileFor(kind, entry.Key);
+            string path = FileFor(kind, key);
             var size = Size(data.Length);
             if (!choice) Trim(size, 1, path);
             var entries = index.Values.Where(x => (x.Kind == Bucket.Selections) == choice).ToArray();
@@ -276,11 +318,12 @@ internal sealed class LyricsCache
             try
             {
                 using (var file = File.Open(temp, FileMode.CreateNew, FileAccess.Write)) file.Write(data);
+                if (kind == Bucket.Covers) File.SetLastWriteTimeUtc(temp, Now.UtcDateTime);
                 File.Move(temp, path, true);
             }
             finally { if (File.Exists(temp) && Safe(temp)) File.Delete(temp); }
-            index[path] = new(kind, size, Now, entry.Expires, entry.Match?.BodyKey);
-            Remember(path, entry, data.Length);
+            index[path] = new(kind, size, Now, entry?.Expires ?? Now.AddDays(90), entry?.Match?.BodyKey);
+            if (entry != null) Remember(path, entry, data.Length);
         });
     }
 
