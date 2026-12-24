@@ -16,6 +16,8 @@
   <ItemGroup>
     <Content Include="$(ApplicationIcon)" TargetPath="SonoLyrics.ico"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Assets\SonoLyrics.svg" TargetPath="SonoLyrics.svg"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <ProjectReference Include="../SonosAdapter/SonosAdapter.csproj" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />

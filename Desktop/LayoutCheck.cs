@@ -202,8 +202,7 @@ public sealed partial class MainWindow
 
     private void CheckBackgroundMotion(bool enabled)
     {
-        var visual = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementChildVisual(Flow);
-        if ((visual != null) != enabled || flowBrushes.Count != (enabled ? 3 : 0))
+        if ((flowSession != null) != enabled || (Flow.Background != null) != enabled)
             throw new InvalidOperationException($"Unexpected background in {mode}");
     }
 

@@ -54,6 +54,7 @@ public sealed partial class MainWindow
         palette = null;
         ApplyPalette();
         OldCover.Source = OldLargeCover.Source = Cover.Source = LargeCover.Source = null;
+        UpdateChrome();
     }
 
     private async void UpgradeCover()
@@ -106,6 +107,7 @@ public sealed partial class MainWindow
         coverColors = colors;
         OldCover.Source = OldLargeCover.Source = Cover.Source;
         Cover.Source = LargeCover.Source = image;
+        UpdateChrome();
         Fade(Cover);
         Fade(LargeCover);
         palette = new ImageBrush { ImageSource = swatches, Stretch = Stretch.Fill };

@@ -23,6 +23,8 @@ public sealed partial class MainWindow
     private long touchUntil;
     private bool hovering;
     private long lastMove = Environment.TickCount64;
+    private PointInt32? lastMousePosition;
+    private bool cursorHidden, windowActive;
     private double LyricWidth => Root.ActualWidth * (fullscreen ? .6 : 1);
     private static double CoverShift(double pixelWidth) =>
         10 * Math.Round(pixelWidth * 7 / 2560, MidpointRounding.AwayFromZero);
@@ -48,6 +50,14 @@ public sealed partial class MainWindow
         Root.SizeChanged += (_, _) => ResizeView();
         Scroll.SizeChanged += (_, _) => DispatcherQueue.TryEnqueue(() => Center(false));
         Root.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(TrackPointer), true);
+        Root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnMouseAction), true);
+        Root.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(OnMouseAction), true);
+        Activated += (_, e) =>
+        {
+            windowActive = e.WindowActivationState != WindowActivationState.Deactivated;
+            ResetMouseIdle();
+        };
+        Closed += (_, _) => SetCursorHidden(false);
         Root.AddHandler(UIElement.PointerExitedEvent, new PointerEventHandler((_, e) =>
         {
             if (e.Pointer.PointerDeviceType != PointerDeviceType.Mouse) return;
@@ -80,10 +90,52 @@ public sealed partial class MainWindow
         Root.KeyboardAccelerators.Add(shortcut);
     }
 
+    [DllImport("user32.dll")]
+    private static extern int ShowCursor(bool show);
+
+    private void SetCursorHidden(bool hidden)
+    {
+        // ShowCursor adjusts a counter. Balance each hide with exactly one restore.
+        if (hidden == cursorHidden) return;
+        ShowCursor(!hidden);
+        cursorHidden = hidden;
+    }
+
+    private void ResetMouseIdle()
+    {
+        lastMove = Environment.TickCount64;
+        SetCursorHidden(false);
+    }
+
+    private void OnMouseAction(object sender, PointerRoutedEventArgs e)
+    {
+        if (fullscreen && e.Pointer.PointerDeviceType == PointerDeviceType.Mouse) ResetMouseIdle();
+    }
+
+    private void UpdateFullscreenCursor()
+    {
+        if (!windowActive || Picker.Visibility == Visibility.Visible || !GetCursorPos(out var mouse))
+        {
+            ResetMouseIdle();
+            return;
+        }
+
+        // Scrolling lyrics can change the hit target under a stationary mouse.
+        var origin = AppWindow.Position;
+        var size = AppWindow.Size;
+        bool inside = mouse.X >= origin.X && mouse.X < origin.X + size.Width &&
+                      mouse.Y >= origin.Y && mouse.Y < origin.Y + size.Height;
+        if (!inside || lastMousePosition is not { } last || last.X != mouse.X || last.Y != mouse.Y)
+            ResetMouseIdle();
+        lastMousePosition = mouse;
+        SetCursorHidden(inside && Environment.TickCount64 - lastMove >= 3000);
+    }
+
     private void TrackPointer(object sender, PointerRoutedEventArgs e)
     {
         if (e.Pointer.PointerDeviceType != PointerDeviceType.Mouse) return;
-        lastMove = Environment.TickCount64;
+        if (fullscreen) UpdateFullscreenCursor();
+        else lastMove = Environment.TickCount64;
         if (minimal)
         {
             var p = e.GetCurrentPoint(Strip).Position;
@@ -117,7 +169,8 @@ public sealed partial class MainWindow
         stripLayout = null;
         hovering = false;
         touchUntil = 0;
-        lastMove = Environment.TickCount64;
+        lastMousePosition = null;
+        ResetMouseIdle();
         ResizeView();
     }
 
@@ -146,6 +199,7 @@ public sealed partial class MainWindow
 
     private void UpdateChrome()
     {
+        if (fullscreen) UpdateFullscreenCursor();
         bool idle = Environment.TickCount64 - lastMove > 3000;
         Toolbar.Opacity = idle && !Rooms.IsDropDownOpen && Picker.Visibility == Visibility.Collapsed ? .52 : 1;
         bool reveal = hovering || Environment.TickCount64 < touchUntil;
@@ -169,6 +223,9 @@ public sealed partial class MainWindow
         Grid.SetColumn(Stage, fullscreen ? 1 : 0);
         Grid.SetColumnSpan(Stage, fullscreen ? 1 : 2);
         Stage.Visibility = ShowWhen(!minimal && !solo);
+        bool showLogo = Cover.Source == null;
+        HeaderLogo.Visibility = LargeLogo.Visibility = ScreenLogo.Visibility = ShowWhen(showLogo);
+        LargeSleeve.Width = LargeSleeve.Height = Math.Clamp(Root.ActualHeight * (showLogo ? .25 : .3), 70, 260);
         if (fullscreen)
         {
             ScreenArtist.Text = Artist.Text;
@@ -179,7 +236,7 @@ public sealed partial class MainWindow
             double shift = solo ? 0 : CoverShift(Root.ActualWidth * Density) / Density;
             ScreenInfo.Margin = new(24 + 2 * shift, 24, 24, 24);
             ScreenSleeve.Width = ScreenSleeve.Height = Math.Max(0, Math.Min(width - 48 - 2 * shift,
-                Math.Min(width * .78, Root.ActualHeight * (solo ? .51 : .43))));
+                Math.Min(width * .78, Root.ActualHeight * (showLogo ? .25 : solo ? .51 : .43))));
             if (!solo || displayed?.Status is Status.Missing or Status.Unavailable or Status.Instrumental) UpgradeCover();
             ScreenTitle.FontSize = Math.Clamp(width / 13, 24, 48);
             ScreenArtist.FontSize = ScreenAlbum.FontSize = Math.Clamp(width / 22, 16, 26);
@@ -200,7 +257,6 @@ public sealed partial class MainWindow
         if (minimal) { RenderStrip(clock.Position(Environment.TickCount64)); return; }
         Sleeve.Width = Sleeve.Height = Compact ? 38 : 68;
         Sleeve.Visibility = ShowWhen(Root.ActualWidth >= 310);
-        LargeSleeve.Width = LargeSleeve.Height = Math.Clamp(Root.ActualHeight * .3, 70, 260);
         Header.Margin = Compact ? new(18, 5, 18, 4) : new(26, 12, 26, 10);
         Header.ColumnSpacing = Compact ? 10 : 16;
         Footer.Padding = Compact ? new(18, 4, 18, 8) : new(26, 8, 26, 16);

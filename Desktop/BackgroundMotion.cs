@@ -1,58 +1,31 @@
-using Microsoft.UI.Composition;
-using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using System.Numerics;
+using System.Runtime.InteropServices.WindowsRuntime;
 using Windows.UI;
 
 namespace SonoLyrics;
 
 public sealed partial class MainWindow
 {
-    private readonly List<CompositionRadialGradientBrush> flowBrushes = [];
-
-    private void UpdateBackgroundMotion()
+    private CancellationTokenSource? flowSession;
+    private readonly record struct FlowPalette(Vector3 Light, Vector3 Dark, Vector3 Accent)
     {
-        if (!immersive)
-        {
-            StopBackgroundMotion();
-            return;
-        }
-        if (flowBrushes.Count != 0) return;
-
-        var compositor = ElementCompositionPreview.GetElementVisual(Flow).Compositor;
-        var group = compositor.CreateContainerVisual();
-        group.RelativeSizeAdjustment = Vector2.One;
-        // Relative coordinates keep the same motion through resizes and F9/F11 switches.
-        AddLayer(new(.15f, .22f), new(.82f, .32f), new(.48f, .95f), 23);
-        AddLayer(new(.93f, .74f), new(.24f, .84f), new(.62f, .04f), 29);
-        AddLayer(new(.32f, .94f), new(.08f, .36f), new(.88f, .12f), 37);
-        UpdateFlowColors(animate: false);
-        ElementCompositionPreview.SetElementChildVisual(Flow, group);
-
-        void AddLayer(Vector2 start, Vector2 middle, Vector2 end, int seconds)
-        {
-            var brush = compositor.CreateRadialGradientBrush();
-            brush.EllipseRadius = new(.78f, .81f);
-            brush.ColorStops.Add(compositor.CreateColorGradientStop(0, default));
-            brush.ColorStops.Add(compositor.CreateColorGradientStop(1, default));
-            flowBrushes.Add(brush);
-            var path = compositor.CreateVector2KeyFrameAnimation();
-            path.InsertKeyFrame(0, start);
-            path.InsertKeyFrame(.33f, middle);
-            path.InsertKeyFrame(.67f, end);
-            path.InsertKeyFrame(1, start);
-            path.Duration = TimeSpan.FromSeconds(seconds);
-            path.IterationBehavior = AnimationIterationBehavior.Forever;
-            brush.StartAnimation(nameof(brush.EllipseCenter), path);
-            var layer = compositor.CreateSpriteVisual();
-            layer.RelativeSizeAdjustment = Vector2.One;
-            layer.Brush = brush;
-            group.Children.InsertAtTop(layer);
-        }
+        public FlowPalette Blend(FlowPalette next, float amount) => new(
+            Vector3.Lerp(Light, next.Light, amount),
+            Vector3.Lerp(Dark, next.Dark, amount),
+            Vector3.Lerp(Accent, next.Accent, amount));
     }
+
+    private FlowPalette flowFrom, flowTo;
+    private long flowFadeStart;
+
+    private FlowPalette CurrentFlowColors(long now) =>
+        flowFrom.Blend(flowTo, Math.Clamp((now - flowFadeStart) / 950f, 0, 1));
 
     private void UpdateFlowColors(bool animate = true)
     {
-        if (flowBrushes.Count == 0) return;
+        if (flowSession == null) return;
         Color[] colors = [Color.FromArgb(255, 33, 161, 155), Color.FromArgb(255, 43, 82, 148),
             Color.FromArgb(255, 50, 124, 136)];
         if (style.Colors && coverColors is { } pixels)
@@ -66,37 +39,142 @@ public sealed partial class MainWindow
             colors[2] = samples.MaxBy(c => Math.Min(Distance(c, colors[0]), Distance(c, colors[1])));
         }
 
-        for (int i = 0; i < flowBrushes.Count; i++)
+        static Vector3 Tone(Color c, float intensity)
         {
-            var brush = flowBrushes[i];
-            var c = colors[i];
-            // Restore some saturation lost in downsampling, keeping white covers dark enough for lyrics.
-            double mean = (c.R + c.G + c.B) / 3d;
-            double intensity = i == 1 ? .23 : .46;
-            byte Channel(byte value) =>
-                (byte)(12 + Math.Clamp(value + .65 * (value - mean), 0, 255) * intensity);
-            foreach (var stop in brush.ColorStops)
-            {
-                var color = Color.FromArgb(stop.Offset == 0 ? (byte)221 : (byte)0,
-                    Channel(c.R), Channel(c.G), Channel(c.B));
-                if (!animate) { stop.Color = color; continue; }
-                var fade = brush.Compositor.CreateColorKeyFrameAnimation();
-                fade.InsertKeyFrame(1, color);
-                fade.Duration = TimeSpan.FromMilliseconds(950);
-                stop.StartAnimation(nameof(stop.Color), fade);
-            }
+            float mean = (c.R + c.G + c.B) / 3f;
+            float Channel(byte value) => 12 + Math.Clamp(value + .65f * (value - mean), 0, 255) * intensity;
+            return new(Channel(c.B), Channel(c.G), Channel(c.R));
         }
+
+        long now = Environment.TickCount64;
+        flowFrom = CurrentFlowColors(now);
+        flowTo = new(Tone(colors[0], .46f), Tone(colors[1], .23f), Tone(colors[2], .46f));
+        if (!animate) flowFrom = flowTo;
+        flowFadeStart = now;
+    }
+
+    private void UpdateBackgroundMotion()
+    {
+        if (!immersive) { StopBackgroundMotion(); return; }
+        if (flowSession != null) return;
+        flowSession = new();
+        UpdateFlowColors(animate: false);
+        RunBackground(flowSession);
     }
 
     private void StopBackgroundMotion()
     {
-        if (flowBrushes.Count == 0) return;
-        ElementCompositionPreview.SetElementChildVisual(Flow, null);
-        foreach (var brush in flowBrushes)
+        flowSession?.Cancel();
+        flowSession = null;
+        Flow.Background = null;
+    }
+
+    private async void RunBackground(CancellationTokenSource session)
+    {
+        var token = session.Token;
+        long start = Environment.TickCount64;
+        WriteableBitmap? bitmap = null;
+        byte[] pixels = [];
+        try
         {
-            brush.StopAnimation(nameof(brush.EllipseCenter));
-            brush.Dispose();
+            // One in-flight frame. Only bitmap upload and XAML access run on the UI thread.
+            while (!token.IsCancellationRequested)
+            {
+                long now = Environment.TickCount64;
+                bool wide = Root.ActualWidth >= Root.ActualHeight;
+                int width = wide ? 1152 : 640, height = wide ? 640 : 1152;
+                if (pixels.Length == 0) pixels = new byte[width * height * 4];
+                var colors = CurrentFlowColors(now);
+                float seconds = (now - start) / 1000f;
+                await Task.Run(() => DrawFlow(pixels, width, height, colors, seconds, token), token);
+                token.ThrowIfCancellationRequested();
+
+                if (bitmap == null || bitmap.PixelWidth != width)
+                {
+                    bitmap = new WriteableBitmap(width, height);
+                    Flow.Background = new ImageBrush { ImageSource = bitmap, Stretch = Stretch.Fill };
+                }
+                using (var stream = bitmap.PixelBuffer.AsStream()) stream.Write(pixels);
+                bitmap.Invalidate();
+                int elapsed = (int)(Environment.TickCount64 - now);
+                await Task.Delay(Math.Max(1, 50 - elapsed), token);
+            }
         }
-        flowBrushes.Clear();
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        finally
+        {
+            if (flowSession == session) StopBackgroundMotion();
+            session.Dispose();
+        }
+    }
+
+    // A stationary interleaved gradient noise threshold keeps adjacent pixels from
+    // rounding together. Use the same threshold for B, G and R to avoid color speckles.
+    private static readonly float[] FlowThresholds = CreateFlowThresholds();
+
+    private static float[] CreateFlowThresholds()
+    {
+        static double Fraction(double x) => x - Math.Floor(x);
+        var thresholds = new float[128 * 128];
+        for (int y = 0; y < 128; y++)
+        for (int x = 0; x < 128; x++)
+            thresholds[y * 128 + x] = (float)Fraction(52.9829189 * Fraction(.06711056 * x + .00583715 * y));
+        return thresholds;
+    }
+
+    private static void DrawFlow(byte[] pixels, int width, int height, FlowPalette colors,
+        float seconds, CancellationToken token)
+    {
+        // Warp a continuous color field on a coarse grid. Keep the entire blend in
+        // floating point until the final opaque BGRA write, including the base color.
+        const int cell = 16;
+        int columns = width / cell;
+        Span<Vector3> top = stackalloc Vector3[columns + 1];
+        Span<Vector3> bottom = stackalloc Vector3[columns + 1];
+        float a = seconds * MathF.Tau / 23, b = seconds * MathF.Tau / 29, c = seconds * MathF.Tau / 37;
+
+        void SampleRow(Span<Vector3> row, float v)
+        {
+            for (int i = 0; i <= columns; i++)
+            {
+                float u = (float)i / columns;
+                float x = u + .19f * MathF.Sin(4.5f * v + b) + .09f * MathF.Cos(5 * u - c);
+                float y = v + .17f * MathF.Cos(4 * u - a) + .08f * MathF.Sin(5 * v + c);
+                float light = .5f + .5f * MathF.Cos(4.2f * x + 2.3f * y - a);
+                float accent = .35f + .35f * MathF.Sin(4.7f * y - 2.1f * x + b);
+                var mix = Vector3.Lerp(Vector3.Lerp(colors.Dark, colors.Light, light), colors.Accent, accent);
+                row[i] = mix * (.83f + .12f * MathF.Cos(3 * x - 4 * y + c));
+            }
+        }
+
+        SampleRow(top, 0);
+        for (int y = 0; y < height; y += cell)
+        {
+            token.ThrowIfCancellationRequested();
+            SampleRow(bottom, (float)(y + cell) / height);
+            for (int dy = 0; dy < cell; dy++)
+            {
+                int p = (y + dy) * width * 4;
+                int noiseRow = ((y + dy) & 127) * 128;
+                float t = (float)dy / cell;
+                var left = Vector3.Lerp(top[0], bottom[0], t);
+                for (int i = 0; i < columns; i++)
+                {
+                    var right = Vector3.Lerp(top[i + 1], bottom[i + 1], t);
+                    var step = (right - left) / cell;
+                    var value = left;
+                    for (int dx = 0; dx < cell; dx++, value += step)
+                    {
+                        float threshold = FlowThresholds[noiseRow + ((i * cell + dx) & 127)];
+                        pixels[p++] = (byte)(value.X + threshold);
+                        pixels[p++] = (byte)(value.Y + threshold);
+                        pixels[p++] = (byte)(value.Z + threshold);
+                        pixels[p++] = 255;
+                    }
+                    left = right;
+                }
+            }
+            bottom.CopyTo(top);
+        }
     }
 }
