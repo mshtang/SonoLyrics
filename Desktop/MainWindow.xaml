@@ -4,7 +4,6 @@
  <Grid x:Name="Root" RequestedTheme="Dark" KeyboardAcceleratorPlacementMode="Hidden"
        RowDefinitions="Auto,Auto,Auto,*,Auto" Background="#10191C">
   <Grid.Resources>
-   <SvgImageSource x:Key="AppLogo" UriSource="ms-appx:///SonoLyrics.svg"/>
    <Style x:Key="Tool" TargetType="ButtonBase">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderThickness" Value="0"/>
@@ -14,23 +13,18 @@
     <Setter Property="CornerRadius" Value="8"/>
    </Style>
   </Grid.Resources>
-  <Grid x:Name="Backdrop" Grid.RowSpan="5" IsHitTestVisible="False">
-   <Grid.Background>
-    <LinearGradientBrush StartPoint="0,0" EndPoint=".75,1">
-     <GradientStop Color="#205759" Offset="0"/>
-     <GradientStop Color="#18343E" Offset=".48"/>
-     <GradientStop Color="#10141F" Offset="1"/>
-    </LinearGradientBrush>
-   </Grid.Background>
+  <Grid x:Name="Backdrop" Grid.RowSpan="5" IsHitTestVisible="False" Background="{StaticResource WindowGradient}">
    <Grid x:Name="Tint" Opacity="0">
     <Grid.OpacityTransition><ScalarTransition Duration="0:0:0.65"/></Grid.OpacityTransition>
    </Grid>
+  </Grid>
+  <Grid x:Name="StripTint" Grid.RowSpan="5" IsHitTestVisible="False">
    <Grid x:Name="Flow">
     <SwapChainPanel x:Name="FlowPanel" Visibility="Collapsed"/>
    </Grid>
-   <Grid x:Name="Shade" Background="Black" Opacity="0">
-    <Grid.OpacityTransition><ScalarTransition Duration="0:0:0.4"/></Grid.OpacityTransition>
-   </Grid>
+  </Grid>
+  <Grid x:Name="Shade" Grid.RowSpan="5" IsHitTestVisible="False" Background="Black" Opacity="0">
+   <Grid.OpacityTransition><ScalarTransition Duration="0:0:0.4"/></Grid.OpacityTransition>
   </Grid>
   <Grid x:Name="DragArea" Height="32" Background="Transparent">
    <TextBlock Text="SonoLyrics" FontSize="12" Margin="20,0" VerticalAlignment="Center" Opacity=".65" FontWeight="SemiBold"/>
@@ -145,7 +139,10 @@
    <TextBlock Grid.Row="1" Grid.Column="2" x:Name="Duration" FontSize="12" Opacity=".8"/>
   </Grid>
   <Grid x:Name="Strip" Grid.Row="3" Visibility="Collapsed" Background="Transparent">
-   <Grid x:Name="StripTint" Opacity=".35" IsHitTestVisible="False"/>
+   <Border x:Name="StripSleeve" HorizontalAlignment="Left" VerticalAlignment="Center"
+           Margin="12,0,0,0" CornerRadius="8" IsHitTestVisible="False" Visibility="Collapsed">
+    <Image Source="{Binding Source, ElementName=Cover}" Stretch="UniformToFill"/>
+   </Border>
    <Canvas x:Name="MiniCanvas" Margin="18,0" IsHitTestVisible="False">
     <Canvas.Clip><RectangleGeometry x:Name="MiniClip"/></Canvas.Clip>
     <TextBlock x:Name="MiniOld" FontWeight="SemiBold" Foreground="White" Opacity="0">
@@ -179,6 +176,7 @@
     </Button>
    </StackPanel>
    <StackPanel x:Name="StripActions" Orientation="Horizontal" Spacing="2" Margin="0,8,8,0"
+               Background="#BF10191C" CornerRadius="6"
                HorizontalAlignment="Right" VerticalAlignment="Top" Opacity="0" IsHitTestVisible="False">
     <StackPanel.OpacityTransition><ScalarTransition Duration="0:0:0.15"/></StackPanel.OpacityTransition>
     <StackPanel.Resources>
@@ -192,6 +190,9 @@
       <Setter Property="Foreground" Value="White"/>
      </Style>
     </StackPanel.Resources>
+    <Button x:Name="StripSettings" Click="ShowStripSettings" ToolTipService.ToolTip="极简模式外观" AutomationProperties.Name="极简模式外观">
+     <FontIcon Glyph="&#xE9E9;" FontSize="14"/>
+    </Button>
     <Button x:Name="RestoreButton" Click="ToggleMinimal" ToolTipService.ToolTip="返回普通模式 (F8)" AutomationProperties.Name="返回普通模式">
      <FontIcon Glyph="&#xE923;" FontSize="14"/>
     </Button>

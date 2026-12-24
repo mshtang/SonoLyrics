@@ -26,7 +26,7 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>
   <Target Name="PublishWindowResources" AfterTargets="Publish">
-    <Copy SourceFiles="$(TargetDir)App.xbf;$(TargetDir)MainWindow.xbf;$(TargetDir)$(AssemblyName).pri"
+    <Copy SourceFiles="$(TargetDir)App.xbf;$(TargetDir)MainWindow.xbf;$(TargetDir)StripSettingsWindow.xbf;$(TargetDir)$(AssemblyName).pri"
           DestinationFolder="$(PublishDir)" />
   </Target>
 </Project>

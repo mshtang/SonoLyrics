@@ -119,6 +119,12 @@ public sealed partial class MainWindow
         if (StripSearch.Visibility == Visibility.Visible) throw new InvalidOperationException("Outage search prompt");
         ShowLyrics(new(Status.Missing));
         RenderStrip(null);
+        if (StripHint.Visibility != Visibility.Visible || StripSearch.Visibility != Visibility.Visible ||
+            SearchLabel.Visibility != Visibility.Collapsed || StripStatus.Visibility != Visibility.Collapsed)
+            throw new InvalidOperationException("Compact strip should show the search icon alone");
+        AppWindow.Resize(new(AppWindow.Size.Width, Pixels(80)));
+        await Task.Delay(350);
+        RenderStrip(null);
         await Capture("minimal-missing");
         if (StripHint.Visibility != Visibility.Visible || StripSearch.Visibility != Visibility.Visible ||
             StripStatus.Text != "未找到歌词") throw new InvalidOperationException("Missing search prompt");
@@ -241,12 +247,40 @@ public sealed partial class MainWindow
         if (MiniNext.Text != displayed!.Lines![4].Text || MiniNext.Opacity < .99 ||
             Microsoft.UI.Xaml.Controls.Canvas.GetTop(MiniPreview) + MiniPreview.Height > Root.ActualHeight)
             throw new InvalidOperationException("Missing, blurred or clipped strip preview");
+        if (Microsoft.UI.Composition.SystemBackdrops.DesktopAcrylicController.IsSupported() &&
+            (acrylic == null || Backdrop.Visibility == Visibility.Visible))
+            throw new InvalidOperationException("Strip acrylic not attached");
+        stripMotion = true;
+        stripBackground = 79;
+        ApplyStripOpacity();
+        UpdateBackgroundMotion();
+        CheckBackgroundMotion(false);
+        stripBackground = 80;
+        ApplyStripOpacity();
+        UpdateBackgroundMotion();
+        await Task.Delay(350);
+        CheckBackgroundMotion(true);
+        if (StripTint.Background != null || Math.Abs(StripTint.Opacity - .8) > .001)
+            throw new InvalidOperationException("Dynamic strip must apply opacity only once");
+        var frame = await BackgroundFrame();
+        await Task.Delay(450);
+        var nextFrame = await BackgroundFrame();
+        if (frame.SequenceEqual(nextFrame))
+            throw new InvalidOperationException("Strip background did not move");
+        stripMotion = false;
+        UpdateBackgroundMotion();
+        CheckBackgroundMotion(false);
+        stripBackground = 100;
+        ApplyStripOpacity();
+        if (StripTint.Background is not Microsoft.UI.Xaml.Media.LinearGradientBrush gradient ||
+            gradient.GradientStops.Count != 3 || gradient.StartPoint.Y != gradient.EndPoint.Y)
+            throw new InvalidOperationException("Expected a horizontal strip gradient after stopping motion");
+        await Capture("minimal-static");
+        stripBackground = 35;
+        ApplyStripOpacity();
         if (MiniLine.Text != displayed!.Lines![3].Text || MiniLine.TextHighlighters.Count != 1 ||
             Root.ActualHeight > 100 || !minimal)
-            throw new InvalidOperationException("Strip line, highlight or height mismatch");
-        if (Microsoft.UI.Composition.SystemBackdrops.DesktopAcrylicController.IsSupported() &&
-            (acrylic == null || StripTint.Background != palette || Backdrop.Visibility == Visibility.Visible))
-            throw new InvalidOperationException("Strip acrylic not attached");
+            throw new InvalidOperationException($"Strip mismatch: height={Root.ActualHeight}, mode={mode}, index={highlighted}, syllable={syllable}, marks={MiniLine.TextHighlighters.Count}, browsing={browsing}, karaoke={style.Karaoke}");
         var offset = MiniLine.TransformToVisual(Root).TransformPoint(default);
         SetHover(true);
         await Capture("minimal-actions");
@@ -290,7 +324,8 @@ public sealed partial class MainWindow
         dragging = false;
         edge = verticalEdge = 0;
         await Task.Delay(300);
-        if (AppWindow.Size.Height != Pixels(64) || MiniLine.FontSize >= 26 ||
+        if (AppWindow.Size.Height != Pixels(40) || MiniLine.FontSize >= 26 ||
+            MiniPreview.Visibility != Visibility.Collapsed || StripSleeve.Visibility != Visibility.Collapsed ||
             MiniLine.TransformToVisual(Root).TransformPoint(default).X < 0)
             throw new InvalidOperationException("Strip clipped short lyric");
         clock.Sample(snapshot! with { SampleMs = Environment.TickCount64, PositionMs = 41000 }, seek: true);
@@ -308,7 +343,7 @@ public sealed partial class MainWindow
         await Task.Delay(400);
         ToggleMinimal(this, new());
         await Task.Delay(400);
-        if (Math.Abs(AppWindow.Size.Width - Pixels(360)) > 1 || AppWindow.Size.Height != Pixels(64))
+        if (Math.Abs(AppWindow.Size.Width - Pixels(360)) > 1 || AppWindow.Size.Height != Pixels(40))
             throw new InvalidOperationException("Lost strip width");
         CheckStripBorders();
         ToggleMinimal(this, new());

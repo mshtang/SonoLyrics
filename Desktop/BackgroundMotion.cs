@@ -57,7 +57,8 @@ public sealed partial class MainWindow
 
     private void UpdateBackgroundMotion()
     {
-        if (!immersive) { StopBackgroundMotion(); return; }
+        if (minimal) UpdateStripTint();
+        if (!immersive && !UseStripMotion) { StopBackgroundMotion(); return; }
         if (flowSession != null) return;
         flowSession = new();
         UpdateFlowColors(animate: false);
@@ -129,8 +130,8 @@ public sealed partial class MainWindow
                 }
 
                 // Software fallback keeps at most one frame in flight.
-                bool wide = Root.ActualWidth >= Root.ActualHeight;
-                int width = wide ? 1152 : 640, height = wide ? 640 : 1152;
+                bool wide = minimal || Root.ActualWidth >= Root.ActualHeight;
+                int width = wide ? 1152 : 640, height = minimal ? 160 : wide ? 640 : 1152;
                 if (pixels.Length == 0) pixels = new byte[width * height * 4];
                 float seconds = (now - start) / 1000f;
                 await Task.Run(() => DrawFlow(pixels, width, height, colors, seconds, token), token);

@@ -6,6 +6,12 @@
    <ResourceDictionary.MergedDictionaries>
     <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls"/>
    </ResourceDictionary.MergedDictionaries>
+   <SvgImageSource x:Key="AppLogo" UriSource="ms-appx:///SonoLyrics.svg"/>
+   <LinearGradientBrush x:Key="WindowGradient" StartPoint="0,0" EndPoint=".75,1">
+    <GradientStop Color="#205759" Offset="0"/>
+    <GradientStop Color="#18343E" Offset=".48"/>
+    <GradientStop Color="#10141F" Offset="1"/>
+   </LinearGradientBrush>
   </ResourceDictionary>
  </Application.Resources>
 </Application>

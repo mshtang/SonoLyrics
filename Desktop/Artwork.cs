@@ -54,6 +54,7 @@ public sealed partial class MainWindow
         palette = null;
         ApplyPalette();
         OldCover.Source = OldLargeCover.Source = Cover.Source = LargeCover.Source = null;
+        if (minimal) RenderStrip(clock.Position(Environment.TickCount64));
         UpdateChrome();
     }
 
@@ -107,6 +108,7 @@ public sealed partial class MainWindow
         coverColors = colors;
         OldCover.Source = OldLargeCover.Source = Cover.Source;
         Cover.Source = LargeCover.Source = image;
+        if (minimal) RenderStrip(clock.Position(Environment.TickCount64));
         UpdateChrome();
         Fade(Cover);
         Fade(LargeCover);

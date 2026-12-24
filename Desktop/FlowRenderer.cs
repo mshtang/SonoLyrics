@@ -9,7 +9,7 @@ using WinRT;
 
 namespace SonoLyrics;
 
-// Owns the D3D11 resources for one immersive/fullscreen session.
+// Owns the D3D11 resources for one animated background session.
 internal sealed class FlowRenderer : IDisposable
 {
     [ComImport, Guid("63aad0b8-7c24-40ff-85a8-640d944cc325"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

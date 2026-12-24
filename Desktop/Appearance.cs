@@ -33,14 +33,7 @@ public sealed partial class MainWindow
 
     private void InitializeView()
     {
-        if (AppWindowTitleBar.IsCustomizationSupported())
-        {
-            ExtendsContentIntoTitleBar = true;
-            SetTitleBar(DragArea);
-            AppWindow.TitleBar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
-            AppWindow.TitleBar.ButtonForegroundColor = Microsoft.UI.Colors.White;
-            AppWindow.TitleBar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
-        }
+        App.ConfigureTitleBar(this, DragArea);
         Sleeve.Translation = new(0, 0, 16);
         AppWindow.Changed += (_, e) =>
         {
@@ -76,6 +69,7 @@ public sealed partial class MainWindow
         Shortcut(VirtualKey.Escape, () =>
         {
             if (manualRevision != null) ClosePicker();
+            else if (stripSettings != null) stripSettings.Close();
             else if (minimal) ToggleMinimal(this, new());
             else if (fullscreen) ToggleScreen(this, new());
             else if (immersive) ToggleFocusMode(this, new());
@@ -203,7 +197,7 @@ public sealed partial class MainWindow
         bool idle = Environment.TickCount64 - lastMove > 3000;
         Toolbar.Opacity = idle && !Rooms.IsDropDownOpen && Picker.Visibility == Visibility.Collapsed ? .52 : 1;
         bool reveal = hovering || Environment.TickCount64 < touchUntil;
-        RestoreButton.IsTabStop = QuitButton.IsTabStop = minimal && reveal;
+        StripSettings.IsTabStop = RestoreButton.IsTabStop = QuitButton.IsTabStop = minimal && reveal;
         StripActions.IsHitTestVisible = minimal && reveal;
         StripActions.Opacity = minimal && reveal ? 1 : 0;
         ExitFocus.Visibility = ShowWhen(immersive);
@@ -254,7 +248,7 @@ public sealed partial class MainWindow
     private void ResizeView()
     {
         UpdateChrome();
-        if (minimal) { RenderStrip(clock.Position(Environment.TickCount64)); return; }
+        if (minimal) { UpdateTiming(clock.Position(Environment.TickCount64)); return; }
         Sleeve.Width = Sleeve.Height = Compact ? 38 : 68;
         Sleeve.Visibility = ShowWhen(Root.ActualWidth >= 310);
         Header.Margin = Compact ? new(18, 5, 18, 4) : new(26, 12, 26, 10);

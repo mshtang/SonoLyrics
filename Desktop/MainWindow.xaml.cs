@@ -13,7 +13,8 @@ public sealed partial class MainWindow : Window
     private static readonly string Folder = Path.Combine(Environment.GetFolderPath(
         Environment.SpecialFolder.LocalApplicationData), "SonoLyrics");
     private static readonly string Settings = Path.Combine(Folder, "window.json");
-    private record Preferences(int Width, int Height, bool Pinned, string? RoomName, Appearance? Style = null, StripBounds? Strip = null);
+    private record Preferences(int Width, int Height, bool Pinned, string? RoomName, Appearance? Style = null,
+        StripBounds? Strip = null, int StripBackground = 35, int StripFont = 100, bool StripMotion = false);
     private readonly LyricsSession lyrics = new([], Folder);
     private readonly Playback playback;
     private readonly SonosSource sonos;
@@ -52,10 +53,10 @@ public sealed partial class MainWindow : Window
         MiniNext.Loaded += (_, _) => AddTextShadow(NextShadow, MiniNext);
         Closed += (_, _) =>
         {
+            stripSettings?.Close();
             StopBackgroundMotion();
             acrylic?.Dispose();
         };
-        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "SonoLyrics.ico"));
         Directory.CreateDirectory(Folder);
         var dispatcher = DispatcherQueue;
         sonos = new(() => dispatcher.TryEnqueue(OnPlaybackEvent));
@@ -83,6 +84,9 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { }
         stripBounds = prefs.Strip;
+        stripBackground = Math.Clamp(prefs.StripBackground, 1, 100);
+        stripFont = Math.Clamp(prefs.StripFont, 10, 100);
+        stripMotion = prefs.StripMotion;
         style = prefs.Style ?? new();
         roomName = prefs.RoomName;
         Pin.IsChecked = presenter.IsAlwaysOnTop = prefs.Pinned;
@@ -120,7 +124,8 @@ public sealed partial class MainWindow : Window
         try
         {
             File.WriteAllText(Settings, JsonSerializer.Serialize(
-                new Preferences(size.Width, size.Height, presenter.IsAlwaysOnTop, roomName, style, stripBounds)));
+                new Preferences(size.Width, size.Height, presenter.IsAlwaysOnTop, roomName, style, stripBounds,
+                    stripBackground, stripFont, stripMotion)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
