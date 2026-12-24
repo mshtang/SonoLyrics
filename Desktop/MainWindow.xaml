@@ -206,7 +206,7 @@
    <Button.OpacityTransition><ScalarTransition Duration="0:0:0.15"/></Button.OpacityTransition>
   </Button>
   <Grid Grid.Row="2" Grid.RowSpan="3" x:Name="Picker" Visibility="Collapsed" Background="#F9121F29" Margin="10" CornerRadius="16"
-        Padding="16,16" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="8">
+        Padding="16,16" RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="8">
    <Grid ColumnDefinitions="*,Auto">
     <TextBlock x:Name="PickerTitle" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
     <Button Grid.Column="1" x:Name="PickerAction" Click="PickerActionClick"/>
@@ -217,12 +217,18 @@
     <Button Grid.Column="1" Content="搜索" Click="SubmitSearch"/>
     <Button Grid.Column="2" Content="忘记匹配" Click="ForgetMatch" ToolTipService.ToolTip="忘记这首歌的匹配，下次播放时重新查找"/>
    </Grid>
-   <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+   <Border Grid.Row="2" BorderBrush="#33FFFFFF" BorderThickness="0,0,0,1" Padding="0,6,0,9">
+    <StackPanel BorderBrush="#8EF4D5" BorderThickness="3,0,0,0" Padding="10,0,13,0" Spacing="2">
+     <TextBlock Text="当前播放" Foreground="#8EF4D5" FontSize="12"/>
+     <Border x:Name="PickerTrack"/>
+    </StackPanel>
+   </Border>
+   <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="6">
     <TextBlock x:Name="PickerHint" Foreground="#A5CBC7" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="13"/>
     <ComboBox Grid.Column="1" x:Name="SourceFilter" Visibility="Collapsed" SelectionChanged="FilterChanged"
               MaxWidth="135" AutomationProperties.Name="筛选歌词来源"/>
    </Grid>
-   <ScrollViewer Grid.Row="3" x:Name="OptionsScroll" HorizontalScrollBarVisibility="Disabled">
+   <ScrollViewer Grid.Row="4" x:Name="OptionsScroll" HorizontalScrollBarVisibility="Disabled">
     <StackPanel x:Name="Options" Spacing="6"/>
    </ScrollViewer>
   </Grid>
