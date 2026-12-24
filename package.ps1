@@ -36,6 +36,10 @@ Copy-Item '快速开始.md','THIRD-PARTY.md' $package
 Copy-Item 'notices/Lyricify-Apache-2.0.txt' $notices
 Copy-Item vendor/openphonos/LICENSE (Join-Path $notices 'OpenPhonos-MIT.txt')
 $mit = Get-Content vendor/openphonos/LICENSE -Raw
+$mit.Replace('Copyright (c) 2024 Andy Pennell','Copyright (c) Amer Koleci and Contributors') |
+    Set-Content (Join-Path $notices 'Vortice-MIT.txt')
+$mit.Replace('Copyright (c) 2024 Andy Pennell','Copyright (c) 2010-2017 Alexandre Mutel, 2017-2023 Jeremy Koritzinsky, 2023-2024 Amer Koleci') |
+    Set-Content (Join-Path $notices 'SharpGen-MIT.txt')
 $mit.Replace('Copyright (c) 2024 Andy Pennell','Copyright © 2000-2022 SharpZipLib Contributors') |
     Set-Content (Join-Path $notices 'SharpZipLib-MIT.txt')
 $assets = Get-Content Desktop/obj/project.assets.json -Raw | ConvertFrom-Json

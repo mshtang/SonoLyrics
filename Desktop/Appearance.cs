@@ -299,6 +299,8 @@ public sealed partial class MainWindow
         const string repo = "https://github.com/mshtang/SonoLyrics";
         var panel = new StackPanel { Spacing = 8 };
         panel.Children.Add(new TextBlock { Text = $"版本 {AppVersion.Current}  ·  Windows x64", Opacity = .8 });
+        if (lastFlowDevice != null)
+            panel.Children.Add(new TextBlock { Text = $"上次动态背景渲染设备  ·  {lastFlowDevice}", TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(new TextBlock { Text = "跟随 Sonos 播放，在桌面同步显示歌词。", TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(new HyperlinkButton { Content = "GitHub 项目主页", NavigateUri = new(repo) });
         panel.Children.Add(new TextBlock { Text = "使用 OpenPhonos、Lyricify.Lyrics.Helper、CommunityToolkit.Mvvm 等组件。完整声明见发行包内的 THIRD-PARTY.md 和 notices 目录。", TextWrapping = TextWrapping.Wrap });

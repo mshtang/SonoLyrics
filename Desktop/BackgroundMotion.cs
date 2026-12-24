@@ -9,6 +9,8 @@ namespace SonoLyrics;
 public sealed partial class MainWindow
 {
     private CancellationTokenSource? flowSession;
+    private FlowRenderer? flowRenderer;
+    private string? lastFlowDevice;
     private readonly record struct FlowPalette(Vector3 Light, Vector3 Dark, Vector3 Accent)
     {
         public FlowPalette Blend(FlowPalette next, float amount) => new(
@@ -66,7 +68,16 @@ public sealed partial class MainWindow
     {
         flowSession?.Cancel();
         flowSession = null;
+        ReleaseFlowRenderer();
         Flow.Background = null;
+    }
+
+    private void ReleaseFlowRenderer()
+    {
+        var renderer = flowRenderer;
+        flowRenderer = null;
+        FlowPanel.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
+        renderer?.Dispose();
     }
 
     private async void RunBackground(CancellationTokenSource session)
@@ -77,14 +88,50 @@ public sealed partial class MainWindow
         byte[] pixels = [];
         try
         {
-            // One in-flight frame. Only bitmap upload and XAML access run on the UI thread.
+            bool useGpu = true;
             while (!token.IsCancellationRequested)
             {
+                if (!AppWindow.IsVisible || IsIconic(WinRT.Interop.WindowNative.GetWindowHandle(this)) ||
+                    Root.ActualWidth <= 0 || Root.ActualHeight <= 0)
+                {
+                    await Task.Delay(200, token);
+                    continue;
+                }
                 long now = Environment.TickCount64;
+                var colors = CurrentFlowColors(now);
+                if (useGpu)
+                {
+                    try
+                    {
+                        flowRenderer ??= new FlowRenderer(FlowPanel);
+                        flowRenderer.Draw((uint)Math.Max(1, Pixels(Root.ActualWidth)),
+                            (uint)Math.Max(1, Pixels(Root.ActualHeight)), (float)Density,
+                            colors.Light, colors.Dark, colors.Accent, now - start);
+                        if (FlowPanel.Visibility != Microsoft.UI.Xaml.Visibility.Visible)
+                        {
+                            lastFlowDevice = flowRenderer.AdapterName;
+                            FlowPanel.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
+                        }
+                    }
+                    catch (Exception error)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"Background falling back to CPU: {error}");
+                        lastFlowDevice = "CPU";
+#if LAYOUT_CHECK
+                        File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "flow-error.txt"), error.ToString());
+#endif
+                        ReleaseFlowRenderer();
+                        useGpu = false;
+                        continue;
+                    }
+                    await Task.Delay(Math.Max(1, 34 - (int)(Environment.TickCount64 - now)), token);
+                    continue;
+                }
+
+                // Software fallback keeps at most one frame in flight.
                 bool wide = Root.ActualWidth >= Root.ActualHeight;
                 int width = wide ? 1152 : 640, height = wide ? 640 : 1152;
                 if (pixels.Length == 0) pixels = new byte[width * height * 4];
-                var colors = CurrentFlowColors(now);
                 float seconds = (now - start) / 1000f;
                 await Task.Run(() => DrawFlow(pixels, width, height, colors, seconds, token), token);
                 token.ThrowIfCancellationRequested();
@@ -107,6 +154,9 @@ public sealed partial class MainWindow
             session.Dispose();
         }
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool IsIconic(nint hwnd);
 
     // A stationary interleaved gradient noise threshold keeps adjacent pixels from
     // rounding together. Use the same threshold for B, G and R to avoid color speckles.

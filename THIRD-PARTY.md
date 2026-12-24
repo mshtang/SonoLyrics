@@ -7,6 +7,8 @@
 | OpenPhonos.Sonos、OpenPhonos.UPnP | [cc5ee47](https://github.com/amp64/openphonos/tree/cc5ee47d4aa2dba953ab3c964295e3778d33f0a1) | MIT，© 2024 Andy Pennell。未修改上游源码。 |
 | Lyricify.Lyrics.Helper | [0.2.1](https://www.nuget.org/packages/Lyricify.Lyrics.Helper/0.2.1)，XY Wang | Apache-2.0。随包 README 致谢 LyricParser (MIT) 和 163MusicLyrics (Apache-2.0)。 |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT 和第三方声明 |
+| Vortice.Direct3D11、DirectX、DXGI、D3DCompiler 和 Vortice.Mathematics | 3.9.0，Mathematics 2.1.0 | MIT，© Amer Koleci and Contributors |
+| SharpGen.Runtime、SharpGen.Runtime.COM | 2.4.2-beta | MIT，© Alexandre Mutel、Jeremy Koritzinsky、Amer Koleci |
 | Newtonsoft.Json | 13.0.3 | MIT |
 | SharpZipLib | 1.4.2 | MIT，© 2000–2022 SharpZipLib Contributors |
 | Microsoft.Extensions.*.Abstractions | 9.0.9 | MIT |

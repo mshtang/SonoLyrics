@@ -195,6 +195,7 @@ public sealed partial class MainWindow
 
     private async Task<byte[]> BackgroundFrame()
     {
+        if (flowRenderer != null) return await flowRenderer.CaptureSample();
         var bitmap = new RenderTargetBitmap();
         await bitmap.RenderAsync(Backdrop, 64, 64);
         return (await bitmap.GetPixelsAsync()).ToArray();
@@ -202,7 +203,8 @@ public sealed partial class MainWindow
 
     private void CheckBackgroundMotion(bool enabled)
     {
-        if ((flowSession != null) != enabled || (Flow.Background != null) != enabled)
+        if ((flowSession != null) != enabled || (flowRenderer != null) != enabled ||
+            (FlowPanel.Visibility == Visibility.Visible) != enabled || Flow.Background != null)
             throw new InvalidOperationException($"Unexpected background in {mode}");
     }
 

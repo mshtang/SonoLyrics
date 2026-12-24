@@ -14,10 +14,13 @@
     <DefineConstants Condition="'$(LayoutCheck)' == 'true'">$(DefineConstants);LAYOUT_CHECK</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Flow.hlsl" LogicalName="Flow.hlsl" />
     <Content Include="$(ApplicationIcon)" TargetPath="SonoLyrics.ico"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Assets\SonoLyrics.svg" TargetPath="SonoLyrics.svg"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <PackageReference Include="Vortice.D3DCompiler" Version="3.9.0" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.9.0" />
     <ProjectReference Include="../SonosAdapter/SonosAdapter.csproj" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
