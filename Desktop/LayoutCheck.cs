@@ -266,6 +266,15 @@ public sealed partial class MainWindow
         await Task.Delay(500);
         CheckStripBorders();
         await Capture("minimal");
+        ShowStripSettings(this, new());
+        await Task.Delay(500);
+        var settings = stripSettings!;
+        var content = (FrameworkElement)settings.Content;
+        await Capture("strip-settings", content);
+        if (Math.Abs(content.ActualWidth - 320) > 1 ||
+            content.ActualHeight + 1 < settings.MeasureContentHeight(content.ActualWidth))
+            throw new InvalidOperationException($"Clipped strip settings {content.ActualWidth}x{content.ActualHeight}");
+        settings.Close();
         CheckBackgroundMotion(false);
         if (!AppWindow.ClientSize.Equals(AppWindow.Size))
             throw new InvalidOperationException("Strip still has a non-client frame");
@@ -484,6 +493,10 @@ public sealed partial class MainWindow
         if (point.X < 0 || point.Y < 0 || point.X + popup.ActualWidth > Root.ActualWidth + 1 ||
             point.Y + popup.ActualHeight > Root.ActualHeight + 1)
             throw new InvalidOperationException($"{button.Name} menu {point} {popup.ActualWidth}x{popup.ActualHeight} outside {Root.ActualWidth}x{Root.ActualHeight}");
+        if (popup.Background is not Microsoft.UI.Xaml.Media.SolidColorBrush { Color.A: 255 })
+            throw new InvalidOperationException($"{button.Name} menu background is translucent");
+        if (button == SettingsButton)
+            await Capture(Compact ? "settings-compact" : "settings", popup);
         if (button == ModeButton)
         {
             if (NormalItem.Icon == null || !MinimalItem.IsEnabled)

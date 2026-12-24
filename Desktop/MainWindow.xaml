@@ -6,6 +6,8 @@
   <Grid.Resources>
    <SolidColorBrush x:Key="ModeOpenBackground" Color="#12FFFFFF"/>
    <SolidColorBrush x:Key="ModeCheckForeground" Color="#A1F2DA"/>
+   <SolidColorBrush x:Key="ToolbarMenuBackground" Color="#23282C"/>
+   <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#23282C"/>
    <Style x:Key="Tool" TargetType="ButtonBase">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderThickness" Value="0"/>
@@ -76,7 +78,7 @@
     <FontIcon Glyph="&#xE713;"/>
     <Button.Flyout>
      <MenuFlyout Placement="BottomEdgeAlignedRight" ShouldConstrainToRootBounds="True" Opening="OpenSettingsMenu">
-      <ToggleMenuFlyoutItem x:Name="PinItem" Text="保持窗口置顶" Click="ToggleMenuPin"/>
+      <MenuFlyoutItem x:Name="PinItem" Text="保持窗口置顶" Click="ToggleMenuPin"/>
       <MenuFlyoutItem x:Name="SearchItem" Text="手动搜索歌词" Click="OpenSearch"/>
       <MenuFlyoutSeparator x:Name="ActionSeparator"/>
       <MenuFlyoutItem Text="外观与歌词" Click="OpenAppearance"/>

@@ -276,23 +276,32 @@ public sealed partial class MainWindow
     private void OpenSettingsMenu(object sender, object args)
     {
         PinItem.Visibility = SearchItem.Visibility = ActionSeparator.Visibility = ShowWhen(Pin.Visibility == Visibility.Collapsed);
-        PinItem.IsChecked = Pin.IsChecked == true;
+        PinItem.Text = Pin.IsChecked == true ? "取消窗口置顶" : "保持窗口置顶";
         SearchItem.IsEnabled = Find.IsEnabled;
-        // Keep the extra actions scrollable inside short windows.
-        ((MenuFlyout)sender).MenuFlyoutPresenterStyle = new Style(typeof(MenuFlyoutPresenter))
+        StyleToolbarMenu((MenuFlyout)sender);
+    }
+
+    private void StyleToolbarMenu(MenuFlyout menu)
+    {
+        menu.MenuFlyoutPresenterStyle = new Style(typeof(MenuFlyoutPresenter))
         {
-            Setters = { new Setter(FrameworkElement.MaxHeightProperty, Math.Max(80, Root.ActualHeight - 24)) }
+            Setters =
+            {
+                new Setter(Control.BackgroundProperty, Root.Resources["ToolbarMenuBackground"]),
+                new Setter(FrameworkElement.MaxHeightProperty, Math.Max(80, Root.ActualHeight - 24))
+            }
         };
     }
 
     private void ToggleMenuPin(object sender, RoutedEventArgs args)
     {
-        Pin.IsChecked = PinItem.IsChecked;
+        Pin.IsChecked = Pin.IsChecked != true;
         TogglePin(sender, args);
     }
 
     private void OpenModeMenu(object sender, object args)
     {
+        StyleToolbarMenu((MenuFlyout)sender);
         ModeChevron.Glyph = "\uE70E";
         ModeButton.Background = (Brush)Root.Resources["ModeOpenBackground"];
         MinimalItem.IsEnabled = mode == DisplayMode.Normal && manualRevision == null;

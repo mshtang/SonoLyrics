@@ -22,9 +22,11 @@
 2. 电脑与音箱接入同一局域网，在左上角选择房间。
 3. 在 Sonos App 播放歌曲。用齿轮菜单调整歌词来源、字号和翻译，或在[关于窗口](evidence/about.png)查看版本号。
 
-适用于 Windows x64，目标为 Windows 10 2004 及以上。需要 [.NET 10 Runtime x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) 和 [Windows App Runtime 2.7.2 x64](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads/)。发行包未签名，提供 SHA-256 校验文件。下载后可在 PowerShell 运行 `Get-FileHash .\SonoLyrics-3.1.0-win-x64.zip -Algorithm SHA256`，与对应的 `.sha256` 文件核对。
+适用于 Windows x64，目标为 Windows 10 2004 及以上。需要 [.NET 10 Runtime x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) 和 [Windows App Runtime 2.7.2 x64](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads/)。发行包未签名，提供 SHA-256 校验文件。下载后可在 PowerShell 运行 `Get-FileHash .\SonoLyrics-3.2.0-win-x64.zip -Algorithm SHA256`，与对应的 `.sha256` 文件核对。
 
-**v3.1.0 极简模式更新**　按 F8 打开歌词条，点击右上角的调节按钮，在独立浮窗里实时调整背景和字体不透明度。勾选「动态背景」后，背景不透明度达到 80% 时，歌词条也会显示沉浸和全屏模式中的流动配色。
+**v3.2.0 界面更新**　从「显示模式」菜单切换普通、极简、沉浸和全屏模式。窗口较窄时，可在设置菜单中找到置顶和手动搜索。搜索结果可以独立滚动，方便对照当前歌曲信息。
+
+**极简模式**　按 F8 打开歌词条，点击右上角的调节按钮，在独立浮窗里实时调整背景和字体不透明度。勾选「动态背景」后，背景不透明度达到 80% 时，歌词条也会显示沉浸和全屏模式中的流动配色。
 
 ## 看歌词
 

@@ -12,8 +12,8 @@
     <TextBlock Text="极简模式外观" FontSize="12" FontWeight="SemiBold" Opacity=".8" VerticalAlignment="Center"/>
    </StackPanel>
   </Grid>
-  <Grid Grid.Row="1">
-  <StackPanel x:Name="SettingsPanel" Padding="20,12,20,14" Spacing="8">
+  <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
+  <StackPanel x:Name="SettingsPanel" Padding="20,12,20,0" Spacing="8">
    <Grid>
     <TextBlock Text="背景不透明度"/>
     <TextBlock x:Name="StripBackgroundValue" HorizontalAlignment="Right" Foreground="#90F9D8"/>
@@ -37,11 +37,11 @@
    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
     <CheckBox x:Name="DynamicBackground" Content="动态背景" MinWidth="0" VerticalAlignment="Center"/>
     <TextBlock x:Name="MotionHint" Grid.Column="1" Text="背景不透明度 ≥ 80% 时生效"
-               FontSize="12" Opacity=".75" VerticalAlignment="Center"
+               FontSize="12" Opacity=".75" VerticalAlignment="Center" TextWrapping="Wrap"
                Visibility="Collapsed"/>
    </Grid>
    <Button Content="恢复默认" Click="ResetStripOpacity"/>
   </StackPanel>
-  </Grid>
+  </ScrollViewer>
  </Grid>
 </Window>

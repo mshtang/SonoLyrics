@@ -73,21 +73,16 @@ public sealed partial class MainWindow
         window.Closed += (_, _) =>
         {
             stripSettings = null;
+#if !LAYOUT_CHECK
             Save();
+#endif
         };
 
-        // Size the entire tool window using the strip monitor's scale, including its title bar.
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
         var origin = AppWindow.Position;
-        int width = Math.Min(Pixels(320), area.Width);
-        int frame = window.AppWindow.Size.Height - window.AppWindow.ClientSize.Height;
-        int height = Math.Min((int)Math.Ceiling(window.MeasureContentHeight(width / Density) * Density) + frame, area.Height);
-        int above = origin.Y - Pixels(8) - height;
-        int below = origin.Y + AppWindow.Size.Height + Pixels(8);
-        int x = origin.X + AppWindow.Size.Width - width;
-        int y = above >= area.Y || area.Y - above <= below + height - (area.Y + area.Height) ? above : below;
-        window.AppWindow.MoveAndResize(new(Math.Clamp(x, area.X, area.X + area.Width - width),
-            Math.Clamp(y, area.Y, area.Y + area.Height - height), width, height));
-        window.Activate();
+        var size = AppWindow.Size;
+        // Move to the strip monitor before measuring against the tool window's own DPI.
+        window.AppWindow.Move(origin);
+        window.ShowAtStrip(area, origin, size);
     }
 }
