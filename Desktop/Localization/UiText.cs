@@ -1,0 +1,137 @@
+namespace SonoLyrics;
+
+// Typed accessors for WinUI x:Bind and dynamic controls. Keys are shared by all languages.
+internal sealed partial class LocalizationService
+{
+    public string NativeName => Get(nameof(NativeName));
+    public string MediaUserToken => Get(nameof(MediaUserToken));
+    public string Language => Get(nameof(Language));
+    public string SystemDefault => Get(nameof(SystemDefault));
+    public string ChooseRoom => Get(nameof(ChooseRoom));
+    public string Room => Get(nameof(Room));
+    public string KeepOnTop => Get(nameof(KeepOnTop));
+    public string Pin => Get(nameof(Pin));
+    public string FindLyrics => Get(nameof(FindLyrics));
+    public string DisplayMode => Get(nameof(DisplayMode));
+    public string Normal => Get(nameof(Normal));
+    public string Minimal => Get(nameof(Minimal));
+    public string Immersive => Get(nameof(Immersive));
+    public string Fullscreen => Get(nameof(Fullscreen));
+    public string Settings => Get(nameof(Settings));
+    public string Appearance => Get(nameof(Appearance));
+    public string Sources => Get(nameof(Sources));
+    public string Cache => Get(nameof(Cache));
+    public string RefreshRooms => Get(nameof(RefreshRooms));
+    public string About => Get(nameof(About));
+    public string Connecting => Get(nameof(Connecting));
+    public string Follow => Get(nameof(Follow));
+    public string SearchShort => Get(nameof(SearchShort));
+    public string StripSettings => Get(nameof(StripSettings));
+    public string RestoreTip => Get(nameof(RestoreTip));
+    public string Restore => Get(nameof(Restore));
+    public string Quit => Get(nameof(Quit));
+    public string ExitImmersive => Get(nameof(ExitImmersive));
+    public string Keywords => Get(nameof(Keywords));
+    public string Query => Get(nameof(Query));
+    public string Search => Get(nameof(Search));
+    public string Forget => Get(nameof(Forget));
+    public string ForgetTip => Get(nameof(ForgetTip));
+    public string NowPlaying => Get(nameof(NowPlaying));
+    public string Filter => Get(nameof(Filter));
+    public string BackgroundOpacity => Get(nameof(BackgroundOpacity));
+    public string Transparent => Get(nameof(Transparent));
+    public string Opaque => Get(nameof(Opaque));
+    public string TextOpacity => Get(nameof(TextOpacity));
+    public string Faint => Get(nameof(Faint));
+    public string Clear => Get(nameof(Clear));
+    public string Motion => Get(nameof(Motion));
+    public string MotionHint => Get(nameof(MotionHint));
+    public string Reset => Get(nameof(Reset));
+    public string ExitFullscreen => Get(nameof(ExitFullscreen));
+    public string Display => Get(nameof(Display));
+    public string Unpin => Get(nameof(Unpin));
+    public string Version(string version) => Format(nameof(Version), version);
+    public string Renderer(string device) => Format(nameof(Renderer), device);
+    public string Description => Get(nameof(Description));
+    public string Project => Get(nameof(Project));
+    public string Notices => Get(nameof(Notices));
+    public string Licenses => Get(nameof(Licenses));
+    public string Close => Get(nameof(Close));
+    public string LineSize => Get(nameof(LineSize));
+    public string Translations => Get(nameof(Translations));
+    public string TranslationSize => Get(nameof(TranslationSize));
+    public string Colors => Get(nameof(Colors));
+    public string Karaoke => Get(nameof(Karaoke));
+    public string Soften => Get(nameof(Soften));
+    public string Save => Get(nameof(Save));
+    public string Cancel => Get(nameof(Cancel));
+    public string LastRoom => Get(nameof(LastRoom));
+    public string Offline => Get(nameof(Offline));
+    public string Reconnecting => Get(nameof(Reconnecting));
+    public string NoDevices => Get(nameof(NoDevices));
+    public string SelectRoom => Get(nameof(SelectRoom));
+    public string Idle => Get(nameof(Idle));
+    public string Paused => Get(nameof(Paused));
+    public string UnknownProgress => Get(nameof(UnknownProgress));
+    public string Synced => Get(nameof(Synced));
+    public string Plain => Get(nameof(Plain));
+    public string Unavailable => Get(nameof(Unavailable));
+    public string Instrumental => Get(nameof(Instrumental));
+    public string Missing => Get(nameof(Missing));
+    public string Loading => Get(nameof(Loading));
+    public string UnknownTrack => Get(nameof(UnknownTrack));
+    public string ChooseLyrics => Get(nameof(ChooseLyrics));
+    public string NotFound => Get(nameof(NotFound));
+    public string Choosing => Get(nameof(Choosing));
+    public string ChooseVersion => Get(nameof(ChooseVersion));
+    public string UseFirst => Get(nameof(UseFirst));
+    public string Countdown(int seconds) => Format(nameof(Countdown), seconds);
+    public string Back => Get(nameof(Back));
+    public string SearchHint => Get(nameof(SearchHint));
+    public string Forgotten => Get(nameof(Forgotten));
+    public string EnterQuery => Get(nameof(EnterQuery));
+    public string Searching => Get(nameof(Searching));
+    public string AllSources => Get(nameof(AllSources));
+    public string RetrySources => Get(nameof(RetrySources));
+    public string NoResults => Get(nameof(NoResults));
+    public string Results(int count) => Format(nameof(Results), count);
+    public string PartialFailure => Get(nameof(PartialFailure));
+    public string LoadingChoice => Get(nameof(LoadingChoice));
+    public string NoLyrics => Get(nameof(NoLyrics));
+    public string LoadFailed => Get(nameof(LoadFailed));
+    public string SourceWarning => Get(nameof(SourceWarning));
+    public string NetEase => Get(nameof(NetEase));
+    public string KeepToken => Get(nameof(KeepToken));
+    public string SaveToken => Get(nameof(SaveToken));
+    public string Preferred => Get(nameof(Preferred));
+    public string OriginalCredits => Get(nameof(OriginalCredits));
+    public string SaveRetry => Get(nameof(SaveRetry));
+    public string SourceHint => Get(nameof(SourceHint));
+    public string InvalidToken => Get(nameof(InvalidToken));
+    public string SaveFailed => Get(nameof(SaveFailed));
+    public string DiskCache => Get(nameof(DiskCache));
+    public string On => Get(nameof(On));
+    public string Off => Get(nameof(Off));
+    public string CacheHint => Get(nameof(CacheHint));
+    public string ClearCache => Get(nameof(ClearCache));
+    public string DeleteAll => Get(nameof(DeleteAll));
+    public string DeleteChoices => Get(nameof(DeleteChoices));
+    public string Usage(double used, double limit) => Format(nameof(Usage), used, limit);
+    public string Never => Get(nameof(Never));
+    public string Details(CacheStats info, string last) => Format(nameof(Details), info.Songs, info.Covers, info.Matches, info.Choices, last);
+    public string Updated => Get(nameof(Updated));
+    public string ConfirmDelete => Get(nameof(ConfirmDelete));
+    public string Irreversible => Get(nameof(Irreversible));
+
+    // Match the original identifiers and messages supplied by Core only at the UI boundary.
+    public string? SourceName(string? source) => source == "网易云音乐" ? NetEase : source;
+
+    public string? Warning(string? warning) => warning switch
+    {
+        "缓存正在使用，请稍后重试。" => Get("CacheBusy"),
+        "缓存目录无法读写，请检查磁盘空间和权限。" => Get("CacheUnavailable"),
+        "确认记录已满，本次选择未保存。请清理匹配记录。" => Get("ChoicesFull"),
+        "已选版本暂时没有歌词，请重新搜索。" => Get("PickUnavailable"),
+        _ => warning
+    };
+}

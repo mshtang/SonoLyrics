@@ -13,6 +13,26 @@ public sealed partial class MainWindow
     private SearchResults? matches;
     private int shownSeconds = -1;
 
+    private Func<LocalizationService, string>? pickerHint;
+    private readonly List<(TextBlock Label, string Source)> sourceLabels = [];
+
+    private void SetHint(Func<LocalizationService, string> format)
+    {
+        pickerHint = format;
+        PickerHint.Text = format(Ui);
+    }
+
+    private void RefreshPickerLanguage()
+    {
+        if (Picker.Visibility != Visibility.Visible) return;
+        PickerTitle.Text = choice == null ? Ui.FindLyrics : Ui.ChooseVersion;
+        PickerAction.Content = choice == null ? Ui.Back : Ui.UseFirst;
+        if (pickerHint != null) PickerHint.Text = pickerHint(Ui);
+        foreach (var (label, source) in sourceLabels) label.Text = Ui.SourceName(source);
+        foreach (ComboBoxItem item in SourceFilter.Items)
+            item.Content = Ui.SourceName(item.Tag as string) ?? Ui.AllSources;
+    }
+
     private void UpdatePicker(Track? song)
     {
         Find.IsEnabled = song != null;
@@ -37,8 +57,8 @@ public sealed partial class MainWindow
             choice = pending;
             shownSeconds = -1;
             Picker.Visibility = Visibility.Visible;
-            PickerTitle.Text = "选择歌词版本";
-            PickerAction.Content = "使用首选";
+            PickerTitle.Text = Ui.ChooseVersion;
+            PickerAction.Content = Ui.UseFirst;
             SearchBar.Visibility = Visibility.Collapsed;
             PickerTrack.Child = TrackDetails(song);
             ShowOptions(pending.Options, item => pending.Select(item));
@@ -46,7 +66,7 @@ public sealed partial class MainWindow
         var seconds = pending.Remaining;
         if (shownSeconds == seconds) return;
         shownSeconds = seconds;
-        PickerHint.Text = $"找到多个相近版本。{seconds} 秒后自动选择第一项。";
+        SetHint(ui => ui.Countdown(seconds));
     }
 
     private void ClosePicker()
@@ -55,6 +75,8 @@ public sealed partial class MainWindow
         search = null;
         matches = null;
         SourceFilter.Visibility = Visibility.Collapsed;
+        pickerHint = null;
+        sourceLabels.Clear();
         manualRevision = null;
         choice = null;
         Picker.Visibility = Visibility.Collapsed;
@@ -73,13 +95,13 @@ public sealed partial class MainWindow
         manualRevision = lyrics.Revision;
         choice = null;
         Picker.Visibility = SearchBar.Visibility = Visibility.Visible;
-        PickerTitle.Text = "手动搜索歌词";
-        PickerAction.Content = "返回";
+        PickerTitle.Text = Ui.FindLyrics;
+        PickerAction.Content = Ui.Back;
         Keywords.Text = current.Title;
         PickerTrack.Child = TrackDetails(current);
         Keywords.Focus(FocusState.Programmatic);
         Keywords.SelectAll();
-        PickerHint.Text = "直接搜索已启用的来源，成功加载后记住你选择的版本。";
+        SetHint(ui => ui.SearchHint);
         Options.Children.Clear();
     }
 
@@ -88,7 +110,7 @@ public sealed partial class MainWindow
         if (manualRevision != lyrics.Revision) return;
         var ticket = manualRevision;
         await lyrics.ForgetAsync();
-        if (ticket == manualRevision) PickerHint.Text = "已忘记这首歌的匹配。下次播放时重新查找。";
+        if (ticket == manualRevision) SetHint(ui => ui.Forgotten);
     }
 
     private async void SearchKey(object sender, KeyRoutedEventArgs args)
@@ -109,12 +131,12 @@ public sealed partial class MainWindow
         Options.Children.Clear();
         if (query.Length == 0)
         {
-            PickerHint.Text = "请输入歌名或歌手。";
+            SetHint(ui => ui.EnterQuery);
             return;
         }
         using var request = new CancellationTokenSource();
         search = request;
-        PickerHint.Text = "正在搜索…";
+        SetHint(ui => ui.Searching);
         try
         {
             var results = await Task.Run(() => lyrics.SearchAsync(query, request.Token));
@@ -127,7 +149,9 @@ public sealed partial class MainWindow
 
     private void PresentResults(SearchResults results)
     {
-        var names = results.Items.Select(x => x.Source).Distinct().Prepend("全部来源").ToArray();
+        var names = results.Items.Select(x => x.Source).Distinct()
+            .Select(source => new ComboBoxItem { Tag = source, Content = Ui.SourceName(source) })
+            .Prepend(new ComboBoxItem { Content = Ui.AllSources }).ToArray();
         SourceFilter.ItemsSource = names;
         SourceFilter.SelectedIndex = 0;
         SourceFilter.Visibility = names.Length > 2 ? Visibility.Visible : Visibility.Collapsed;
@@ -145,11 +169,11 @@ public sealed partial class MainWindow
     private void RenderResults()
     {
         if (matches is not { } results) return;
-        var items = SourceFilter.SelectedIndex <= 0 ? results.Items :
-            results.Items.Where(i => i.Source == SourceFilter.SelectedItem as string).ToArray();
-        PickerHint.Text = items.Length == 0
-            ? (results.Failed ? "部分来源不可用，请重试。" : "没有结果，请尝试其他关键词。")
-            : $"找到 {items.Length} 个版本，点击使用。" + (results.Failed ? "部分来源不可用。" : "");
+        var source = (SourceFilter.SelectedItem as ComboBoxItem)?.Tag as string;
+        var items = source == null ? results.Items : results.Items.Where(i => i.Source == source).ToArray();
+        SetHint(ui => items.Length == 0
+            ? (results.Failed ? ui.RetrySources : ui.NoResults)
+            : ui.Results(items.Length) + (results.Failed ? ui.PartialFailure : ""));
         ShowOptions(items, async item => await ApplyResult(results, item));
     }
 
@@ -158,13 +182,13 @@ public sealed partial class MainWindow
         search?.Cancel();
         using var request = new CancellationTokenSource();
         search = request;
-        PickerHint.Text = "正在加载所选歌词…";
+        SetHint(ui => ui.LoadingChoice);
         try
         {
             var status = await Task.Run(() => lyrics.ApplyAsync(results, item, request.Token));
             if (request.IsCancellationRequested) return;
             if (status is Status.Synced or Status.Plain) ClosePicker();
-            else PickerHint.Text = status == Status.Missing ? "该版本暂无歌词，请选择其他结果。" : "加载失败，请重试。";
+            else SetHint(ui => status == Status.Missing ? ui.NoLyrics : ui.LoadFailed);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         finally { if (search == request) search = null; }
@@ -194,11 +218,14 @@ public sealed partial class MainWindow
     private void ShowOptions(IReadOnlyList<Candidate> items, Action<Candidate> pick)
     {
         Options.Children.Clear();
+        sourceLabels.Clear();
         OptionsScroll.ChangeView(null, 0, null, true);
         foreach (var item in items)
         {
             var text = TrackDetails(item.Song, choice != null && item == items[0]);
-            text.Children.Add(new TextBlock { Text = item.Source, Foreground = normal, FontSize = 13 });
+            var source = new TextBlock { Text = Ui.SourceName(item.Source), Foreground = normal, FontSize = 13 };
+            sourceLabels.Add((source, item.Source));
+            text.Children.Add(source);
             var button = new Button { Content = text, HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(12, 8, 12, 8) };
             button.Click += (_, _) => pick(item);

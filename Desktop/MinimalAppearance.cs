@@ -60,7 +60,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        var window = new StripSettingsWindow(stripBackground, stripFont, stripMotion, (background, font, motion) =>
+        var window = new StripSettingsWindow(Ui, stripBackground, stripFont, stripMotion, (background, font, motion) =>
         {
             bool wasMoving = UseStripMotion;
             stripBackground = background;

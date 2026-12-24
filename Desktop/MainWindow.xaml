@@ -43,51 +43,54 @@
    <Grid.OpacityTransition><ScalarTransition Duration="0:0:0.25"/></Grid.OpacityTransition>
    <ComboBox x:Name="Rooms" MinWidth="0" MaxWidth="220" Background="Transparent" BorderThickness="0"
      Height="36" FontSize="14" CornerRadius="8" Padding="10,0" VerticalContentAlignment="Center"
-     HorizontalAlignment="Left" PlaceholderText="选择房间" SelectionChanged="ChooseRoom" AutomationProperties.Name="房间"/>
+     HorizontalAlignment="Left" SelectionChanged="ChooseRoom" AutomationProperties.Name="{x:Bind Ui.Room}"/>
    <ToggleButton Grid.Column="1" x:Name="Pin" Click="TogglePin" Style="{StaticResource Tool}"
-     ToolTipService.ToolTip="保持窗口置顶" AutomationProperties.Name="置顶">
+     ToolTipService.ToolTip="{x:Bind Ui.KeepOnTop}" AutomationProperties.Name="{x:Bind Ui.Pin}">
     <ToggleButton.Resources>
      <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#14A1F2DA"/>
      <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#A1F2DA"/>
     </ToggleButton.Resources>
     <FontIcon Glyph="&#xE718;"/>
    </ToggleButton>
-   <Button x:Name="Find" Grid.Column="2" Style="{StaticResource Tool}" Click="OpenSearch" ToolTipService.ToolTip="手动搜索歌词" AutomationProperties.Name="手动搜索歌词" IsEnabled="False">
+   <Button x:Name="Find" Grid.Column="2" Style="{StaticResource Tool}" Click="OpenSearch" ToolTipService.ToolTip="{x:Bind Ui.FindLyrics}" AutomationProperties.Name="{x:Bind Ui.FindLyrics}" IsEnabled="False">
     <FontIcon Glyph="&#xE721;"/>
    </Button>
    <Button x:Name="ModeButton" Grid.Column="3" Style="{StaticResource Tool}" Margin="6,0"
-     AutomationProperties.Name="显示模式" ToolTipService.ToolTip="显示模式">
+     AutomationProperties.Name="{x:Bind Ui.DisplayMode}" ToolTipService.ToolTip="{x:Bind Ui.DisplayMode}">
     <Grid>
      <FontIcon x:Name="ModeIcon" Glyph="&#xE7F4;" Visibility="Collapsed"/>
      <StackPanel x:Name="ModeCaption" Orientation="Horizontal" Spacing="8">
-      <TextBlock x:Name="ModeLabel" Text="显示模式"/>
+      <TextBlock x:Name="ModeLabel"/>
       <FontIcon x:Name="ModeChevron" Glyph="&#xE70D;" FontSize="10"/>
      </StackPanel>
     </Grid>
     <Button.Flyout>
      <MenuFlyout Placement="BottomEdgeAlignedRight" ShouldConstrainToRootBounds="True"
        Opening="OpenModeMenu" Closed="CloseModeMenu">
-      <MenuFlyoutItem x:Name="NormalItem" Text="普通模式" Click="SelectMode"/>
-      <MenuFlyoutItem x:Name="MinimalItem" Text="极简模式" KeyboardAcceleratorTextOverride="F8" Click="SelectMode"/>
-      <MenuFlyoutItem x:Name="ImmersiveItem" Text="沉浸模式" KeyboardAcceleratorTextOverride="F9" Click="SelectMode"/>
-      <MenuFlyoutItem x:Name="FullscreenItem" Text="全屏模式" KeyboardAcceleratorTextOverride="F11" Click="SelectMode"/>
+      <MenuFlyoutItem x:Name="NormalItem" Text="{x:Bind Ui.Normal}" Click="SelectMode"/>
+      <MenuFlyoutItem x:Name="MinimalItem" Text="{x:Bind Ui.Minimal}" KeyboardAcceleratorTextOverride="F8" Click="SelectMode"/>
+      <MenuFlyoutItem x:Name="ImmersiveItem" Text="{x:Bind Ui.Immersive}" KeyboardAcceleratorTextOverride="F9" Click="SelectMode"/>
+      <MenuFlyoutItem x:Name="FullscreenItem" Text="{x:Bind Ui.Fullscreen}" KeyboardAcceleratorTextOverride="F11" Click="SelectMode"/>
      </MenuFlyout>
     </Button.Flyout>
    </Button>
-   <Button x:Name="SettingsButton" Grid.Column="4" Style="{StaticResource Tool}" ToolTipService.ToolTip="设置" AutomationProperties.Name="设置">
+   <Button x:Name="SettingsButton" Grid.Column="4" Style="{StaticResource Tool}" ToolTipService.ToolTip="{x:Bind Ui.Settings}" AutomationProperties.Name="{x:Bind Ui.Settings}">
     <FontIcon Glyph="&#xE713;"/>
     <Button.Flyout>
      <MenuFlyout Placement="BottomEdgeAlignedRight" ShouldConstrainToRootBounds="True" Opening="OpenSettingsMenu">
-      <MenuFlyoutItem x:Name="PinItem" Text="保持窗口置顶" Click="ToggleMenuPin"/>
-      <MenuFlyoutItem x:Name="SearchItem" Text="手动搜索歌词" Click="OpenSearch"/>
+      <MenuFlyoutItem x:Name="PinItem" Text="{x:Bind Ui.KeepOnTop}" Click="ToggleMenuPin"/>
+      <MenuFlyoutItem x:Name="SearchItem" Text="{x:Bind Ui.FindLyrics}" Click="OpenSearch"/>
       <MenuFlyoutSeparator x:Name="ActionSeparator"/>
-      <MenuFlyoutItem Text="外观与歌词" Click="OpenAppearance"/>
-      <MenuFlyoutItem Text="歌词来源" Click="OpenSources"/>
-      <MenuFlyoutItem Text="缓存管理" Click="OpenCache"/>
+      <MenuFlyoutItem Text="{x:Bind Ui.Appearance}" Click="OpenAppearance"/>
+      <MenuFlyoutItem Text="{x:Bind Ui.Sources}" Click="OpenSources"/>
+      <MenuFlyoutSubItem x:Name="LanguageMenu" Text="{x:Bind Ui.Language}">
+       <MenuFlyoutItem Text="{x:Bind Ui.SystemDefault}" Tag="system" Click="ChangeLanguage"/>
+      </MenuFlyoutSubItem>
+      <MenuFlyoutItem Text="{x:Bind Ui.Cache}" Click="OpenCache"/>
       <MenuFlyoutSeparator/>
-      <MenuFlyoutItem Text="刷新房间" Command="{x:Bind Rediscover}"/>
+      <MenuFlyoutItem Text="{x:Bind Ui.RefreshRooms}" Command="{x:Bind Rediscover}"/>
       <MenuFlyoutSeparator/>
-      <MenuFlyoutItem Text="关于 SonoLyrics" Click="OpenAbout"/>
+      <MenuFlyoutItem Text="{x:Bind Ui.About}" Click="OpenAbout"/>
      </MenuFlyout>
     </Button.Flyout>
    </Button>
@@ -137,7 +140,7 @@
     </Grid>
     <TextBlock x:Name="EmptySong" FontSize="21" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"/>
     <TextBlock x:Name="EmptyArtist" Opacity=".75" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"/>
-    <TextBlock x:Name="Message" Text="正在连接…" Foreground="#B6DBD6" TextWrapping="Wrap" TextAlignment="Center" FontSize="15"/>
+    <TextBlock x:Name="Message" Text="{x:Bind Ui.Connecting}" Foreground="#B6DBD6" TextWrapping="Wrap" TextAlignment="Center" FontSize="15"/>
    </StackPanel>
    <StackPanel x:Name="Interlude" Orientation="Horizontal" Spacing="8" Padding="0,6,0,0"
                HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,16"
@@ -154,7 +157,7 @@
     <Ellipse/>
     <Ellipse/>
    </StackPanel>
-   <Button x:Name="Follow" Content="回到当前歌词" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12" Background="#EE20333B" CornerRadius="18" Visibility="Collapsed" Click="ResumeFollow"/>
+   <Button x:Name="Follow" Content="{x:Bind Ui.Follow}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12" Background="#EE20333B" CornerRadius="18" Visibility="Collapsed" Click="ResumeFollow"/>
   </Grid>
   </Grid>
   <Grid x:Name="Footer" Grid.Row="4" Padding="26,8,26,16" RowDefinitions="Auto,Auto" RowSpacing="8" ColumnDefinitions="Auto,*,Auto">
@@ -193,10 +196,10 @@
                HorizontalAlignment="Center" VerticalAlignment="Top">
     <TextBlock x:Name="StripStatus" VerticalAlignment="Center" Foreground="White" Opacity=".9"/>
     <Button x:Name="StripSearch" Click="SearchFromStrip" Padding="4,1" Background="Transparent"
-            BorderThickness="0" Foreground="#8EF4FF" AutomationProperties.Name="手动搜索歌词">
+            BorderThickness="0" Foreground="#8EF4FF" AutomationProperties.Name="{x:Bind Ui.FindLyrics}">
      <StackPanel Orientation="Horizontal" Spacing="5">
       <FontIcon Glyph="&#xE721;" FontSize="14"/>
-      <TextBlock x:Name="SearchLabel" Text="手动搜索"/>
+      <TextBlock x:Name="SearchLabel" Text="{x:Bind Ui.SearchShort}"/>
      </StackPanel>
     </Button>
    </StackPanel>
@@ -215,19 +218,19 @@
       <Setter Property="Foreground" Value="White"/>
      </Style>
     </StackPanel.Resources>
-    <Button x:Name="StripSettings" Click="ShowStripSettings" ToolTipService.ToolTip="极简模式外观" AutomationProperties.Name="极简模式外观">
+    <Button x:Name="StripSettings" Click="ShowStripSettings" ToolTipService.ToolTip="{x:Bind Ui.StripSettings}" AutomationProperties.Name="{x:Bind Ui.StripSettings}">
      <FontIcon Glyph="&#xE9E9;" FontSize="14"/>
     </Button>
-    <Button x:Name="RestoreButton" Click="ToggleMinimal" ToolTipService.ToolTip="返回普通模式 (F8)" AutomationProperties.Name="返回普通模式">
+    <Button x:Name="RestoreButton" Click="ToggleMinimal" ToolTipService.ToolTip="{x:Bind Ui.RestoreTip}" AutomationProperties.Name="{x:Bind Ui.Restore}">
      <FontIcon Glyph="&#xE923;" FontSize="14"/>
     </Button>
-    <Button x:Name="QuitButton" Click="CloseApp" ToolTipService.ToolTip="退出 SonoLyrics" AutomationProperties.Name="退出 SonoLyrics">
+    <Button x:Name="QuitButton" Click="CloseApp" ToolTipService.ToolTip="{x:Bind Ui.Quit}" AutomationProperties.Name="{x:Bind Ui.Quit}">
      <Button.Resources><SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#D13438"/></Button.Resources>
      <FontIcon Glyph="&#xE8BB;" FontSize="14"/>
     </Button>
    </StackPanel>
   </Grid>
-  <Button x:Name="ExitFocus" Grid.Row="3" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="12" Height="44" Width="108" Opacity="0" IsHitTestVisible="False" Content="退出沉浸" Click="ExitFocusClick">
+  <Button x:Name="ExitFocus" Grid.Row="3" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="12" Height="44" Width="108" Opacity="0" IsHitTestVisible="False" Click="ExitFocusClick">
    <Button.OpacityTransition><ScalarTransition Duration="0:0:0.15"/></Button.OpacityTransition>
   </Button>
   <Grid Grid.Row="2" Grid.RowSpan="3" x:Name="Picker" Visibility="Collapsed" Background="#F9121F29" Margin="10" CornerRadius="16"
@@ -237,21 +240,21 @@
     <Button Grid.Column="1" x:Name="PickerAction" Click="PickerActionClick"/>
    </Grid>
    <Grid Grid.Row="1" x:Name="SearchBar" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-    <TextBox x:Name="Keywords" PlaceholderText="歌名、歌手或专辑" MaxLength="200" KeyDown="SearchKey"
-             AutomationProperties.Name="搜索关键词"/>
-    <Button Grid.Column="1" Content="搜索" Click="SubmitSearch"/>
-    <Button Grid.Column="2" Content="忘记匹配" Click="ForgetMatch" ToolTipService.ToolTip="忘记这首歌的匹配，下次播放时重新查找"/>
+    <TextBox x:Name="Keywords" PlaceholderText="{x:Bind Ui.Keywords}" MaxLength="200" KeyDown="SearchKey"
+             AutomationProperties.Name="{x:Bind Ui.Query}"/>
+    <Button Grid.Column="1" Content="{x:Bind Ui.Search}" Click="SubmitSearch"/>
+    <Button Grid.Column="2" Content="{x:Bind Ui.Forget}" Click="ForgetMatch" ToolTipService.ToolTip="{x:Bind Ui.ForgetTip}"/>
    </Grid>
    <Border Grid.Row="2" BorderBrush="#33FFFFFF" BorderThickness="0,0,0,1" Padding="0,6,0,9">
     <StackPanel BorderBrush="#8EF4D5" BorderThickness="3,0,0,0" Padding="10,0,13,0" Spacing="2">
-     <TextBlock Text="当前播放" Foreground="#8EF4D5" FontSize="12"/>
+     <TextBlock Text="{x:Bind Ui.NowPlaying}" Foreground="#8EF4D5" FontSize="12"/>
      <Border x:Name="PickerTrack"/>
     </StackPanel>
    </Border>
    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="6">
     <TextBlock x:Name="PickerHint" Foreground="#A5CBC7" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="13"/>
     <ComboBox Grid.Column="1" x:Name="SourceFilter" Visibility="Collapsed" SelectionChanged="FilterChanged"
-              MaxWidth="135" AutomationProperties.Name="筛选歌词来源"/>
+              MaxWidth="135" AutomationProperties.Name="{x:Bind Ui.Filter}"/>
    </Grid>
    <ScrollViewer Grid.Row="4" x:Name="OptionsScroll" HorizontalScrollBarVisibility="Disabled">
     <StackPanel x:Name="Options" Spacing="6"/>

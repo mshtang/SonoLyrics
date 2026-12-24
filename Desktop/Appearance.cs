@@ -203,7 +203,7 @@ public sealed partial class MainWindow
         StripActions.IsHitTestVisible = minimal && reveal;
         StripActions.Opacity = minimal && reveal ? 1 : 0;
         ExitFocus.Visibility = ShowWhen(immersive);
-        ExitFocus.Content = fullscreen ? "退出全屏" : "退出沉浸";
+        ExitFocus.Content = fullscreen ? Ui.ExitFullscreen : Ui.ExitImmersive;
         ExitFocus.IsTabStop = ExitFocus.IsHitTestVisible = immersive && reveal;
         ExitFocus.Opacity = reveal ? 1 : 0;
         DragArea.Visibility = ShowWhen(ExtendsContentIntoTitleBar && !fullscreen && !minimal);
@@ -255,7 +255,7 @@ public sealed partial class MainWindow
         Toolbar.ColumnSpacing = iconOnly ? 0 : 4;
         Toolbar.Margin = narrow ? new(6, 6, 6, 0) : new(14, 6, 14, 0);
         Pin.Visibility = Find.Visibility = ShowWhen(!overflow);
-        ModeLabel.Text = narrow ? "显示" : "显示模式";
+        ModeLabel.Text = narrow ? Ui.Display : Ui.DisplayMode;
         ModeIcon.Visibility = ShowWhen(iconOnly);
         ModeCaption.Visibility = ShowWhen(!iconOnly);
         ModeButton.Margin = narrow ? new(0) : new(6, 0, 6, 0);
@@ -276,7 +276,9 @@ public sealed partial class MainWindow
     private void OpenSettingsMenu(object sender, object args)
     {
         PinItem.Visibility = SearchItem.Visibility = ActionSeparator.Visibility = ShowWhen(Pin.Visibility == Visibility.Collapsed);
-        PinItem.Text = Pin.IsChecked == true ? "取消窗口置顶" : "保持窗口置顶";
+        PinItem.Text = Pin.IsChecked == true ? Ui.Unpin : Ui.KeepOnTop;
+        foreach (MenuFlyoutItem item in LanguageMenu.Items)
+            item.Icon = item.Tag as string == Ui.Preference ? new FontIcon { Glyph = "\uE73E" } : null;
         SearchItem.IsEnabled = Find.IsEnabled;
         StyleToolbarMenu((MenuFlyout)sender);
     }
@@ -365,16 +367,16 @@ public sealed partial class MainWindow
     {
         const string repo = "https://github.com/mshtang/SonoLyrics";
         var panel = new StackPanel { Spacing = 8 };
-        panel.Children.Add(new TextBlock { Text = $"版本 {AppVersion.Current}  ·  Windows x64", Opacity = .8 });
+        panel.Children.Add(new TextBlock { Text = Ui.Version(AppVersion.Current), Opacity = .8 });
         if (lastFlowDevice != null)
-            panel.Children.Add(new TextBlock { Text = $"上次动态背景渲染设备  ·  {lastFlowDevice}", TextWrapping = TextWrapping.Wrap });
-        panel.Children.Add(new TextBlock { Text = "跟随 Sonos 播放，在桌面同步显示歌词。", TextWrapping = TextWrapping.Wrap });
-        panel.Children.Add(new HyperlinkButton { Content = "GitHub 项目主页", NavigateUri = new(repo) });
-        panel.Children.Add(new TextBlock { Text = "使用 OpenPhonos、Lyricify.Lyrics.Helper、CommunityToolkit.Mvvm 等组件。完整声明见发行包内的 THIRD-PARTY.md 和 notices 目录。", TextWrapping = TextWrapping.Wrap });
-        panel.Children.Add(new HyperlinkButton { Content = "查看第三方组件与许可", NavigateUri = new($"{repo}/blob/v{AppVersion.Current}/THIRD-PARTY.md") });
+            panel.Children.Add(new TextBlock { Text = Ui.Renderer(lastFlowDevice), TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text = Ui.Description, TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new HyperlinkButton { Content = Ui.Project, NavigateUri = new(repo) });
+        panel.Children.Add(new TextBlock { Text = Ui.Notices, TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new HyperlinkButton { Content = Ui.Licenses, NavigateUri = new($"{repo}/blob/v{AppVersion.Current}/THIRD-PARTY.md") });
         var dialog = new ContentDialog
         {
-            Title = "SonoLyrics", CloseButtonText = "关闭", XamlRoot = Root.XamlRoot, RequestedTheme = ElementTheme.Dark,
+            Title = "SonoLyrics", CloseButtonText = Ui.Close, XamlRoot = Root.XamlRoot, RequestedTheme = ElementTheme.Dark,
             Content = new ScrollViewer { Content = panel, MaxHeight = Math.Max(100, Root.ActualHeight - 190) }
         };
 #if LAYOUT_CHECK
@@ -391,17 +393,17 @@ public sealed partial class MainWindow
 
     private async Task ShowAppearanceAsync()
     {
-        var size = new Slider { Header = "当前行字号", Minimum = 24, Maximum = 42, Value = style.Size };
-        var translate = new CheckBox { Content = "显示翻译（若有）", IsChecked = style.Translate };
-        var secondary = new Slider { Header = "翻译字号", Minimum = 14, Maximum = 26, Value = style.TranslationSize };
-        var colors = new CheckBox { Content = "背景跟随专辑配色", IsChecked = style.Colors };
-        var karaoke = new CheckBox { Content = "逐字高亮（需要逐字时间）", IsChecked = style.Karaoke };
-        var soften = new CheckBox { Content = "柔化远处歌词", IsChecked = style.Soften };
+        var size = new Slider { Header = Ui.LineSize, Minimum = 24, Maximum = 42, Value = style.Size };
+        var translate = new CheckBox { Content = Ui.Translations, IsChecked = style.Translate };
+        var secondary = new Slider { Header = Ui.TranslationSize, Minimum = 14, Maximum = 26, Value = style.TranslationSize };
+        var colors = new CheckBox { Content = Ui.Colors, IsChecked = style.Colors };
+        var karaoke = new CheckBox { Content = Ui.Karaoke, IsChecked = style.Karaoke };
+        var soften = new CheckBox { Content = Ui.Soften, IsChecked = style.Soften };
         var panel = new StackPanel { Spacing = 6, Children = { size, translate, secondary, karaoke, colors, soften } };
         var dialog = new ContentDialog
         {
-            Title = "外观与歌词", XamlRoot = Root.XamlRoot, RequestedTheme = ElementTheme.Dark,
-            PrimaryButtonText = "保存", CloseButtonText = "取消",
+            Title = Ui.Appearance, XamlRoot = Root.XamlRoot, RequestedTheme = ElementTheme.Dark,
+            PrimaryButtonText = Ui.Save, CloseButtonText = Ui.Cancel,
             Content = new ScrollViewer { Content = panel, MaxHeight = Math.Max(100, Root.ActualHeight - 190) }
         };
 #if LAYOUT_CHECK

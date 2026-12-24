@@ -14,7 +14,9 @@ public sealed partial class MainWindow : Window
         Environment.SpecialFolder.LocalApplicationData), "SonoLyrics");
     private static readonly string Settings = Path.Combine(Folder, "window.json");
     private record Preferences(int Width, int Height, bool Pinned, string? RoomName, Appearance? Style = null,
-        StripBounds? Strip = null, int StripBackground = 35, int StripFont = 100, bool StripMotion = false);
+        StripBounds? Strip = null, int StripBackground = 35, int StripFont = 100, bool StripMotion = false,
+        string? Language = null);
+    private LocalizationService Ui { get; set; }
     private readonly LyricsSession lyrics = new([], Folder);
     private readonly Playback playback;
     private readonly SonosSource sonos;
@@ -46,8 +48,25 @@ public sealed partial class MainWindow : Window
 
     public MainWindow()
     {
+        Preferences prefs = new(510, 680, true, null);
+#if !LAYOUT_CHECK
+        try
+        {
+            if (File.Exists(Settings))
+                prefs = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(Settings)) ?? prefs;
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { }
+#endif
+        Ui = new(prefs.Language);
         Rediscover = new RelayCommand(Refresh);
         InitializeComponent();
+        foreach (var tag in LocalizationService.Supported)
+        {
+            var item = new MenuFlyoutItem { Tag = tag, Text = new LocalizationService(tag).NativeName };
+            item.Click += ChangeLanguage;
+            LanguageMenu.Items.Add(item);
+        }
+        Rooms.PlaceholderText = Ui.ChooseRoom;
         normalBackground = Root.Background;
         MiniLine.Loaded += (_, _) => AddTextShadow(LineShadow, MiniLine);
         MiniNext.Loaded += (_, _) => AddTextShadow(NextShadow, MiniNext);
@@ -76,13 +95,6 @@ public sealed partial class MainWindow : Window
         };
         return;
 #else
-        Preferences prefs = new(510, 680, true, null);
-        try
-        {
-            if (File.Exists(Settings))
-                prefs = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(Settings)) ?? prefs;
-        }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { }
         stripBounds = prefs.Strip;
         stripBackground = Math.Clamp(prefs.StripBackground, 1, 100);
         stripFont = Math.Clamp(prefs.StripFont, 10, 100);
@@ -117,6 +129,25 @@ public sealed partial class MainWindow : Window
 #endif
     }
 
+    private string RoomPlaceholder() => playback.Selected == null ? Ui.ChooseRoom : (roomName ?? Ui.LastRoom) + Ui.Offline;
+
+    private void ChangeLanguage(object sender, RoutedEventArgs args) =>
+        SetLanguage((string)((MenuFlyoutItem)sender).Tag);
+
+    private void SetLanguage(string preference)
+    {
+        if (preference == Ui.Preference) return;
+        Ui = new(preference);
+        Bindings.Update();
+        Rooms.PlaceholderText = RoomPlaceholder();
+        ModeLabel.Text = Root.ActualWidth < 380 ? Ui.Display : Ui.DisplayMode;
+        RefreshPickerLanguage();
+        UpdateStatus(snapshot?.Track, displayed, clock.Position(Environment.TickCount64));
+#if !LAYOUT_CHECK
+        Save();
+#endif
+    }
+
     private void Save()
     {
         if (minimal) RememberStrip();
@@ -125,7 +156,7 @@ public sealed partial class MainWindow : Window
         {
             File.WriteAllText(Settings, JsonSerializer.Serialize(
                 new Preferences(size.Width, size.Height, presenter.IsAlwaysOnTop, roomName, style, stripBounds,
-                    stripBackground, stripFont, stripMotion)));
+                    stripBackground, stripFont, stripMotion, Ui.Preference)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
@@ -199,7 +230,7 @@ public sealed partial class MainWindow : Window
                 choices = playback.Rooms;
                 Rooms.ItemsSource = choices.Select(r => r.Name).ToArray();
                 Rooms.SelectedIndex = Array.FindIndex(choices, r => r.Id == selected);
-                Rooms.PlaceholderText = selected == null ? "选择房间" : (roomName ?? "上次的房间") + " · 离线";
+                Rooms.PlaceholderText = RoomPlaceholder();
                 updating = false;
             }
             if (playback.Current is { } sample && !ReferenceEquals(snapshot, sample))
@@ -280,39 +311,44 @@ public sealed partial class MainWindow : Window
             ScheduleCue();
         }
         var position = song == null ? null : clock.Position(Environment.TickCount64);
-        var status = playback.Offline ? "断线重连中…" :
-            !connected ? "正在连接…" : choices.Length == 0 ? "未找到设备" :
-            playback.Selected == null ? "请选择房间" : song == null ? "房间空闲" :
-            snapshot?.State == Transport.Paused ? "已暂停" : "正在播放";
-        var kind = result?.Status switch
-        {
-            Status.Synced => position == null ? "纯文本 · 进度未知" : "同步歌词",
-            Status.Plain => "纯文本",
-            Status.Unavailable => "歌词数据源不可用",
-            Status.Instrumental => "纯音乐",
-            Status.Missing => "暂无歌词",
-            _ => "歌词加载中…"
-        };
         var forDisplay = useSonosCredits ? null : result;
         if (creditsSong != song || !ReferenceEquals(creditsLyrics, forDisplay))
             _ = UpdateCreditsAsync(song, forDisplay);
         var title = credits?.Title ?? song?.Title;
-        Song.Text = song == null ? "SonoLyrics" : string.IsNullOrEmpty(title) ? "未知曲目" : title;
+        Song.Text = song == null ? "SonoLyrics" : string.IsNullOrEmpty(title) ? Ui.UnknownTrack : title;
         Artist.Text = credits?.Artist ?? song?.Artist ?? "";
         Album.Text = credits?.Album ?? song?.Album ?? "";
         EmptySong.Text = Song.Text;
         EmptyArtist.Text = Artist.Text;
         Shade.Opacity = snapshot?.State == Transport.Paused ? .22 : 0;
         UpdateChrome();
-        if (lyrics.MatchWarning != null) kind = lyrics.MatchWarning;
-        if (lyrics.Pending != null) kind = "选择歌词";
-        Message.Text = song == null ? status : kind;
+        UpdateStatus(song, result, position);
         RenderStrip(position);
-        State.Text = song == null ? status : string.Join("  ·  ",
-            new[] { status == "正在播放" ? null : status, kind, result?.Source }.Where(s => !string.IsNullOrEmpty(s)));
         Time.Text = song == null ? "" : Format(position);
         Duration.Text = song == null ? "" : Format(song.DurationMs);
         Progress.Value = song?.DurationMs is > 0 ? Math.Clamp(100d * (position ?? 0) / song.DurationMs.Value, 0, 100) : 0;
+    }
+
+    private void UpdateStatus(Track? song, Lyrics? result, long? position)
+    {
+        var status = playback.Offline ? Ui.Reconnecting :
+            !connected ? Ui.Connecting : choices.Length == 0 ? Ui.NoDevices :
+            playback.Selected == null ? Ui.SelectRoom : song == null ? Ui.Idle :
+            snapshot?.State == Transport.Paused ? Ui.Paused : null;
+        var kind = result?.Status switch
+        {
+            Status.Synced => position == null ? Ui.UnknownProgress : Ui.Synced,
+            Status.Plain => Ui.Plain,
+            Status.Unavailable => Ui.Unavailable,
+            Status.Instrumental => Ui.Instrumental,
+            Status.Missing => Ui.Missing,
+            _ => Ui.Loading
+        };
+        if (Ui.Warning(lyrics.MatchWarning) is { } warning) kind = warning;
+        if (lyrics.Pending != null) kind = Ui.ChooseLyrics;
+        Message.Text = song == null ? status : kind;
+        State.Text = song == null ? status : string.Join("  ·  ",
+            new[] { status, kind, Ui.SourceName(result?.Source) }.Where(s => !string.IsNullOrEmpty(s)));
     }
 
     private static string Format(long? ms) => ms is long t ? $"{t / 60000}:{t / 1000 % 60:00}" : "--:--";

@@ -1,0 +1,382 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="NativeName" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="MediaUserToken" xml:space="preserve">
+    <value>Media User Token</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="SystemDefault" xml:space="preserve">
+    <value>System default</value>
+  </data>
+  <data name="ChooseRoom" xml:space="preserve">
+    <value>Select room</value>
+  </data>
+  <data name="Room" xml:space="preserve">
+    <value>Room</value>
+  </data>
+  <data name="KeepOnTop" xml:space="preserve">
+    <value>Always on top</value>
+  </data>
+  <data name="Pin" xml:space="preserve">
+    <value>Pin</value>
+  </data>
+  <data name="FindLyrics" xml:space="preserve">
+    <value>Find lyrics</value>
+  </data>
+  <data name="DisplayMode" xml:space="preserve">
+    <value>View mode</value>
+  </data>
+  <data name="Normal" xml:space="preserve">
+    <value>Normal</value>
+  </data>
+  <data name="Minimal" xml:space="preserve">
+    <value>Minimal</value>
+  </data>
+  <data name="Immersive" xml:space="preserve">
+    <value>Immersive</value>
+  </data>
+  <data name="Fullscreen" xml:space="preserve">
+    <value>Full screen</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>Appearance &amp; lyrics</value>
+  </data>
+  <data name="Sources" xml:space="preserve">
+    <value>Lyric sources</value>
+  </data>
+  <data name="Cache" xml:space="preserve">
+    <value>Cache</value>
+  </data>
+  <data name="RefreshRooms" xml:space="preserve">
+    <value>Refresh rooms</value>
+  </data>
+  <data name="About" xml:space="preserve">
+    <value>About SonoLyrics</value>
+  </data>
+  <data name="Connecting" xml:space="preserve">
+    <value>Connecting…</value>
+  </data>
+  <data name="Follow" xml:space="preserve">
+    <value>Back to current line</value>
+  </data>
+  <data name="SearchShort" xml:space="preserve">
+    <value>Find</value>
+  </data>
+  <data name="StripSettings" xml:space="preserve">
+    <value>Minimal mode</value>
+  </data>
+  <data name="RestoreTip" xml:space="preserve">
+    <value>Normal view (F8)</value>
+  </data>
+  <data name="Restore" xml:space="preserve">
+    <value>Normal view</value>
+  </data>
+  <data name="Quit" xml:space="preserve">
+    <value>Quit SonoLyrics</value>
+  </data>
+  <data name="ExitImmersive" xml:space="preserve">
+    <value>Exit (F9)</value>
+  </data>
+  <data name="Keywords" xml:space="preserve">
+    <value>Title, artist or album</value>
+  </data>
+  <data name="Query" xml:space="preserve">
+    <value>Search terms</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>Find</value>
+  </data>
+  <data name="Forget" xml:space="preserve">
+    <value>Forget</value>
+  </data>
+  <data name="ForgetTip" xml:space="preserve">
+    <value>Clear this match and search again next time</value>
+  </data>
+  <data name="NowPlaying" xml:space="preserve">
+    <value>Now playing</value>
+  </data>
+  <data name="Filter" xml:space="preserve">
+    <value>Filter by source</value>
+  </data>
+  <data name="BackgroundOpacity" xml:space="preserve">
+    <value>Background opacity</value>
+  </data>
+  <data name="Transparent" xml:space="preserve">
+    <value>1% · Nearly clear</value>
+  </data>
+  <data name="Opaque" xml:space="preserve">
+    <value>100% · Opaque</value>
+  </data>
+  <data name="TextOpacity" xml:space="preserve">
+    <value>Text opacity</value>
+  </data>
+  <data name="Faint" xml:space="preserve">
+    <value>10% · Faint</value>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>100% · Solid</value>
+  </data>
+  <data name="Motion" xml:space="preserve">
+    <value>Animate background</value>
+  </data>
+  <data name="MotionHint" xml:space="preserve">
+    <value>Opacity ≥ 80%</value>
+  </data>
+  <data name="Reset" xml:space="preserve">
+    <value>Reset to defaults</value>
+  </data>
+  <data name="ExitFullscreen" xml:space="preserve">
+    <value>Exit (F11)</value>
+  </data>
+  <data name="Display" xml:space="preserve">
+    <value>View</value>
+  </data>
+  <data name="Unpin" xml:space="preserve">
+    <value>Stop keeping on top</value>
+  </data>
+  <data name="Version" xml:space="preserve">
+    <value>Version {0}  ·  Windows x64</value>
+    <comment>{0} = version</comment>
+  </data>
+  <data name="Renderer" xml:space="preserve">
+    <value>Last background renderer  ·  {0}</value>
+    <comment>{0} = device</comment>
+  </data>
+  <data name="Description" xml:space="preserve">
+    <value>Desktop lyrics synced to Sonos playback.</value>
+  </data>
+  <data name="Project" xml:space="preserve">
+    <value>SonoLyrics on GitHub</value>
+  </data>
+  <data name="Notices" xml:space="preserve">
+    <value>Built with OpenPhonos, Lyricify.Lyrics.Helper, CommunityToolkit.Mvvm and more. See THIRD-PARTY.md and the notices folder in the release package.</value>
+  </data>
+  <data name="Licenses" xml:space="preserve">
+    <value>Third-party licenses</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="LineSize" xml:space="preserve">
+    <value>Current line size</value>
+  </data>
+  <data name="Translations" xml:space="preserve">
+    <value>Show translations if available</value>
+  </data>
+  <data name="TranslationSize" xml:space="preserve">
+    <value>Translation size</value>
+  </data>
+  <data name="Colors" xml:space="preserve">
+    <value>Use album colors</value>
+  </data>
+  <data name="Karaoke" xml:space="preserve">
+    <value>Highlight words when timed</value>
+  </data>
+  <data name="Soften" xml:space="preserve">
+    <value>Soften distant lines</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="LastRoom" xml:space="preserve">
+    <value>Last room</value>
+  </data>
+  <data name="Offline" xml:space="preserve">
+    <value> · Offline</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>Reconnecting…</value>
+  </data>
+  <data name="NoDevices" xml:space="preserve">
+    <value>No devices found</value>
+  </data>
+  <data name="SelectRoom" xml:space="preserve">
+    <value>Select a room</value>
+  </data>
+  <data name="Idle" xml:space="preserve">
+    <value>Room idle</value>
+  </data>
+  <data name="Paused" xml:space="preserve">
+    <value>Paused</value>
+  </data>
+  <data name="UnknownProgress" xml:space="preserve">
+    <value>Plain text · No timing</value>
+  </data>
+  <data name="Synced" xml:space="preserve">
+    <value>Synced</value>
+  </data>
+  <data name="Plain" xml:space="preserve">
+    <value>Plain text</value>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>Sources offline</value>
+  </data>
+  <data name="Instrumental" xml:space="preserve">
+    <value>Instrumental</value>
+  </data>
+  <data name="Missing" xml:space="preserve">
+    <value>No lyrics</value>
+  </data>
+  <data name="Loading" xml:space="preserve">
+    <value>Loading lyrics…</value>
+  </data>
+  <data name="UnknownTrack" xml:space="preserve">
+    <value>Unknown track</value>
+  </data>
+  <data name="ChooseLyrics" xml:space="preserve">
+    <value>Choose lyrics</value>
+  </data>
+  <data name="NotFound" xml:space="preserve">
+    <value>No lyrics</value>
+  </data>
+  <data name="Choosing" xml:space="preserve">
+    <value>Choosing lyrics…</value>
+  </data>
+  <data name="ChooseVersion" xml:space="preserve">
+    <value>Choose lyrics</value>
+  </data>
+  <data name="UseFirst" xml:space="preserve">
+    <value>Use first</value>
+  </data>
+  <data name="Countdown" xml:space="preserve">
+    <value>Picking the first match in {0}s.</value>
+    <comment>{0} = seconds</comment>
+  </data>
+  <data name="Back" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="SearchHint" xml:space="preserve">
+    <value>Search enabled sources. Your choice is saved once the lyrics load.</value>
+  </data>
+  <data name="Forgotten" xml:space="preserve">
+    <value>Match cleared. Will search again next time.</value>
+  </data>
+  <data name="EnterQuery" xml:space="preserve">
+    <value>Enter a title or artist.</value>
+  </data>
+  <data name="Searching" xml:space="preserve">
+    <value>Searching…</value>
+  </data>
+  <data name="AllSources" xml:space="preserve">
+    <value>All sources</value>
+  </data>
+  <data name="RetrySources" xml:space="preserve">
+    <value>Some sources failed. Try again.</value>
+  </data>
+  <data name="NoResults" xml:space="preserve">
+    <value>No results. Try other keywords.</value>
+  </data>
+  <data name="Results" xml:space="preserve">
+    <value>Matches: {0}. Pick one.</value>
+    <comment>{0} = count</comment>
+  </data>
+  <data name="PartialFailure" xml:space="preserve">
+    <value> Some sources failed.</value>
+  </data>
+  <data name="LoadingChoice" xml:space="preserve">
+    <value>Loading selected lyrics…</value>
+  </data>
+  <data name="NoLyrics" xml:space="preserve">
+    <value>No lyrics for this version. Try another.</value>
+  </data>
+  <data name="LoadFailed" xml:space="preserve">
+    <value>Couldn’t load lyrics. Try again.</value>
+  </data>
+  <data name="SourceWarning" xml:space="preserve">
+    <value>Couldn’t read source settings. Set them up again.</value>
+  </data>
+  <data name="NetEase" xml:space="preserve">
+    <value>NetEase</value>
+  </data>
+  <data name="KeepToken" xml:space="preserve">
+    <value>Leave blank to keep current token</value>
+  </data>
+  <data name="SaveToken" xml:space="preserve">
+    <value>Save token encrypted for this user</value>
+  </data>
+  <data name="Preferred" xml:space="preserve">
+    <value>Preferred source</value>
+  </data>
+  <data name="OriginalCredits" xml:space="preserve">
+    <value>Prefer original track details</value>
+  </data>
+  <data name="SaveRetry" xml:space="preserve">
+    <value>Save &amp; retry</value>
+  </data>
+  <data name="SourceHint" xml:space="preserve">
+    <value>&#10;Tries the next source on failure or no match. Turning off Apple Music and saving deletes the stored token.</value>
+  </data>
+  <data name="InvalidToken" xml:space="preserve">
+    <value>Enter a valid Media User Token on this device or turn off Apple Music.</value>
+  </data>
+  <data name="SaveFailed" xml:space="preserve">
+    <value>Couldn’t save. Check folder permissions or turn off token storage.</value>
+  </data>
+  <data name="DiskCache" xml:space="preserve">
+    <value>Disk cache</value>
+  </data>
+  <data name="On" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="CacheHint" xml:space="preserve">
+    <value>Cleaned daily. Clearing or turning off the cache removes lyrics, HD covers and automatic matches. Your picks are kept.</value>
+  </data>
+  <data name="ClearCache" xml:space="preserve">
+    <value>Clear cache</value>
+  </data>
+  <data name="DeleteAll" xml:space="preserve">
+    <value>Delete cache and saved picks</value>
+  </data>
+  <data name="DeleteChoices" xml:space="preserve">
+    <value>Also delete all my picks</value>
+  </data>
+  <data name="Usage" xml:space="preserve">
+    <value>{0:F2} / {1:F0} MiB used</value>
+    <comment>{0} = used, {1} = limit</comment>
+  </data>
+  <data name="Never" xml:space="preserve">
+    <value>Never</value>
+  </data>
+  <data name="Details" xml:space="preserve">
+    <value>Lyrics: {0} · HD covers: {1}&#10;Auto matches: {2} · Picks: {3}&#10;Last cleanup: {4}</value>
+    <comment>{0} = info.Songs, {1} = info.Covers, {2} = info.Matches, {3} = info.Choices, {4} = last</comment>
+  </data>
+  <data name="Updated" xml:space="preserve">
+    <value>Updated</value>
+  </data>
+  <data name="ConfirmDelete" xml:space="preserve">
+    <value>Confirm deletion</value>
+  </data>
+  <data name="Irreversible" xml:space="preserve">
+    <value>This can’t be undone. Check the box to confirm.</value>
+  </data>
+  <data name="CacheBusy" xml:space="preserve">
+    <value>Cache busy. Try again later.</value>
+  </data>
+  <data name="CacheUnavailable" xml:space="preserve">
+    <value>Cache unavailable. Check disk space and permissions.</value>
+  </data>
+  <data name="ChoicesFull" xml:space="preserve">
+    <value>Pick not saved. Clear saved matches to free up space.</value>
+  </data>
+  <data name="PickUnavailable" xml:space="preserve">
+    <value>No lyrics for this pick. Search again.</value>
+  </data>
+</root>

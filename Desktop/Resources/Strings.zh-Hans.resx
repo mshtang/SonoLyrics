@@ -1,0 +1,382 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="NativeName" xml:space="preserve">
+    <value>简体中文</value>
+  </data>
+  <data name="MediaUserToken" xml:space="preserve">
+    <value>Media User Token</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>界面语言</value>
+  </data>
+  <data name="SystemDefault" xml:space="preserve">
+    <value>跟随系统</value>
+  </data>
+  <data name="ChooseRoom" xml:space="preserve">
+    <value>选择房间</value>
+  </data>
+  <data name="Room" xml:space="preserve">
+    <value>房间</value>
+  </data>
+  <data name="KeepOnTop" xml:space="preserve">
+    <value>保持窗口置顶</value>
+  </data>
+  <data name="Pin" xml:space="preserve">
+    <value>置顶</value>
+  </data>
+  <data name="FindLyrics" xml:space="preserve">
+    <value>手动搜索歌词</value>
+  </data>
+  <data name="DisplayMode" xml:space="preserve">
+    <value>显示模式</value>
+  </data>
+  <data name="Normal" xml:space="preserve">
+    <value>普通模式</value>
+  </data>
+  <data name="Minimal" xml:space="preserve">
+    <value>极简模式</value>
+  </data>
+  <data name="Immersive" xml:space="preserve">
+    <value>沉浸模式</value>
+  </data>
+  <data name="Fullscreen" xml:space="preserve">
+    <value>全屏模式</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>外观与歌词</value>
+  </data>
+  <data name="Sources" xml:space="preserve">
+    <value>歌词来源</value>
+  </data>
+  <data name="Cache" xml:space="preserve">
+    <value>缓存管理</value>
+  </data>
+  <data name="RefreshRooms" xml:space="preserve">
+    <value>刷新房间</value>
+  </data>
+  <data name="About" xml:space="preserve">
+    <value>关于 SonoLyrics</value>
+  </data>
+  <data name="Connecting" xml:space="preserve">
+    <value>正在连接…</value>
+  </data>
+  <data name="Follow" xml:space="preserve">
+    <value>回到当前歌词</value>
+  </data>
+  <data name="SearchShort" xml:space="preserve">
+    <value>手动搜索</value>
+  </data>
+  <data name="StripSettings" xml:space="preserve">
+    <value>极简模式外观</value>
+  </data>
+  <data name="RestoreTip" xml:space="preserve">
+    <value>返回普通模式 (F8)</value>
+  </data>
+  <data name="Restore" xml:space="preserve">
+    <value>返回普通模式</value>
+  </data>
+  <data name="Quit" xml:space="preserve">
+    <value>退出 SonoLyrics</value>
+  </data>
+  <data name="ExitImmersive" xml:space="preserve">
+    <value>退出沉浸</value>
+  </data>
+  <data name="Keywords" xml:space="preserve">
+    <value>歌名、歌手或专辑</value>
+  </data>
+  <data name="Query" xml:space="preserve">
+    <value>搜索关键词</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>搜索</value>
+  </data>
+  <data name="Forget" xml:space="preserve">
+    <value>忘记匹配</value>
+  </data>
+  <data name="ForgetTip" xml:space="preserve">
+    <value>忘记这首歌的匹配，下次播放时重新查找</value>
+  </data>
+  <data name="NowPlaying" xml:space="preserve">
+    <value>当前播放</value>
+  </data>
+  <data name="Filter" xml:space="preserve">
+    <value>筛选歌词来源</value>
+  </data>
+  <data name="BackgroundOpacity" xml:space="preserve">
+    <value>背景不透明度</value>
+  </data>
+  <data name="Transparent" xml:space="preserve">
+    <value>1% · 近乎透明</value>
+  </data>
+  <data name="Opaque" xml:space="preserve">
+    <value>100% · 不透明</value>
+  </data>
+  <data name="TextOpacity" xml:space="preserve">
+    <value>字体不透明度</value>
+  </data>
+  <data name="Faint" xml:space="preserve">
+    <value>10% · 淡</value>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>100% · 清晰</value>
+  </data>
+  <data name="Motion" xml:space="preserve">
+    <value>动态背景</value>
+  </data>
+  <data name="MotionHint" xml:space="preserve">
+    <value>背景不透明度 ≥ 80% 时生效</value>
+  </data>
+  <data name="Reset" xml:space="preserve">
+    <value>恢复默认</value>
+  </data>
+  <data name="ExitFullscreen" xml:space="preserve">
+    <value>退出全屏</value>
+  </data>
+  <data name="Display" xml:space="preserve">
+    <value>显示</value>
+  </data>
+  <data name="Unpin" xml:space="preserve">
+    <value>取消窗口置顶</value>
+  </data>
+  <data name="Version" xml:space="preserve">
+    <value>版本 {0}  ·  Windows x64</value>
+    <comment>{0} = version</comment>
+  </data>
+  <data name="Renderer" xml:space="preserve">
+    <value>上次动态背景渲染设备  ·  {0}</value>
+    <comment>{0} = device</comment>
+  </data>
+  <data name="Description" xml:space="preserve">
+    <value>跟随 Sonos 播放，在桌面同步显示歌词。</value>
+  </data>
+  <data name="Project" xml:space="preserve">
+    <value>GitHub 项目主页</value>
+  </data>
+  <data name="Notices" xml:space="preserve">
+    <value>使用 OpenPhonos、Lyricify.Lyrics.Helper、CommunityToolkit.Mvvm 等组件。完整声明见发行包内的 THIRD-PARTY.md 和 notices 目录。</value>
+  </data>
+  <data name="Licenses" xml:space="preserve">
+    <value>查看第三方组件与许可</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="LineSize" xml:space="preserve">
+    <value>当前行字号</value>
+  </data>
+  <data name="Translations" xml:space="preserve">
+    <value>显示翻译（若有）</value>
+  </data>
+  <data name="TranslationSize" xml:space="preserve">
+    <value>翻译字号</value>
+  </data>
+  <data name="Colors" xml:space="preserve">
+    <value>背景跟随专辑配色</value>
+  </data>
+  <data name="Karaoke" xml:space="preserve">
+    <value>逐字高亮（需要逐字时间）</value>
+  </data>
+  <data name="Soften" xml:space="preserve">
+    <value>柔化远处歌词</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="LastRoom" xml:space="preserve">
+    <value>上次的房间</value>
+  </data>
+  <data name="Offline" xml:space="preserve">
+    <value> · 离线</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>断线重连中…</value>
+  </data>
+  <data name="NoDevices" xml:space="preserve">
+    <value>未找到设备</value>
+  </data>
+  <data name="SelectRoom" xml:space="preserve">
+    <value>请选择房间</value>
+  </data>
+  <data name="Idle" xml:space="preserve">
+    <value>房间空闲</value>
+  </data>
+  <data name="Paused" xml:space="preserve">
+    <value>已暂停</value>
+  </data>
+  <data name="UnknownProgress" xml:space="preserve">
+    <value>纯文本 · 进度未知</value>
+  </data>
+  <data name="Synced" xml:space="preserve">
+    <value>同步歌词</value>
+  </data>
+  <data name="Plain" xml:space="preserve">
+    <value>纯文本</value>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>歌词数据源不可用</value>
+  </data>
+  <data name="Instrumental" xml:space="preserve">
+    <value>纯音乐</value>
+  </data>
+  <data name="Missing" xml:space="preserve">
+    <value>暂无歌词</value>
+  </data>
+  <data name="Loading" xml:space="preserve">
+    <value>歌词加载中…</value>
+  </data>
+  <data name="UnknownTrack" xml:space="preserve">
+    <value>未知曲目</value>
+  </data>
+  <data name="ChooseLyrics" xml:space="preserve">
+    <value>选择歌词</value>
+  </data>
+  <data name="NotFound" xml:space="preserve">
+    <value>未找到歌词</value>
+  </data>
+  <data name="Choosing" xml:space="preserve">
+    <value>正在选择歌词版本…</value>
+  </data>
+  <data name="ChooseVersion" xml:space="preserve">
+    <value>选择歌词版本</value>
+  </data>
+  <data name="UseFirst" xml:space="preserve">
+    <value>使用首选</value>
+  </data>
+  <data name="Countdown" xml:space="preserve">
+    <value>找到多个相近版本。{0} 秒后自动选择第一项。</value>
+    <comment>{0} = seconds</comment>
+  </data>
+  <data name="Back" xml:space="preserve">
+    <value>返回</value>
+  </data>
+  <data name="SearchHint" xml:space="preserve">
+    <value>直接搜索已启用的来源，成功加载后记住你选择的版本。</value>
+  </data>
+  <data name="Forgotten" xml:space="preserve">
+    <value>已忘记这首歌的匹配。下次播放时重新查找。</value>
+  </data>
+  <data name="EnterQuery" xml:space="preserve">
+    <value>请输入歌名或歌手。</value>
+  </data>
+  <data name="Searching" xml:space="preserve">
+    <value>正在搜索…</value>
+  </data>
+  <data name="AllSources" xml:space="preserve">
+    <value>全部来源</value>
+  </data>
+  <data name="RetrySources" xml:space="preserve">
+    <value>部分来源不可用，请重试。</value>
+  </data>
+  <data name="NoResults" xml:space="preserve">
+    <value>没有结果，请尝试其他关键词。</value>
+  </data>
+  <data name="Results" xml:space="preserve">
+    <value>找到 {0} 个版本，点击使用。</value>
+    <comment>{0} = count</comment>
+  </data>
+  <data name="PartialFailure" xml:space="preserve">
+    <value>部分来源不可用。</value>
+  </data>
+  <data name="LoadingChoice" xml:space="preserve">
+    <value>正在加载所选歌词…</value>
+  </data>
+  <data name="NoLyrics" xml:space="preserve">
+    <value>该版本暂无歌词，请选择其他结果。</value>
+  </data>
+  <data name="LoadFailed" xml:space="preserve">
+    <value>加载失败，请重试。</value>
+  </data>
+  <data name="SourceWarning" xml:space="preserve">
+    <value>上次的来源设置无法读取，请重新配置。</value>
+  </data>
+  <data name="NetEase" xml:space="preserve">
+    <value>网易云音乐</value>
+  </data>
+  <data name="KeepToken" xml:space="preserve">
+    <value>留空沿用当前令牌</value>
+  </data>
+  <data name="SaveToken" xml:space="preserve">
+    <value>用当前 Windows 账户加密保存令牌</value>
+  </data>
+  <data name="Preferred" xml:space="preserve">
+    <value>首选来源</value>
+  </data>
+  <data name="OriginalCredits" xml:space="preserve">
+    <value>优先显示歌曲原文信息</value>
+  </data>
+  <data name="SaveRetry" xml:space="preserve">
+    <value>保存并重试</value>
+  </data>
+  <data name="SourceHint" xml:space="preserve">
+    <value>&#10;未命中或服务出错时自动切换。关闭 Apple Music 并保存会删除已保存的令牌。</value>
+  </data>
+  <data name="InvalidToken" xml:space="preserve">
+    <value>请在此设备输入有效的 Media User Token，或关闭 Apple Music。</value>
+  </data>
+  <data name="SaveFailed" xml:space="preserve">
+    <value>保存失败。请检查本地设置目录的写入权限或取消保存令牌。</value>
+  </data>
+  <data name="DiskCache" xml:space="preserve">
+    <value>磁盘缓存</value>
+  </data>
+  <data name="On" xml:space="preserve">
+    <value>已开启</value>
+  </data>
+  <data name="Off" xml:space="preserve">
+    <value>已关闭</value>
+  </data>
+  <data name="CacheHint" xml:space="preserve">
+    <value>每天自动清理。关闭磁盘缓存或清理缓存会移除歌词、高清封面和自动匹配，保留你确认的版本。</value>
+  </data>
+  <data name="ClearCache" xml:space="preserve">
+    <value>清理缓存</value>
+  </data>
+  <data name="DeleteAll" xml:space="preserve">
+    <value>删除全部缓存和确认记录</value>
+  </data>
+  <data name="DeleteChoices" xml:space="preserve">
+    <value>同时删除我确认的所有版本</value>
+  </data>
+  <data name="Usage" xml:space="preserve">
+    <value>已用 {0:F2} / {1:F0} MiB</value>
+    <comment>{0} = used, {1} = limit</comment>
+  </data>
+  <data name="Never" xml:space="preserve">
+    <value>尚未清理</value>
+  </data>
+  <data name="Details" xml:space="preserve">
+    <value>歌词 {0} 首 · 高清封面 {1} 张&#10;自动匹配 {2} 条 · 已确认 {3} 条&#10;上次清理 {4}</value>
+    <comment>{0} = info.Songs, {1} = info.Covers, {2} = info.Matches, {3} = info.Choices, {4} = last</comment>
+  </data>
+  <data name="Updated" xml:space="preserve">
+    <value>已更新</value>
+  </data>
+  <data name="ConfirmDelete" xml:space="preserve">
+    <value>确认全部删除</value>
+  </data>
+  <data name="Irreversible" xml:space="preserve">
+    <value>此操作无法撤销。请勾选确认后再删除。</value>
+  </data>
+  <data name="CacheBusy" xml:space="preserve">
+    <value>缓存正在使用，请稍后重试。</value>
+  </data>
+  <data name="CacheUnavailable" xml:space="preserve">
+    <value>缓存目录无法读写，请检查磁盘空间和权限。</value>
+  </data>
+  <data name="ChoicesFull" xml:space="preserve">
+    <value>确认记录已满，本次选择未保存。请清理匹配记录。</value>
+  </data>
+  <data name="PickUnavailable" xml:space="preserve">
+    <value>已选版本暂时没有歌词，请重新搜索。</value>
+  </data>
+</root>

@@ -22,9 +22,11 @@
 2. 电脑与音箱接入同一局域网，在左上角选择房间。
 3. 在 Sonos App 播放歌曲。用齿轮菜单调整歌词来源、字号和翻译，或在[关于窗口](evidence/about.png)查看版本号。
 
-适用于 Windows x64，目标为 Windows 10 2004 及以上。需要 [.NET 10 Runtime x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) 和 [Windows App Runtime 2.7.2 x64](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads/)。发行包未签名，提供 SHA-256 校验文件。下载后可在 PowerShell 运行 `Get-FileHash .\SonoLyrics-3.2.0-win-x64.zip -Algorithm SHA256`，与对应的 `.sha256` 文件核对。
+适用于 Windows x64，目标为 Windows 10 2004 及以上。需要 [.NET 10 Runtime x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) 和 [Windows App Runtime 2.7.2 x64](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads/)。发行包未签名，提供 SHA-256 校验文件。下载后可在 PowerShell 运行 `Get-FileHash .\SonoLyrics-3.3.0-win-x64.zip -Algorithm SHA256`，与对应的 `.sha256` 文件核对。
 
-**v3.2.0 界面更新**　从「显示模式」菜单切换普通、极简、沉浸和全屏模式。窗口较窄时，可在设置菜单中找到置顶和手动搜索。搜索结果可以独立滚动，方便对照当前歌曲信息。
+**v3.3.0 界面语言**　默认跟随 Windows 显示语言，中文系统显示简体中文，其他系统显示英文。在齿轮菜单的「界面语言（Language）」中可以随时切换，选择会保存在本机，不影响歌词、译文和歌曲信息。
+
+**显示与搜索**　从「显示模式」菜单切换普通、极简、沉浸和全屏模式。窗口较窄时，可在设置菜单中找到置顶和手动搜索。搜索结果可以独立滚动，方便对照当前歌曲信息。
 
 **极简模式**　按 F8 打开歌词条，点击右上角的调节按钮，在独立浮窗里实时调整背景和字体不透明度。勾选「动态背景」后，背景不透明度达到 80% 时，歌词条也会显示沉浸和全屏模式中的流动配色。
 
@@ -60,6 +62,12 @@ dotnet run --project Desktop -c Release --no-build
 ~~~
 
 运行 `./package.ps1` 构建、测试并生成 `artifacts/SonoLyrics-<版本>-win-x64.zip`。脚本会检查程序版本并解压逐文件比对。
+
+## 添加界面语言
+
+1. 复制 `Desktop/Resources/Strings.resx` 为 `Strings.<语言标记>.resx`，例如 `Strings.de.resx`。英文是默认回退语言。翻译时保留键名、格式占位符和有意义的空格，`NativeName` 填写语言自称，例如 `Deutsch`。暂未翻译的条目可删除，空字符串会显示为空白。
+2. 在 `Desktop/Localization/LocalizationService.cs` 的 `Supported` 中加入同一语言标记。设置菜单会自动列出该语言，打包脚本会收录对应的资源程序集。界面语言独立于歌词和歌曲信息。
+3. 构建下方的 LayoutCheck 测试版本，在 PowerShell 中设置 `$env:LAYOUT_LANGUAGE = 'de'` 后运行它，检查菜单、窄窗口、极简模式和对话框。测试结束后用 `Remove-Item Env:LAYOUT_LANGUAGE` 清除当前终端的测试设置。
 
 ## 发布
 

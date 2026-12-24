@@ -14,7 +14,7 @@ public sealed partial class MainWindow
     private SourceSettings sources = new();
     private string? appleToken;
     private bool rememberToken;
-    private string? sourceWarning;
+    private bool sourceWarning;
 
     private async Task LoadSources()
     {
@@ -34,7 +34,7 @@ public sealed partial class MainWindow
         }
         catch (Exception)
         {
-            sourceWarning = "上次的来源设置无法读取，请重新配置。";
+            sourceWarning = true;
         }
         if (appleToken == null) sources = sources with { Apple = false };
         playback.ConfigureSources(sources.Create(appleToken));
@@ -58,25 +58,25 @@ public sealed partial class MainWindow
     private async Task ShowSourcesAsync()
     {
         var apple = new CheckBox { Content = "Apple Music", IsChecked = sources.Apple };
-        var netease = new CheckBox { Content = "网易云音乐", IsChecked = sources.NetEase };
+        var netease = new CheckBox { Content = Ui.NetEase, IsChecked = sources.NetEase };
         var input = new PasswordBox
         {
-            PlaceholderText = appleToken == null ? "Media User Token" : "留空沿用当前令牌",
+            PlaceholderText = appleToken == null ? Ui.MediaUserToken : Ui.KeepToken,
             PasswordRevealMode = PasswordRevealMode.Hidden, MaxLength = 8192
         };
-        var save = new CheckBox { Content = "用当前 Windows 账户加密保存令牌", IsChecked = rememberToken };
-        string[] names = ["Apple Music", "网易云音乐", "LRCLIB"];
-        var first = new ComboBox { Header = "首选来源", ItemsSource = names,
+        var save = new CheckBox { Content = Ui.SaveToken, IsChecked = rememberToken };
+        string[] names = ["Apple Music", Ui.NetEase, "LRCLIB"];
+        var first = new ComboBox { Header = Ui.Preferred, ItemsSource = names,
             SelectedIndex = Enum.IsDefined(sources.First) ? (int)sources.First : 2,
             HorizontalAlignment = HorizontalAlignment.Stretch };
         var hint = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13 };
-        var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = sourceWarning ?? "" };
-        var original = new CheckBox { Content = "优先显示歌曲原文信息", IsChecked = !useSonosCredits };
+        var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = sourceWarning ? Ui.SourceWarning : "" };
+        var original = new CheckBox { Content = Ui.OriginalCredits, IsChecked = !useSonosCredits };
         var panel = new StackPanel { Spacing = 6, Children = { first, apple, input, save, netease, hint, original, error } };
         var dialog = new ContentDialog
         {
-            Title = "歌词来源", XamlRoot = Root.XamlRoot, RequestedTheme = ElementTheme.Dark,
-            PrimaryButtonText = "保存并重试", CloseButtonText = "取消",
+            Title = Ui.Sources, XamlRoot = Root.XamlRoot, RequestedTheme = ElementTheme.Dark,
+            PrimaryButtonText = Ui.SaveRetry, CloseButtonText = Ui.Cancel,
             Content = new ScrollViewer { Content = panel, MaxHeight = Math.Max(120, Root.ActualHeight - 190) }
         };
         void Update()
@@ -88,7 +88,7 @@ public sealed partial class MainWindow
             var order = names.Where((_, i) =>
                 i == 2 || i == 0 && enabled || i == 1 && netease.IsChecked == true)
                 .OrderByDescending(name => name == names[first.SelectedIndex]);
-            hint.Text = string.Join(" → ", order) + "\n未命中或服务出错时自动切换。关闭 Apple Music 并保存会删除已保存的令牌。";
+            hint.Text = string.Join(" → ", order) + Ui.SourceHint;
         }
         apple.Click += (_, _) =>
         {
@@ -112,7 +112,7 @@ public sealed partial class MainWindow
                 string? token = enabled ? (input.Password.Length == 0 ? appleToken : input.Password.Trim()) : null;
                 if (enabled && !AppleMusicProvider.ValidToken(token))
                 {
-                    error.Text = "请在此设备输入有效的 Media User Token，或关闭 Apple Music。";
+                    error.Text = Ui.InvalidToken;
                     e.Cancel = true;
                     return;
                 }
@@ -128,12 +128,12 @@ public sealed partial class MainWindow
                 sources = options;
                 appleToken = token;
                 rememberToken = encrypted != null;
-                sourceWarning = null;
+                sourceWarning = false;
                 playback.ConfigureSources(sources.Create(appleToken));
             }
             catch (Exception)
             {
-                error.Text = "保存失败。请检查本地设置目录的写入权限或取消保存令牌。";
+                error.Text = Ui.SaveFailed;
                 e.Cancel = true;
             }
             finally { deferral.Complete(); }

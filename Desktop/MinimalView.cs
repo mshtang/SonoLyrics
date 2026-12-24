@@ -367,9 +367,9 @@ public sealed partial class MainWindow
             ? lines[index + 1].Text : "";
         string hint = single || snapshot?.Track == null ? "" : displayed?.Status switch
         {
-            Status.Missing => "未找到歌词",
-            Status.Unavailable => "歌词数据源不可用",
-            null => lyrics.Pending == null ? "歌词加载中…" : "正在选择歌词版本…",
+            Status.Missing => Ui.NotFound,
+            Status.Unavailable => Ui.Unavailable,
+            null => lyrics.Pending == null ? Ui.Loading : Ui.Choosing,
             _ => ""
         };
         var layout = (text, next, hint, width, height, index, snapshot?.State);

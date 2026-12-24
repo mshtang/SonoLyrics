@@ -13,6 +13,15 @@ public sealed partial class MainWindow
 {
     private async Task CaptureLayouts()
     {
+        if (LocalizationService.Resolve(null, "zh-TW") != "zh-Hans" || LocalizationService.Resolve("system", "") != "en" ||
+            new LocalizationService("zh").Preference != "zh-Hans" || LocalizationService.Resolve("en", "zh-CN") != "en")
+            throw new InvalidOperationException("UI language fallback");
+        SetLanguage("zh-Hans");
+        if (NormalItem.Text != "普通模式") throw new InvalidOperationException("Chinese menu");
+        SetLanguage("en");
+        if (NormalItem.Text != "Normal" || Follow.Content as string != "Back to current line")
+            throw new InvalidOperationException("English menu");
+        SetLanguage(Environment.GetEnvironmentVariable("LAYOUT_LANGUAGE") ?? "en");
         AppWindow.Resize(new(510, 680));
         Pin.IsChecked = presenter.IsAlwaysOnTop = true;
         Rooms.PlaceholderText = "示例房间";
@@ -24,7 +33,7 @@ public sealed partial class MainWindow
         Duration.Text = "3:12";
         style = new(Translate: true);
         Progress.Value = 35;
-        State.Text = "同步歌词  ·  模拟";
+        State.Text = Ui.Synced + "  ·  Demo";
         snapshot = new(new("1","示例房间","1"), null, Transport.Playing, 68000, 0);
         await DecodeCover(await SampleCover(960), default);
         if (Cover.Source is not BitmapImage { PixelWidth: 960 })
@@ -134,7 +143,7 @@ public sealed partial class MainWindow
         RenderStrip(null);
         await Capture("minimal-missing");
         if (StripHint.Visibility != Visibility.Visible || StripSearch.Visibility != Visibility.Visible ||
-            StripStatus.Text != "未找到歌词") throw new InvalidOperationException("Missing search prompt");
+            StripStatus.Text != Ui.NotFound) throw new InvalidOperationException("Missing search prompt");
         SearchFromStrip(this, new());
         await Task.Delay(350);
         if (minimal || manualRevision == null || Keywords.Text != song.Title || Backdrop.Visibility != Visibility.Visible)
@@ -153,6 +162,13 @@ public sealed partial class MainWindow
         OpenSearch(this, new Microsoft.UI.Xaml.RoutedEventArgs());
         PresentResults(new SearchResults(0, [candidates[0], candidates[1] with { Source = "LRCLIB" }], false));
         await Capture("search");
+        SourceFilter.SelectedIndex = 1;
+        var previousLanguage = Ui.Preference;
+        SetLanguage(previousLanguage == "zh-Hans" ? "en" : "zh-Hans");
+        if (SourceFilter.SelectedIndex != 1 || sourceLabels.Count != 1 ||
+            sourceLabels[0].Label.Text != Ui.NetEase || Keywords.Text != song.Title)
+            throw new InvalidOperationException("Language change lost the active search");
+        SetLanguage(previousLanguage);
         ClosePicker();
         var previousSize = AppWindow.Size;
         AppWindow.Resize(new(Pixels(340), Pixels(460)));
@@ -193,12 +209,12 @@ public sealed partial class MainWindow
         await Capture("compact");
         await CheckToolbar();
         await CheckLineStability();
-        State.Text = "纯文本  ·  模拟";
+        State.Text = Ui.Plain + "  ·  Demo";
         ShowLyrics(new(Status.Plain, Text: "一只船越过了灯塔\n一封信还在路上\n\n海浪推着早班的渡轮\n从窗前缓缓经过"));
         await Capture("plain");
         EmptySong.Text = Song.Text;
         EmptyArtist.Text = Artist.Text;
-        Message.Text = "暂无歌词";
+        Message.Text = Ui.Missing;
         ShowLyrics(new(Status.Missing));
         await Capture("missing");
         ToggleScreen(this, new());
@@ -218,7 +234,7 @@ public sealed partial class MainWindow
         Tint.Opacity = 0;
         ShowLyrics(null);
         Find.IsEnabled = false;
-        State.Text = Message.Text = "断线重连中…";
+        State.Text = Message.Text = Ui.Reconnecting;
         await Capture("offline");
         await CheckCueTimer();
         Close();

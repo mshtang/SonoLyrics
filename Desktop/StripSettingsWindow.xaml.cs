@@ -7,9 +7,13 @@ namespace SonoLyrics;
 
 public sealed partial class StripSettingsWindow : Window
 {
-    internal StripSettingsWindow(int background, int font, bool dynamicBackground, Action<int, int, bool> preview)
+    private LocalizationService Ui { get; }
+
+    internal StripSettingsWindow(LocalizationService ui, int background, int font, bool dynamicBackground, Action<int, int, bool> preview)
     {
+        Ui = ui;
         InitializeComponent();
+        Title = Ui.StripSettings;
         var presenter = (OverlappedPresenter)AppWindow.Presenter;
         presenter.IsResizable = presenter.IsMinimizable = presenter.IsMaximizable = false;
         presenter.IsAlwaysOnTop = true;
