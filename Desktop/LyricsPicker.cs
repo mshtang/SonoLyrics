@@ -27,10 +27,10 @@ public sealed partial class MainWindow
             if (choice != null) ClosePicker();
             return;
         }
-        ShowChoice(pending);
+        ShowChoice(pending, song);
     }
 
-    private void ShowChoice(MatchChoice pending)
+    private void ShowChoice(MatchChoice pending, Track song)
     {
         if (choice != pending)
         {
@@ -40,6 +40,7 @@ public sealed partial class MainWindow
             PickerTitle.Text = "选择歌词版本";
             PickerAction.Content = "使用首选";
             SearchBar.Visibility = Visibility.Collapsed;
+            PickerTrack.Child = TrackDetails(song);
             ShowOptions(pending.Options, item => pending.Select(item));
         }
         var seconds = pending.Remaining;
@@ -75,6 +76,7 @@ public sealed partial class MainWindow
         PickerTitle.Text = "手动搜索歌词";
         PickerAction.Content = "返回";
         Keywords.Text = current.Title;
+        PickerTrack.Child = TrackDetails(current);
         Keywords.Focus(FocusState.Programmatic);
         Keywords.SelectAll();
         PickerHint.Text = "直接搜索已启用的来源，成功加载后记住你选择的版本。";
@@ -168,23 +170,37 @@ public sealed partial class MainWindow
         finally { if (search == request) search = null; }
     }
 
+    private StackPanel TrackDetails(Track song, bool highlight = false)
+    {
+        var details = new StackPanel { Spacing = 2 };
+        var heading = new Grid { ColumnSpacing = 8 };
+        heading.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var title = new TextBlock { Text = song.Title, FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
+        if (highlight) title.Foreground = active;
+        var duration = new TextBlock { Text = Format(song.DurationMs), Margin = new Thickness(0, 2, 0, 0) };
+        Grid.SetColumn(duration, 1);
+        heading.Children.Add(title);
+        heading.Children.Add(duration);
+        details.Children.Add(heading);
+        var credits = string.Join(" · ", new[] { song.Artist, song.Album }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        if (credits.Length > 0)
+            details.Children.Add(new TextBlock { Text = credits, Foreground = normal, TextTrimming = TextTrimming.CharacterEllipsis });
+        ToolTipService.SetToolTip(details, credits.Length > 0 ? $"{song.Title}\n{credits}" : song.Title);
+        return details;
+    }
+
     private void ShowOptions(IReadOnlyList<Candidate> items, Action<Candidate> pick)
     {
         Options.Children.Clear();
         OptionsScroll.ChangeView(null, 0, null, true);
         foreach (var item in items)
         {
-            var song = item.Song;
-            var text = new StackPanel { Spacing = 2 };
-            var title = new TextBlock { Text = song.Title, FontSize = 16, TextWrapping = TextWrapping.Wrap };
-            if (choice != null && item == items[0]) title.Foreground = active;
-            text.Children.Add(title);
-            text.Children.Add(new TextBlock { Text = song.Artist, TextTrimming = TextTrimming.CharacterEllipsis });
-            text.Children.Add(new TextBlock { Text = $"{item.Source}  ·  {Format(song.DurationMs)}  ·  {song.Album}",
-                TextWrapping = TextWrapping.Wrap, Foreground = normal, FontSize = 13 });
+            var text = TrackDetails(item.Song, choice != null && item == items[0]);
+            text.Children.Add(new TextBlock { Text = item.Source, Foreground = normal, FontSize = 13 });
             var button = new Button { Content = text, HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(12, 8, 12, 8) };
-            ToolTipService.SetToolTip(button, song.Artist);
             button.Click += (_, _) => pick(item);
             Options.Children.Add(button);
         }

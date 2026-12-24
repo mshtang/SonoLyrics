@@ -147,13 +147,31 @@ public sealed partial class MainWindow
             new("网易云音乐", "2", song with { Album = "海岸音乐会 · 现场版", DurationMs = 193000 },
                 _ => throw new NotSupportedException())
         ];
-        ShowChoice(new MatchChoice(candidates));
+        ShowChoice(new MatchChoice(candidates), song);
         await Capture("choice");
         ClosePicker();
         OpenSearch(this, new Microsoft.UI.Xaml.RoutedEventArgs());
         PresentResults(new SearchResults(0, [candidates[0], candidates[1] with { Source = "LRCLIB" }], false));
         await Capture("search");
         ClosePicker();
+        var previousSize = AppWindow.Size;
+        AppWindow.Resize(new(Pixels(340), Pixels(460)));
+        await Task.Delay(350);
+        var longSong = song with { Title = "海边的信 (Live at the Seaside Concert · Acoustic Version)", Album = "海岸音乐会 · 现场录音纪念专辑" };
+        snapshot = snapshot with { Track = longSong };
+        OpenSearch(this, new());
+        PresentResults(new SearchResults(0, [candidates[0] with { Song = longSong }, candidates[1]], false));
+        await Capture("search-narrow");
+        if (OptionsScroll.ActualHeight <= 0 || OptionsScroll.ScrollableHeight <= 0)
+            throw new InvalidOperationException("Narrow search results cannot scroll");
+        var trackY = PickerTrack.TransformToVisual(Root).TransformPoint(default).Y;
+        OptionsScroll.ChangeView(null, OptionsScroll.ScrollableHeight, null, true);
+        await Task.Delay(250);
+        if (OptionsScroll.VerticalOffset <= 0 || PickerTrack.TransformToVisual(Root).TransformPoint(default).Y != trackY)
+            throw new InvalidOperationException("Search should scroll only the results");
+        ClosePicker();
+        snapshot = snapshot with { Track = song };
+        AppWindow.Resize(previousSize);
         var fixture = Guid.NewGuid().ToString();
         var encrypted = await Protect(fixture);
         if (encrypted == fixture || await Unprotect(encrypted) != fixture)
