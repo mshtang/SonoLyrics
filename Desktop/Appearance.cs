@@ -2,6 +2,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using System.Runtime.InteropServices;
 using Windows.System;
@@ -195,7 +196,8 @@ public sealed partial class MainWindow
     {
         if (fullscreen) UpdateFullscreenCursor();
         bool idle = Environment.TickCount64 - lastMove > 3000;
-        Toolbar.Opacity = idle && !Rooms.IsDropDownOpen && Picker.Visibility == Visibility.Collapsed ? .52 : 1;
+        Toolbar.Opacity = idle && !Rooms.IsDropDownOpen && !ModeButton.Flyout.IsOpen &&
+            !SettingsButton.Flyout.IsOpen && Picker.Visibility == Visibility.Collapsed ? .52 : 1;
         bool reveal = hovering || Environment.TickCount64 < touchUntil;
         StripSettings.IsTabStop = RestoreButton.IsTabStop = QuitButton.IsTabStop = minimal && reveal;
         StripActions.IsHitTestVisible = minimal && reveal;
@@ -206,8 +208,6 @@ public sealed partial class MainWindow
         ExitFocus.Opacity = reveal ? 1 : 0;
         DragArea.Visibility = ShowWhen(ExtendsContentIntoTitleBar && !fullscreen && !minimal);
         Strip.Visibility = ShowWhen(minimal);
-        MiniButton.Visibility = ShowWhen(!Compact && mode == DisplayMode.Normal);
-        MiniMenu.Visibility = ShowWhen(Compact && mode == DisplayMode.Normal);
         Toolbar.Visibility = ShowWhen(!minimal && (!immersive || Picker.Visibility == Visibility.Visible));
         Footer.Visibility = ShowWhen(mode == DisplayMode.Normal && Empty.Visibility == Visibility.Collapsed);
         Header.Visibility = ShowWhen(mode == DisplayMode.Normal && Empty.Visibility == Visibility.Collapsed);
@@ -249,6 +249,16 @@ public sealed partial class MainWindow
     {
         UpdateChrome();
         if (minimal) { UpdateTiming(clock.Position(Environment.TickCount64)); return; }
+        bool narrow = Root.ActualWidth < 380;
+        bool overflow = Root.ActualWidth < 320;
+        bool iconOnly = Root.ActualWidth < 250;
+        Toolbar.ColumnSpacing = iconOnly ? 0 : 4;
+        Toolbar.Margin = narrow ? new(6, 6, 6, 0) : new(14, 6, 14, 0);
+        Pin.Visibility = Find.Visibility = ShowWhen(!overflow);
+        ModeLabel.Text = narrow ? "显示" : "显示模式";
+        ModeIcon.Visibility = ShowWhen(iconOnly);
+        ModeCaption.Visibility = ShowWhen(!iconOnly);
+        ModeButton.Margin = narrow ? new(0) : new(6, 0, 6, 0);
         Sleeve.Width = Sleeve.Height = Compact ? 38 : 68;
         Sleeve.Visibility = ShowWhen(Root.ActualWidth >= 310);
         Header.Margin = Compact ? new(18, 5, 18, 4) : new(26, 12, 26, 10);
@@ -261,6 +271,60 @@ public sealed partial class MainWindow
         Lines.Margin = new(inset, 0, inset, 0);
         Restyle();
         Center(false);
+    }
+
+    private void OpenSettingsMenu(object sender, object args)
+    {
+        PinItem.Visibility = SearchItem.Visibility = ActionSeparator.Visibility = ShowWhen(Pin.Visibility == Visibility.Collapsed);
+        PinItem.IsChecked = Pin.IsChecked == true;
+        SearchItem.IsEnabled = Find.IsEnabled;
+        // Keep the extra actions scrollable inside short windows.
+        ((MenuFlyout)sender).MenuFlyoutPresenterStyle = new Style(typeof(MenuFlyoutPresenter))
+        {
+            Setters = { new Setter(FrameworkElement.MaxHeightProperty, Math.Max(80, Root.ActualHeight - 24)) }
+        };
+    }
+
+    private void ToggleMenuPin(object sender, RoutedEventArgs args)
+    {
+        Pin.IsChecked = PinItem.IsChecked;
+        TogglePin(sender, args);
+    }
+
+    private void OpenModeMenu(object sender, object args)
+    {
+        ModeChevron.Glyph = "\uE70E";
+        ModeButton.Background = (Brush)Root.Resources["ModeOpenBackground"];
+        MinimalItem.IsEnabled = mode == DisplayMode.Normal && manualRevision == null;
+        NormalItem.Icon = ImmersiveItem.Icon = FullscreenItem.Icon = null;
+        var current = fullscreen ? FullscreenItem : immersive ? ImmersiveItem : NormalItem;
+        current.Icon = new FontIcon { Glyph = "\uE73E", Foreground = (Brush)Root.Resources["ModeCheckForeground"] };
+    }
+
+    private void CloseModeMenu(object sender, object args)
+    {
+        ModeChevron.Glyph = "\uE70D";
+        ModeButton.ClearValue(Control.BackgroundProperty);
+    }
+
+    private void SelectMode(object sender, RoutedEventArgs args)
+    {
+        var item = (MenuFlyoutItem)sender;
+        if (item == MinimalItem) ToggleMinimal(sender, args);
+        else if (item == FullscreenItem)
+        {
+            if (!fullscreen) ToggleScreen(sender, args);
+        }
+        else
+        {
+            var target = item == ImmersiveItem ? DisplayMode.Immersive : DisplayMode.Normal;
+            if (fullscreen)
+            {
+                beforeScreen = target;
+                ToggleScreen(sender, args);
+            }
+            else if (mode != target) ToggleFocusMode(sender, args);
+        }
     }
 
     private void ToggleFocusMode(object sender, RoutedEventArgs args)

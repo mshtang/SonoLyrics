@@ -47,6 +47,13 @@ public sealed partial class MainWindow
         await Capture("synced");
         await CheckInterlude();
         await CheckToolbar();
+        var initialSize = AppWindow.Size;
+        AppWindow.Resize(new(Pixels(510), Pixels(550)));
+        await Task.Delay(350);
+        await Capture("toolbar");
+        await CheckToolbar();
+        AppWindow.Resize(initialSize);
+        await Task.Delay(350);
         UpdateTiming(68000);
         Browse();
         Scroll.ChangeView(null, 80, null, true);
@@ -435,18 +442,36 @@ public sealed partial class MainWindow
     {
         if (Microsoft.UI.Xaml.Controls.ToolTipService.GetToolTip(Root) != null ||
             Toolbar.Children.OfType<Microsoft.UI.Xaml.Controls.Primitives.ButtonBase>()
-                .Any(button => button.CornerRadius != new Microsoft.UI.Xaml.CornerRadius(8)))
-            throw new InvalidOperationException("Unexpected root tooltip or toolbar radius");
+                .Where(button => button.Visibility == Visibility.Visible)
+                .Any(button => button.CornerRadius != new CornerRadius(8) || Math.Abs(button.ActualHeight - 36) > 1 ||
+                    button.FontSize != 14 || button.Padding != new Thickness(10, 0, 10, 0) ||
+                    button.Content is Microsoft.UI.Xaml.Controls.FontIcon icon && icon.FontSize != 14))
+            throw new InvalidOperationException("Unexpected root tooltip or toolbar style");
 
-        var menu = SettingsButton.Flyout;
-        menu.ShowAt(SettingsButton);
+        await CheckMenu(ModeButton);
+        await CheckMenu(SettingsButton);
+        if (Rooms.ActualWidth < 76 || PinItem.Visibility == Pin.Visibility || SearchItem.Visibility == Find.Visibility)
+            throw new InvalidOperationException("Toolbar actions crowded the room selector");
+    }
+
+    private async Task CheckMenu(Microsoft.UI.Xaml.Controls.Button button)
+    {
+        var menu = button.Flyout;
+        menu.ShowAt(button);
         await Task.Delay(400);
         var popup = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot)
-            .Select(p => p.Child).OfType<Microsoft.UI.Xaml.Controls.MenuFlyoutPresenter>().Single();
+            .Select(p => p.Child).OfType<Microsoft.UI.Xaml.Controls.MenuFlyoutPresenter>().SingleOrDefault()
+            ?? throw new InvalidOperationException($"{button.Name} menu did not open");
         var point = popup.TransformToVisual(null).TransformPoint(default);
         if (point.X < 0 || point.Y < 0 || point.X + popup.ActualWidth > Root.ActualWidth + 1 ||
             point.Y + popup.ActualHeight > Root.ActualHeight + 1)
-            throw new InvalidOperationException("Settings menu outside window");
+            throw new InvalidOperationException($"{button.Name} menu {point} {popup.ActualWidth}x{popup.ActualHeight} outside {Root.ActualWidth}x{Root.ActualHeight}");
+        if (button == ModeButton)
+        {
+            if (NormalItem.Icon == null || !MinimalItem.IsEnabled)
+                throw new InvalidOperationException("Unexpected display mode menu state");
+            await Capture(Compact ? "modes-compact" : "modes", popup);
+        }
         menu.Hide();
         await Task.Delay(200);
     }

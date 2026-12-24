@@ -4,12 +4,15 @@
  <Grid x:Name="Root" RequestedTheme="Dark" KeyboardAcceleratorPlacementMode="Hidden"
        RowDefinitions="Auto,Auto,Auto,*,Auto" Background="#10191C">
   <Grid.Resources>
+   <SolidColorBrush x:Key="ModeOpenBackground" Color="#12FFFFFF"/>
+   <SolidColorBrush x:Key="ModeCheckForeground" Color="#A1F2DA"/>
    <Style x:Key="Tool" TargetType="ButtonBase">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderThickness" Value="0"/>
-    <Setter Property="Width" Value="34"/>
-    <Setter Property="Height" Value="32"/>
-    <Setter Property="Padding" Value="0"/>
+    <Setter Property="MinWidth" Value="36"/>
+    <Setter Property="Height" Value="36"/>
+    <Setter Property="FontSize" Value="14"/>
+    <Setter Property="Padding" Value="10,0"/>
     <Setter Property="CornerRadius" Value="8"/>
    </Style>
   </Grid.Resources>
@@ -29,38 +32,58 @@
   <Grid x:Name="DragArea" Height="32" Background="Transparent">
    <TextBlock Text="SonoLyrics" FontSize="12" Margin="20,0" VerticalAlignment="Center" Opacity=".65" FontWeight="SemiBold"/>
   </Grid>
-  <Grid x:Name="Toolbar" Grid.Row="1" Margin="14,2,14,0" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto">
+  <Grid x:Name="Toolbar" Grid.Row="1" Margin="14,6,14,0" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="4">
+   <Grid.Resources>
+    <Style TargetType="FontIcon">
+     <Setter Property="FontSize" Value="14"/>
+    </Style>
+   </Grid.Resources>
    <Grid.OpacityTransition><ScalarTransition Duration="0:0:0.25"/></Grid.OpacityTransition>
-   <ComboBox Grid.Column="1" x:Name="Rooms" MinWidth="0" MaxWidth="220" Background="Transparent" BorderThickness="0"
+   <ComboBox x:Name="Rooms" MinWidth="0" MaxWidth="220" Background="Transparent" BorderThickness="0"
+     Height="36" FontSize="14" CornerRadius="8" Padding="10,0" VerticalContentAlignment="Center"
      HorizontalAlignment="Left" PlaceholderText="选择房间" SelectionChanged="ChooseRoom" AutomationProperties.Name="房间"/>
-   <ToggleButton Grid.Column="2" x:Name="Pin" Click="TogglePin" Style="{StaticResource Tool}"
+   <ToggleButton Grid.Column="1" x:Name="Pin" Click="TogglePin" Style="{StaticResource Tool}"
      ToolTipService.ToolTip="保持窗口置顶" AutomationProperties.Name="置顶">
     <ToggleButton.Resources>
-     <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#22A1F2DA"/>
+     <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#14A1F2DA"/>
      <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#A1F2DA"/>
     </ToggleButton.Resources>
-    <FontIcon Glyph="&#xE718;" FontSize="15"/>
+    <FontIcon Glyph="&#xE718;"/>
    </ToggleButton>
-   <Button x:Name="Find" Grid.Column="3" Style="{StaticResource Tool}" Click="OpenSearch" ToolTipService.ToolTip="手动搜索歌词" AutomationProperties.Name="手动搜索歌词" IsEnabled="False">
-    <FontIcon Glyph="&#xE721;" FontSize="15"/>
+   <Button x:Name="Find" Grid.Column="2" Style="{StaticResource Tool}" Click="OpenSearch" ToolTipService.ToolTip="手动搜索歌词" AutomationProperties.Name="手动搜索歌词" IsEnabled="False">
+    <FontIcon Glyph="&#xE721;"/>
    </Button>
-   <Button x:Name="MiniButton" Grid.Column="4" Style="{StaticResource Tool}" Click="ToggleMinimal" ToolTipService.ToolTip="极简模式 (F8)" AutomationProperties.Name="极简模式">
-    <Path Data="M0,0 H16 V7 H0 Z" Stroke="White" StrokeThickness="1.5" StrokeLineJoin="Round"/>
-   </Button>
-   <Button Grid.Column="5" Style="{StaticResource Tool}" Click="ToggleFocusMode" ToolTipService.ToolTip="切换沉浸模式 (F9)" AutomationProperties.Name="沉浸模式">
-    <FontIcon Glyph="&#xE740;" FontSize="15"/>
-   </Button>
-   <Button x:Name="SettingsButton" Grid.Column="6" Style="{StaticResource Tool}" ToolTipService.ToolTip="设置" AutomationProperties.Name="设置">
-    <FontIcon Glyph="&#xE713;" FontSize="15"/>
+   <Button x:Name="ModeButton" Grid.Column="3" Style="{StaticResource Tool}" Margin="6,0"
+     AutomationProperties.Name="显示模式" ToolTipService.ToolTip="显示模式">
+    <Grid>
+     <FontIcon x:Name="ModeIcon" Glyph="&#xE7F4;" Visibility="Collapsed"/>
+     <StackPanel x:Name="ModeCaption" Orientation="Horizontal" Spacing="8">
+      <TextBlock x:Name="ModeLabel" Text="显示模式"/>
+      <FontIcon x:Name="ModeChevron" Glyph="&#xE70D;" FontSize="10"/>
+     </StackPanel>
+    </Grid>
     <Button.Flyout>
-     <MenuFlyout Placement="BottomEdgeAlignedRight" ShouldConstrainToRootBounds="True">
+     <MenuFlyout Placement="BottomEdgeAlignedRight" ShouldConstrainToRootBounds="True"
+       Opening="OpenModeMenu" Closed="CloseModeMenu">
+      <MenuFlyoutItem x:Name="NormalItem" Text="普通模式" Click="SelectMode"/>
+      <MenuFlyoutItem x:Name="MinimalItem" Text="极简模式" KeyboardAcceleratorTextOverride="F8" Click="SelectMode"/>
+      <MenuFlyoutItem x:Name="ImmersiveItem" Text="沉浸模式" KeyboardAcceleratorTextOverride="F9" Click="SelectMode"/>
+      <MenuFlyoutItem x:Name="FullscreenItem" Text="全屏模式" KeyboardAcceleratorTextOverride="F11" Click="SelectMode"/>
+     </MenuFlyout>
+    </Button.Flyout>
+   </Button>
+   <Button x:Name="SettingsButton" Grid.Column="4" Style="{StaticResource Tool}" ToolTipService.ToolTip="设置" AutomationProperties.Name="设置">
+    <FontIcon Glyph="&#xE713;"/>
+    <Button.Flyout>
+     <MenuFlyout Placement="BottomEdgeAlignedRight" ShouldConstrainToRootBounds="True" Opening="OpenSettingsMenu">
+      <ToggleMenuFlyoutItem x:Name="PinItem" Text="保持窗口置顶" Click="ToggleMenuPin"/>
+      <MenuFlyoutItem x:Name="SearchItem" Text="手动搜索歌词" Click="OpenSearch"/>
+      <MenuFlyoutSeparator x:Name="ActionSeparator"/>
       <MenuFlyoutItem Text="外观与歌词" Click="OpenAppearance"/>
       <MenuFlyoutItem Text="歌词来源" Click="OpenSources"/>
       <MenuFlyoutItem Text="缓存管理" Click="OpenCache"/>
       <MenuFlyoutSeparator/>
       <MenuFlyoutItem Text="刷新房间" Command="{x:Bind Rediscover}"/>
-      <MenuFlyoutItem x:Name="MiniMenu" Text="极简模式 (F8)" Click="ToggleMinimal"/>
-      <MenuFlyoutItem Text="切换全屏 (F11)" Click="ToggleScreen"/>
       <MenuFlyoutSeparator/>
       <MenuFlyoutItem Text="关于 SonoLyrics" Click="OpenAbout"/>
      </MenuFlyout>
