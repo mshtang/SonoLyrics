@@ -6,8 +6,8 @@
   <Grid.Resources>
    <SolidColorBrush x:Key="ModeOpenBackground" Color="#12FFFFFF"/>
    <SolidColorBrush x:Key="ModeCheckForeground" Color="#A1F2DA"/>
-   <SolidColorBrush x:Key="ToolbarMenuBackground" Color="#23282C"/>
-   <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#23282C"/>
+   <SolidColorBrush x:Key="ToolbarMenuBackground" Color="#E123282C"/>
+   <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#E123282C"/>
    <Style x:Key="Tool" TargetType="ButtonBase">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderThickness" Value="0"/>
@@ -41,21 +41,39 @@
     </Style>
    </Grid.Resources>
    <Grid.OpacityTransition><ScalarTransition Duration="0:0:0.25"/></Grid.OpacityTransition>
-   <ComboBox x:Name="Rooms" MinWidth="0" MaxWidth="220" Background="Transparent" BorderThickness="0"
-     Height="36" FontSize="14" CornerRadius="8" Padding="10,0" VerticalContentAlignment="Center"
-     HorizontalAlignment="Left" SelectionChanged="ChooseRoom" AutomationProperties.Name="{x:Bind Ui.Room}"/>
-   <ToggleButton Grid.Column="1" x:Name="Pin" Click="TogglePin" Style="{StaticResource Tool}"
+   <Button x:Name="Rooms" Style="{StaticResource Tool}" MaxWidth="220"
+     HorizontalAlignment="Left" AutomationProperties.Name="{x:Bind Ui.Room}">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+     <TextBlock x:Name="RoomLabel" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+     <FontIcon x:Name="RoomChevron" Grid.Column="1" Glyph="&#xE70D;" FontSize="10" VerticalAlignment="Center"/>
+    </Grid>
+    <Button.Flyout>
+     <MenuFlyout x:Name="RoomsMenu" Placement="BottomEdgeAlignedLeft" ShouldConstrainToRootBounds="True"
+       Opening="OpenRoomsMenu" Closed="CloseRoomsMenu"/>
+    </Button.Flyout>
+   </Button>
+   <ToggleButton Grid.Column="2" x:Name="Pin" Click="TogglePin" Style="{StaticResource Tool}"
+     Checked="UpdatePinIcon" Unchecked="UpdatePinIcon"
      ToolTipService.ToolTip="{x:Bind Ui.KeepOnTop}" AutomationProperties.Name="{x:Bind Ui.Pin}">
     <ToggleButton.Resources>
-     <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#14A1F2DA"/>
-     <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#A1F2DA"/>
+     <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="Transparent"/>
+     <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#15FFFFFF"/>
+     <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#08FFFFFF"/>
+     <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedDisabled" Color="#0BFFFFFF"/>
+     <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#FFFFFF"/>
+     <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#FFFFFF"/>
+     <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#C5FFFFFF"/>
+     <SolidColorBrush x:Key="ToggleButtonForegroundCheckedDisabled" Color="#5DFFFFFF"/>
     </ToggleButton.Resources>
-    <FontIcon Glyph="&#xE718;"/>
+    <Grid>
+     <FontIcon x:Name="PinFill" Glyph="&#xE841;" Visibility="Collapsed"/>
+     <FontIcon Glyph="&#xE718;"/>
+    </Grid>
    </ToggleButton>
-   <Button x:Name="Find" Grid.Column="2" Style="{StaticResource Tool}" Click="OpenSearch" ToolTipService.ToolTip="{x:Bind Ui.FindLyrics}" AutomationProperties.Name="{x:Bind Ui.FindLyrics}" IsEnabled="False">
+   <Button x:Name="Find" Grid.Column="3" Style="{StaticResource Tool}" Click="OpenSearch" ToolTipService.ToolTip="{x:Bind Ui.FindLyrics}" AutomationProperties.Name="{x:Bind Ui.FindLyrics}" IsEnabled="False">
     <FontIcon Glyph="&#xE721;"/>
    </Button>
-   <Button x:Name="ModeButton" Grid.Column="3" Style="{StaticResource Tool}" Margin="6,0"
+   <Button x:Name="ModeButton" Grid.Column="1" Style="{StaticResource Tool}"
      AutomationProperties.Name="{x:Bind Ui.DisplayMode}" ToolTipService.ToolTip="{x:Bind Ui.DisplayMode}">
     <Grid>
      <FontIcon x:Name="ModeIcon" Glyph="&#xE7F4;" Visibility="Collapsed"/>
@@ -160,11 +178,11 @@
    <Button x:Name="Follow" Content="{x:Bind Ui.Follow}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12" Background="#EE20333B" CornerRadius="18" Visibility="Collapsed" Click="ResumeFollow"/>
   </Grid>
   </Grid>
-  <Grid x:Name="Footer" Grid.Row="4" Padding="26,8,26,16" RowDefinitions="Auto,Auto" RowSpacing="8" ColumnDefinitions="Auto,*,Auto">
+  <Grid x:Name="Footer" Grid.Row="4" Padding="26,8,26,16" RowDefinitions="Auto,Auto" RowSpacing="8" ColumnDefinitions="*,5*,*">
    <ProgressBar Grid.ColumnSpan="3" x:Name="Progress" Foreground="#EAFFFFFF" Background="#30FFFFFF" Height="3"/>
    <TextBlock Grid.Row="1" x:Name="Time" FontSize="12" Opacity=".8"/>
    <TextBlock Grid.Row="1" Grid.Column="1" x:Name="State" FontSize="12" Foreground="#B6DBD6" Margin="8,0" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-   <TextBlock Grid.Row="1" Grid.Column="2" x:Name="Duration" FontSize="12" Opacity=".8"/>
+   <TextBlock Grid.Row="1" Grid.Column="2" x:Name="Duration" FontSize="12" Opacity=".8" HorizontalAlignment="Right"/>
   </Grid>
   <Grid x:Name="Strip" Grid.Row="3" Visibility="Collapsed" Background="Transparent">
    <Border x:Name="StripSleeve" HorizontalAlignment="Left" VerticalAlignment="Center"
@@ -204,7 +222,7 @@
     </Button>
    </StackPanel>
    <StackPanel x:Name="StripActions" Orientation="Horizontal" Spacing="2" Margin="0,8,8,0"
-               Background="#BF10191C" CornerRadius="6"
+               Background="#8610191C" CornerRadius="6"
                HorizontalAlignment="Right" VerticalAlignment="Top" Opacity="0" IsHitTestVisible="False">
     <StackPanel.OpacityTransition><ScalarTransition Duration="0:0:0.15"/></StackPanel.OpacityTransition>
     <StackPanel.Resources>

@@ -12,8 +12,7 @@
     <TextBlock Text="{x:Bind Ui.StripSettings}" FontSize="12" FontWeight="SemiBold" Opacity=".8" VerticalAlignment="Center"/>
    </StackPanel>
   </Grid>
-  <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
-  <StackPanel x:Name="SettingsPanel" Padding="20,12,20,0" Spacing="8">
+  <StackPanel x:Name="SettingsPanel" Grid.Row="1" Padding="20,12,20,16" Spacing="8">
    <Grid>
     <TextBlock Text="{x:Bind Ui.BackgroundOpacity}"/>
     <TextBlock x:Name="StripBackgroundValue" HorizontalAlignment="Right" Foreground="#90F9D8"/>
@@ -37,11 +36,9 @@
    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
     <CheckBox x:Name="DynamicBackground" Content="{x:Bind Ui.Motion}" MinWidth="0" VerticalAlignment="Center"/>
     <TextBlock x:Name="MotionHint" Grid.Column="1" Text="{x:Bind Ui.MotionHint}"
-               FontSize="12" Opacity=".75" VerticalAlignment="Center" TextWrapping="Wrap"
-               Visibility="Collapsed"/>
+               FontSize="12" Opacity="0" VerticalAlignment="Center" TextWrapping="Wrap"/>
    </Grid>
    <Button Content="{x:Bind Ui.Reset}" Click="ResetStripOpacity"/>
   </StackPanel>
-  </ScrollViewer>
  </Grid>
 </Window>

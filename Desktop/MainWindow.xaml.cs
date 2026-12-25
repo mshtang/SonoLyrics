@@ -27,7 +27,7 @@ public sealed partial class MainWindow : Window
     private readonly DispatcherTimer cueTimer = new();
     private readonly SolidColorBrush normal = new(Windows.UI.Color.FromArgb(255, 164, 182, 183));
     private readonly SolidColorBrush active = new(Windows.UI.Color.FromArgb(255, 144, 249, 216));
-    private bool updating, busy, refresh, connected;
+    private bool busy, refresh, connected;
     private long nextPoll;
     private long lastPoll;
     private bool notified;
@@ -66,7 +66,7 @@ public sealed partial class MainWindow : Window
             item.Click += ChangeLanguage;
             LanguageMenu.Items.Add(item);
         }
-        Rooms.PlaceholderText = Ui.ChooseRoom;
+        RoomLabel.Text = Ui.ChooseRoom;
         normalBackground = Root.Background;
         MiniLine.Loaded += (_, _) => AddTextShadow(LineShadow, MiniLine);
         MiniNext.Loaded += (_, _) => AddTextShadow(NextShadow, MiniNext);
@@ -131,6 +131,9 @@ public sealed partial class MainWindow : Window
 
     private string RoomPlaceholder() => playback.Selected == null ? Ui.ChooseRoom : (roomName ?? Ui.LastRoom) + Ui.Offline;
 
+    private void UpdateRoomLabel() =>
+        RoomLabel.Text = choices.FirstOrDefault(r => r.Id == playback.Selected)?.Name ?? RoomPlaceholder();
+
     private void ChangeLanguage(object sender, RoutedEventArgs args) =>
         SetLanguage((string)((MenuFlyoutItem)sender).Tag);
 
@@ -139,7 +142,7 @@ public sealed partial class MainWindow : Window
         if (preference == Ui.Preference) return;
         Ui = new(preference);
         Bindings.Update();
-        Rooms.PlaceholderText = RoomPlaceholder();
+        UpdateRoomLabel();
         ModeLabel.Text = Root.ActualWidth < 380 ? Ui.Display : Ui.DisplayMode;
         RefreshPickerLanguage();
         UpdateStatus(snapshot?.Track, displayed, clock.Position(Environment.TickCount64));
@@ -167,6 +170,9 @@ public sealed partial class MainWindow : Window
         Save();
     }
 
+    private void UpdatePinIcon(object sender, RoutedEventArgs e) =>
+        PinFill.Visibility = Pin.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+
     private void Refresh()
     {
         calibrating?.Cancel();
@@ -184,13 +190,14 @@ public sealed partial class MainWindow : Window
         if (!busy && Environment.TickCount64 >= nextPoll) _ = Poll();
     }
 
-    private void ChooseRoom(object sender, SelectionChangedEventArgs e)
+    private void SelectRoom(object sender, RoutedEventArgs e)
     {
-        if (updating || Rooms.SelectedIndex < 0) return;
-        var room = choices[Rooms.SelectedIndex];
+        var room = (Room)((MenuFlyoutItem)sender).Tag;
+        if (room.Id == playback.Selected) return;
         calibrating?.Cancel();
         playback.Select(room.Id);
         roomName = room.Name;
+        UpdateRoomLabel();
         Save();
         snapshot = null;
         UpdateArtwork(null);
@@ -224,14 +231,10 @@ public sealed partial class MainWindow : Window
                 sonos.ResetEvents();
             slowChecks = connected && !transitioning && sonos.EventsReady;
             int interval = playback.CheckInterval(slowChecks, transitioning);
-            if (!Rooms.IsDropDownOpen && (!choices.SequenceEqual(playback.Rooms) || selected != null && Rooms.SelectedIndex < 0))
+            if (!RoomsMenu.IsOpen && !choices.SequenceEqual(playback.Rooms))
             {
-                updating = true;
                 choices = playback.Rooms;
-                Rooms.ItemsSource = choices.Select(r => r.Name).ToArray();
-                Rooms.SelectedIndex = Array.FindIndex(choices, r => r.Id == selected);
-                Rooms.PlaceholderText = RoomPlaceholder();
-                updating = false;
+                UpdateRoomLabel();
             }
             if (playback.Current is { } sample && !ReferenceEquals(snapshot, sample))
             {

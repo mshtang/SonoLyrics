@@ -35,49 +35,36 @@ public sealed partial class StripSettingsWindow : Window
             StripBackgroundValue.Text = $"{tint}%";
             StripFontValue.Text = $"{text}%";
             bool enabled = DynamicBackground.IsChecked == true;
-            MotionHint.Visibility = enabled && tint < MainWindow.StripMotionThreshold
-                ? Visibility.Visible : Visibility.Collapsed;
+            MotionHint.Opacity = enabled && tint < MainWindow.StripMotionThreshold ? .75 : 0;
             preview(tint, text, enabled);
         }
     }
 
     internal void ShowAtStrip(RectInt32 area, PointInt32 origin, SizeInt32 strip)
     {
-        void Fit(bool anchor)
+        SettingsPanel.Loaded += (_, _) =>
         {
             double scale = SettingsPanel.XamlRoot.RasterizationScale;
             int Pixels(double dip) => (int)Math.Ceiling(dip * scale);
-            var position = AppWindow.Position;
-            var bounds = anchor ? area : DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-            int frameWidth = AppWindow.Size.Width - AppWindow.ClientSize.Width;
-            int frameHeight = AppWindow.Size.Height - AppWindow.ClientSize.Height;
-            int width = Math.Min(Pixels(320), bounds.Width - frameWidth);
-            int height = Math.Min(Pixels(MeasureContentHeight(width / scale)), bounds.Height - frameHeight);
+            int width = Pixels(320);
+            int height = Pixels(MeasureContentHeight(320));
             AppWindow.ResizeClient(new(width, height));
+            // WinUI 3 ResizeClient can add a standard caption height when content extends into the title bar.
+            int extraWidth = AppWindow.ClientSize.Width - width;
+            int extraHeight = AppWindow.ClientSize.Height - height;
+            if (extraWidth > 0 || extraHeight > 0)
+                AppWindow.Resize(new(
+                    Math.Max(1, AppWindow.Size.Width - Math.Max(0, extraWidth)),
+                    Math.Max(1, AppWindow.Size.Height - Math.Max(0, extraHeight))));
             var size = AppWindow.Size;
-            if (anchor)
-            {
-                int above = origin.Y - Pixels(8) - size.Height;
-                int below = origin.Y + strip.Height + Pixels(8);
-                position.X = origin.X + strip.Width - size.Width;
-                position.Y = above >= area.Y || area.Y - above <= below + size.Height - (area.Y + area.Height)
-                    ? above : below;
-            }
+            int above = origin.Y - Pixels(8) - size.Height;
+            int below = origin.Y + strip.Height + Pixels(8);
+            int x = origin.X + strip.Width - size.Width;
+            int y = above >= area.Y || area.Y - above <= below + size.Height - (area.Y + area.Height)
+                ? above : below;
             AppWindow.Move(new(
-                Math.Clamp(position.X, bounds.X, bounds.X + Math.Max(0, bounds.Width - size.Width)),
-                Math.Clamp(position.Y, bounds.Y, bounds.Y + Math.Max(0, bounds.Height - size.Height))));
-        }
-
-        SettingsPanel.Loaded += (_, _) =>
-        {
-            Fit(true);
-            double scale = SettingsPanel.XamlRoot.RasterizationScale;
-            SettingsPanel.XamlRoot.Changed += (root, _) =>
-            {
-                if (scale == root.RasterizationScale) return;
-                scale = root.RasterizationScale;
-                Fit(false);
-            };
+                Math.Clamp(x, area.X, area.X + Math.Max(0, area.Width - size.Width)),
+                Math.Clamp(y, area.Y, area.Y + Math.Max(0, area.Height - size.Height))));
         };
         Activate();
     }

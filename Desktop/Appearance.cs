@@ -26,6 +26,13 @@ public sealed partial class MainWindow
     private long lastMove = Environment.TickCount64;
     private PointInt32? lastMousePosition;
     private bool cursorHidden, windowActive;
+    private readonly CursorShield cursorShield = new()
+    {
+        Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+        Visibility = Visibility.Collapsed
+    };
+    private InputCursor? blankCursor;
+    private IntPtr blankCursorHandle;
     private double LyricWidth => Root.ActualWidth * (fullscreen ? .6 : 1);
     private static double CoverShift(double pixelWidth) =>
         10 * Math.Round(pixelWidth * 7 / 2560, MidpointRounding.AwayFromZero);
@@ -35,6 +42,8 @@ public sealed partial class MainWindow
     private void InitializeView()
     {
         App.ConfigureTitleBar(this, DragArea);
+        Grid.SetRowSpan(cursorShield, 5);
+        Root.Children.Add(cursorShield);
         Sleeve.Translation = new(0, 0, 16);
         AppWindow.Changed += (_, e) =>
         {
@@ -51,7 +60,17 @@ public sealed partial class MainWindow
             windowActive = e.WindowActivationState != WindowActivationState.Deactivated;
             ResetMouseIdle();
         };
-        Closed += (_, _) => SetCursorHidden(false);
+        Closed += (_, _) =>
+        {
+            SetCursorHidden(false);
+            blankCursor?.Dispose();
+            blankCursor = null;
+            if (blankCursorHandle != IntPtr.Zero)
+            {
+                DestroyCursor(blankCursorHandle);
+                blankCursorHandle = IntPtr.Zero;
+            }
+        };
         Root.AddHandler(UIElement.PointerExitedEvent, new PointerEventHandler((_, e) =>
         {
             if (e.Pointer.PointerDeviceType != PointerDeviceType.Mouse) return;
@@ -85,14 +104,91 @@ public sealed partial class MainWindow
         Root.KeyboardAccelerators.Add(shortcut);
     }
 
+    private sealed partial class CursorShield : Grid
+    {
+        public void SetCursor(InputCursor? cursor) => ProtectedCursor = cursor;
+    }
+
+    [ComImport, Guid("ac6f5065-90c4-46ce-beb7-05e138e54117"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IInputCursorStaticsInterop
+    {
+        int GetIids(out uint iidCount, out IntPtr iids);
+        int GetRuntimeClassName(out IntPtr className);
+        int GetTrustLevel(out int trustLevel);
+        [PreserveSig]
+        int CreateFromHCursor(IntPtr cursor, out IntPtr result);
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr GetModuleHandle(string? moduleName);
+
     [DllImport("user32.dll")]
-    private static extern int ShowCursor(bool show);
+    private static extern int GetSystemMetrics(int index);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr CreateCursor(IntPtr instance, int xHotSpot, int yHotSpot,
+        int width, int height, byte[] andPlane, byte[] xorPlane);
+
+    [DllImport("user32.dll")]
+    private static extern bool DestroyCursor(IntPtr cursor);
+
+    [DllImport("combase.dll", CharSet = CharSet.Unicode)]
+    private static extern int WindowsCreateString(string sourceString, int length, out IntPtr hstring);
+
+    [DllImport("combase.dll")]
+    private static extern int WindowsDeleteString(IntPtr hstring);
+
+    [DllImport("combase.dll")]
+    private static extern int RoGetActivationFactory(IntPtr activatableClassId, ref Guid iid, out IntPtr factory);
+
+    private InputCursor? CreateBlankCursor()
+    {
+        int width = GetSystemMetrics(13);  // SM_CXCURSOR
+        int height = GetSystemMetrics(14); // SM_CYCURSOR
+        if (width <= 0) width = 32;
+        if (height <= 0) height = 32;
+        int bytes = ((width + 15) / 16) * 2 * height;
+        var andPlane = new byte[bytes];
+        Array.Fill(andPlane, (byte)0xFF);
+        var xorPlane = new byte[bytes];
+        if (blankCursorHandle == IntPtr.Zero)
+            blankCursorHandle = CreateCursor(GetModuleHandle(null), 0, 0, width, height, andPlane, xorPlane);
+        if (blankCursorHandle == IntPtr.Zero) return null;
+
+        const string classId = "Microsoft.UI.Input.InputCursor";
+        var iid = typeof(IInputCursorStaticsInterop).GUID;
+        if (WindowsCreateString(classId, classId.Length, out var hstring) != 0) return null;
+        try
+        {
+            if (RoGetActivationFactory(hstring, ref iid, out var factoryPtr) != 0) return null;
+            try
+            {
+                var factory = (IInputCursorStaticsInterop)Marshal.GetObjectForIUnknown(factoryPtr);
+                if (factory.CreateFromHCursor(blankCursorHandle, out var cursorAbi) != 0 || cursorAbi == IntPtr.Zero)
+                    return null;
+                try { return WinRT.MarshalInspectable<InputCursor>.FromAbi(cursorAbi); }
+                finally { Marshal.Release(cursorAbi); }
+            }
+            finally { Marshal.Release(factoryPtr); }
+        }
+        finally { WindowsDeleteString(hstring); }
+    }
 
     private void SetCursorHidden(bool hidden)
     {
-        // ShowCursor adjusts a counter. Balance each hide with exactly one restore.
         if (hidden == cursorHidden) return;
-        ShowCursor(!hidden);
+        if (hidden)
+        {
+            blankCursor ??= CreateBlankCursor();
+            if (blankCursor == null) return;
+            cursorShield.SetCursor(blankCursor);
+            cursorShield.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            cursorShield.Visibility = Visibility.Collapsed;
+            cursorShield.SetCursor(null);
+        }
         cursorHidden = hidden;
     }
 
@@ -196,7 +292,7 @@ public sealed partial class MainWindow
     {
         if (fullscreen) UpdateFullscreenCursor();
         bool idle = Environment.TickCount64 - lastMove > 3000;
-        Toolbar.Opacity = idle && !Rooms.IsDropDownOpen && !ModeButton.Flyout.IsOpen &&
+        Toolbar.Opacity = idle && !Rooms.Flyout.IsOpen && !ModeButton.Flyout.IsOpen &&
             !SettingsButton.Flyout.IsOpen && Picker.Visibility == Visibility.Collapsed ? .52 : 1;
         bool reveal = hovering || Environment.TickCount64 < touchUntil;
         StripSettings.IsTabStop = RestoreButton.IsTabStop = QuitButton.IsTabStop = minimal && reveal;
@@ -271,6 +367,34 @@ public sealed partial class MainWindow
         Lines.Margin = new(inset, 0, inset, 0);
         Restyle();
         Center(false);
+    }
+
+    private void OpenRoomsMenu(object sender, object args)
+    {
+        var menu = (MenuFlyout)sender;
+        StyleToolbarMenu(menu);
+        RoomChevron.Glyph = "\uE70E";
+        Rooms.Background = (Brush)Root.Resources["ModeOpenBackground"];
+        menu.Items.Clear();
+        if (choices.Length == 0)
+        {
+            menu.Items.Add(new MenuFlyoutItem { Text = Ui.NoDevices, IsEnabled = false });
+            return;
+        }
+        foreach (var room in choices)
+        {
+            var item = new MenuFlyoutItem { Text = room.Name, Tag = room };
+            if (room.Id == playback.Selected)
+                item.Icon = new FontIcon { Glyph = "\uE73E", Foreground = (Brush)Root.Resources["ModeCheckForeground"] };
+            item.Click += SelectRoom;
+            menu.Items.Add(item);
+        }
+    }
+
+    private void CloseRoomsMenu(object sender, object args)
+    {
+        RoomChevron.Glyph = "\uE70D";
+        Rooms.ClearValue(Control.BackgroundProperty);
     }
 
     private void OpenSettingsMenu(object sender, object args)

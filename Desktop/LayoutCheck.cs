@@ -24,7 +24,7 @@ public sealed partial class MainWindow
         SetLanguage(Environment.GetEnvironmentVariable("LAYOUT_LANGUAGE") ?? "en");
         AppWindow.Resize(new(510, 680));
         Pin.IsChecked = presenter.IsAlwaysOnTop = true;
-        Rooms.PlaceholderText = "示例房间";
+        RoomLabel.Text = "示例房间";
         Song.Text = "海边的信";
         Find.IsEnabled = true;
         Artist.Text = "示例歌手";
@@ -491,6 +491,7 @@ public sealed partial class MainWindow
                     button.Content is Microsoft.UI.Xaml.Controls.FontIcon icon && icon.FontSize != 14))
             throw new InvalidOperationException("Unexpected root tooltip or toolbar style");
 
+        await CheckMenu(Rooms);
         await CheckMenu(ModeButton);
         await CheckMenu(SettingsButton);
         if (Rooms.ActualWidth < 76 || PinItem.Visibility == Pin.Visibility || SearchItem.Visibility == Find.Visibility)
