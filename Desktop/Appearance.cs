@@ -483,6 +483,7 @@ public sealed partial class MainWindow
         if (fullscreen) AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
         else AppWindow.SetPresenter(presenter);
         ModeChanged();
+        DispatcherQueue.TryEnqueue(() => Center(false));
     }
 
     private async void OpenAbout(object sender, RoutedEventArgs args) => await ShowAboutAsync();

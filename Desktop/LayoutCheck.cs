@@ -201,6 +201,14 @@ public sealed partial class MainWindow
         Restyle();
         Center(false);
         await Capture("original");
+        ToggleScreen(this, new());
+        await Task.Delay(450);
+        ToggleScreen(this, new());
+        await Task.Delay(450);
+        var activeRow = rows[Math.Max(0, highlighted)].Group;
+        double activeCenterY = activeRow.TransformToVisual(Scroll).TransformPoint(new(0, activeRow.ActualHeight / 2)).Y;
+        if (Math.Abs(activeCenterY - Scroll.ActualHeight * .45) > 6)
+            throw new InvalidOperationException($"Fullscreen exit shifted current line to {activeCenterY:0.#} of {Scroll.ActualHeight:0.#}");
         style = new(Translate: true);
         AppWindow.Resize(new(326, 390));
         await Task.Delay(300);

@@ -25,6 +25,7 @@
     <PackageReference Include="Vortice.Direct3D11" Version="3.9.0" />
     <ProjectReference Include="../SonosAdapter/SonosAdapter.csproj" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
+    <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.3.2" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>
   <Target Name="PublishWindowResources" AfterTargets="Publish">

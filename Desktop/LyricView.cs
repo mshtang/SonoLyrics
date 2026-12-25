@@ -1,10 +1,12 @@
+using Microsoft.Graphics.Canvas.Effects;
+using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
-using Microsoft.UI.Xaml.Media.Imaging;
 using System.Numerics;
 using Windows.System;
 
@@ -12,7 +14,29 @@ namespace SonoLyrics;
 
 public sealed partial class MainWindow
 {
-    private sealed record Row(Grid Group, StackPanel Content, TextBlock Original, TextBlock Translation, Image Soft);
+    private const float BlurPad = 18f;
+
+    private sealed class Row(Grid group, StackPanel content, TextBlock original, TextBlock translation, Grid softHost)
+    {
+        public Grid Group { get; } = group;
+        public StackPanel Content { get; } = content;
+        public TextBlock Original { get; } = original;
+        public TextBlock Translation { get; } = translation;
+        public Grid SoftHost { get; } = softHost;
+        public CompositionVisualSurface? Surface { get; set; }
+        public CompositionSurfaceBrush? SurfaceBrush { get; set; }
+        public CompositionEffectBrush? BlurBrush { get; set; }
+        public CompositionLinearGradientBrush? FadeMask { get; set; }
+        public CompositionColorGradientStop? TopEdge { get; set; }
+        public CompositionColorGradientStop? TopInner { get; set; }
+        public CompositionColorGradientStop? BottomInner { get; set; }
+        public CompositionColorGradientStop? BottomEdge { get; set; }
+        public CompositionMaskBrush? MaskBrush { get; set; }
+        public SpriteVisual? SoftVisual { get; set; }
+        public float BlurAmount { get; set; } = -1;
+        public bool Blurred { get; set; }
+    }
+
     private readonly List<Row> rows = [];
     private readonly List<Storyboard> breaths = [];
     private long breathingStep = -1;
@@ -20,12 +44,23 @@ public sealed partial class MainWindow
     private StackPanel Lines = new() { Margin = new(26, 0, 26, 0), Spacing = 24 };
     private readonly DispatcherTimer motion = new() { Interval = TimeSpan.FromMilliseconds(16) };
     private readonly SolidColorBrush white = new(Microsoft.UI.Colors.White);
+    private Compositor? lyricCompositor;
+    private CompositionEffectFactory? blurFactory;
     private bool browsing;
     private int syllable = -1;
     private long startedScroll;
     private double fromOffset, targetOffset, scrollMs;
     private double FontSizeForView => Math.Clamp(style.Size, 24, 42) *
         (Compact ? .77 : immersive ? Math.Clamp(LyricWidth / 760, 1.15, 1.65) : 1);
+
+    private static float BlurForDistance(int distance) => distance switch
+    {
+        <= 1 => 0f,
+        2 => 2.2f,
+        3 => 3.8f,
+        4 => 5.2f,
+        _ => 6.4f
+    };
 
     private void SetupScrolling()
     {
@@ -47,12 +82,118 @@ public sealed partial class MainWindow
                 or VirtualKey.Home or VirtualKey.End) Browse();
         }), true);
         Scroll.ViewChanged += (_, _) => FadeEdges();
+        Closed += (_, _) =>
+        {
+            DisposeRows(rows);
+            blurFactory?.Dispose();
+            blurFactory = null;
+        };
         motion.Tick += (_, _) =>
         {
             double t = Math.Min(1, (Environment.TickCount64 - startedScroll) / scrollMs);
             Scroll.ChangeView(null, targetOffset + (fromOffset - targetOffset) * Math.Pow(1 - t, 3), null, true);
             if (t >= 1) { motion.Stop(); FadeEdges(); }
         };
+    }
+
+    private Compositor GetLyricCompositor() =>
+        lyricCompositor ??= ElementCompositionPreview.GetElementVisual(Scroll).Compositor;
+
+    private CompositionEffectFactory GetBlurFactory()
+    {
+        if (blurFactory != null) return blurFactory;
+        var effect = new GaussianBlurEffect
+        {
+            Name = "Blur",
+            BlurAmount = 3f,
+            BorderMode = EffectBorderMode.Soft,
+            Optimization = EffectOptimization.Balanced,
+            Source = new CompositionEffectSourceParameter("source")
+        };
+        blurFactory = GetLyricCompositor().CreateEffectFactory(effect, (string[])["Blur.BlurAmount"]);
+        return blurFactory;
+    }
+
+    private void EnsureRowBlur(Row row)
+    {
+        if (row.SoftVisual != null) return;
+        var compositor = GetLyricCompositor();
+        var surface = compositor.CreateVisualSurface();
+        surface.SourceVisual = ElementCompositionPreview.GetElementVisual(row.Content);
+        var surfaceBrush = compositor.CreateSurfaceBrush(surface);
+        surfaceBrush.Stretch = CompositionStretch.None;
+        surfaceBrush.HorizontalAlignmentRatio = 0;
+        surfaceBrush.VerticalAlignmentRatio = 0;
+        surfaceBrush.Offset = new(BlurPad, BlurPad);
+        var blurBrush = GetBlurFactory().CreateBrush();
+        blurBrush.SetSourceParameter("source", surfaceBrush);
+        var visual = compositor.CreateSpriteVisual();
+        visual.Brush = blurBrush;
+        ElementCompositionPreview.SetElementChildVisual(row.SoftHost, visual);
+        row.Surface = surface;
+        row.SurfaceBrush = surfaceBrush;
+        row.BlurBrush = blurBrush;
+        row.SoftVisual = visual;
+        SyncRowBlurSize(row);
+    }
+
+    private void EnsureRowFadeMask(Row row)
+    {
+        if (row.MaskBrush != null || row.BlurBrush == null) return;
+        var compositor = GetLyricCompositor();
+        var gradient = compositor.CreateLinearGradientBrush();
+        gradient.MappingMode = CompositionMappingMode.Absolute;
+        var topEdge = compositor.CreateColorGradientStop(0f, Microsoft.UI.Colors.White);
+        var topInner = compositor.CreateColorGradientStop(0.15f, Microsoft.UI.Colors.White);
+        var bottomInner = compositor.CreateColorGradientStop(0.85f, Microsoft.UI.Colors.White);
+        var bottomEdge = compositor.CreateColorGradientStop(1f, Microsoft.UI.Colors.White);
+        gradient.ColorStops.Add(topEdge);
+        gradient.ColorStops.Add(topInner);
+        gradient.ColorStops.Add(bottomInner);
+        gradient.ColorStops.Add(bottomEdge);
+        var maskBrush = compositor.CreateMaskBrush();
+        maskBrush.Source = row.BlurBrush;
+        maskBrush.Mask = gradient;
+        row.FadeMask = gradient;
+        row.TopEdge = topEdge;
+        row.TopInner = topInner;
+        row.BottomInner = bottomInner;
+        row.BottomEdge = bottomEdge;
+        row.MaskBrush = maskBrush;
+    }
+
+    private static void SyncRowBlurSize(Row row)
+    {
+        if (row.Surface == null || row.SoftVisual == null) return;
+        float w = (float)row.Content.ActualWidth;
+        float h = (float)row.Content.ActualHeight;
+        if (w <= 0 || h <= 0) return;
+        row.Surface.SourceOffset = Vector2.Zero;
+        row.Surface.SourceSize = new(w, h);
+        row.SoftVisual.Offset = new(-BlurPad, -BlurPad, 0);
+        row.SoftVisual.Size = new(w + BlurPad * 2, h + BlurPad * 2);
+    }
+
+    private static void DisposeRows(IEnumerable<Row> items)
+    {
+        foreach (var row in items)
+        {
+            if (row.SoftVisual != null)
+            {
+                ElementCompositionPreview.SetElementChildVisual(row.SoftHost, null);
+                row.SoftVisual.Dispose();
+                row.SoftVisual = null;
+            }
+            row.MaskBrush?.Dispose(); row.MaskBrush = null;
+            row.FadeMask?.Dispose(); row.FadeMask = null;
+            row.TopEdge?.Dispose(); row.TopEdge = null;
+            row.TopInner?.Dispose(); row.TopInner = null;
+            row.BottomInner?.Dispose(); row.BottomInner = null;
+            row.BottomEdge?.Dispose(); row.BottomEdge = null;
+            row.BlurBrush?.Dispose(); row.BlurBrush = null;
+            row.SurfaceBrush?.Dispose(); row.SurfaceBrush = null;
+            row.Surface?.Dispose(); row.Surface = null;
+        }
     }
 
     private void Browse()
@@ -86,6 +227,7 @@ public sealed partial class MainWindow
         UpdateInterlude(null);
         stripLayout = null;
         displayed = value;
+        var oldRows = rows.ToArray();
         rows.Clear();
         if (Lines.Children.Count != 0)
         {
@@ -99,8 +241,10 @@ public sealed partial class MainWindow
             Fade(Outgoing, () =>
             {
                 if (ReferenceEquals(Outgoing.Content, old)) Outgoing.Content = null;
+                DisposeRows(oldRows);
             });
         }
+        else DisposeRows(oldRows);
         cursor.Reset();
         syllable = highlighted = -1;
         Empty.Visibility = ShowWhen(value?.Status is not (Status.Synced or Status.Plain));
@@ -114,13 +258,15 @@ public sealed partial class MainWindow
                 var translation = new TextBlock { Text = line.Translation ?? "", TextWrapping = TextWrapping.Wrap,
                     Opacity = .8, Foreground = white };
                 var content = new StackPanel { Spacing = 4, Children = { original, translation } };
-                var soft = new Image { Stretch = Stretch.Fill, IsHitTestVisible = false };
-                var group = new Grid { Children = { content, soft },
+                var softHost = new Grid { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+                var group = new Grid { Children = { content, softHost },
                     ScaleTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(320) },
                     OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(270) } };
                 group.SizeChanged += static (sender, e) =>
                     ((Grid)sender).CenterPoint = new(0, (float)e.NewSize.Height / 2, 0);
-                rows.Add(new(group, content, original, translation, soft));
+                var row = new Row(group, content, original, translation, softHost);
+                content.SizeChanged += (_, _) => SyncRowBlurSize(row);
+                rows.Add(row);
                 Lines.Children.Add(group);
             }
         }
@@ -163,8 +309,25 @@ public sealed partial class MainWindow
             {
                 1 => .64, 2 => .5, 3 => .4, 4 => .32, 5 => .26, _ => .22
             } : distance <= 1 ? .57 : .33;
-        row.Soft.Source = null;
+        float blur = style.Soften && !browsing && snapshot?.PositionMs != null
+            ? BlurForDistance(distance) : 0f;
+        if (blur > 0f)
+        {
+            EnsureRowBlur(row);
+            if (row.BlurAmount != blur)
+            {
+                row.BlurBrush!.Properties.InsertScalar("Blur.BlurAmount", blur);
+                row.BlurAmount = blur;
+            }
+            SyncRowBlurSize(row);
+            row.Content.Opacity = 0;
+            row.SoftHost.Visibility = Visibility.Visible;
+            row.Blurred = true;
+            return;
+        }
         row.Content.Opacity = 1;
+        row.SoftHost.Visibility = Visibility.Collapsed;
+        row.Blurred = false;
     }
 
     private void SetCurrent(int index, bool smooth)
@@ -174,7 +337,7 @@ public sealed partial class MainWindow
         highlighted = index;
         syllable = -1;
         if (browsing || minimal) return;
-        int radius = fullscreen ? 5 : 1;
+        int radius = 5;
         for (int i = Math.Max(0, previous - radius); i <= Math.Min(rows.Count - 1, previous + radius); i++)
             StyleLine(i);
         for (int i = Math.Max(0, index - radius); i <= Math.Min(rows.Count - 1, index + radius); i++)
@@ -191,9 +354,10 @@ public sealed partial class MainWindow
         double anchor = h * (fullscreen ? .5 : .45);
         Lines.Padding = timed ? new(0, anchor, 0, h - anchor) : new(0, 18, 0, 18);
         if (!timed || h == 0) return;
-        Lines.UpdateLayout();
+        Scroll.UpdateLayout();
         var block = rows[Math.Max(0, highlighted)].Group;
-        var y = block.ActualOffset.Y;
+        double centerY = block.TransformToVisual(Lines).TransformPoint(new(0, block.ActualHeight / 2)).Y;
+        double y = centerY - block.ActualHeight / 2;
         targetOffset = Math.Clamp(y - Math.Max(0, anchor - block.ActualHeight / 2), 0, Scroll.ScrollableHeight);
         if (animate && highlighted >= 0 && displayed?.Lines is { } lines)
         {
@@ -212,7 +376,9 @@ public sealed partial class MainWindow
         double height = Scroll.ActualHeight;
         if (height <= 0 || rows.Count == 0) return;
         double fade = fullscreen ? height * .15 : Math.Min(44, height * .16);
+        float ratio = (float)Math.Clamp(fade / height, 0, .5);
         double offset = Scroll.VerticalOffset;
+        var clear = Windows.UI.Color.FromArgb(0, 255, 255, 255);
         int low = 0, high = rows.Count;
         while (low < high)
         {
@@ -227,39 +393,42 @@ public sealed partial class MainWindow
             if (y > height) break;
             bool top = y < fade && offset > 1;
             bool bottom = y + row.Group.ActualHeight > height - fade && offset < Scroll.ScrollableHeight - 1;
+            if (row.Blurred && row.SoftVisual != null && row.BlurBrush != null)
+            {
+                if (!top && !bottom)
+                {
+                    row.SoftVisual.Brush = row.BlurBrush;
+                }
+                else
+                {
+                    EnsureRowFadeMask(row);
+                    float scale = row.Group.Scale.Y;
+                    if (scale <= 0) scale = 1f;
+                    double rowTop = y + row.Group.ActualHeight * (1 - scale) / 2;
+                    row.FadeMask!.StartPoint = new(0, (float)((0 - rowTop) / scale + BlurPad));
+                    row.FadeMask.EndPoint = new(0, (float)((height - rowTop) / scale + BlurPad));
+                    row.TopEdge!.Color = top ? clear : Microsoft.UI.Colors.White;
+                    row.TopInner!.Offset = ratio;
+                    row.BottomInner!.Offset = 1 - ratio;
+                    row.BottomEdge!.Color = bottom ? clear : Microsoft.UI.Colors.White;
+                    row.SoftVisual.Brush = row.MaskBrush;
+                }
+                row.Original.Foreground = row.Translation.Foreground = white;
+                continue;
+            }
             foreach (var text in new[] { row.Original, row.Translation })
             {
                 if (!top && !bottom) { text.Foreground = white; continue; }
                 double start = -y - text.ActualOffset.Y;
                 var brush = new LinearGradientBrush { MappingMode = BrushMappingMode.Absolute,
                     StartPoint = new(0, start), EndPoint = new(0, start + height) };
-                var clear = Windows.UI.Color.FromArgb(0, 255, 255, 255);
                 brush.GradientStops.Add(new() { Offset = 0, Color = top ? clear : Microsoft.UI.Colors.White });
                 brush.GradientStops.Add(new() { Offset = fade / height, Color = Microsoft.UI.Colors.White });
                 brush.GradientStops.Add(new() { Offset = 1 - fade / height, Color = Microsoft.UI.Colors.White });
                 brush.GradientStops.Add(new() { Offset = 1, Color = bottom ? clear : Microsoft.UI.Colors.White });
                 text.Foreground = brush;
             }
-            if (top || bottom)
-            {
-                row.Soft.Source = null;
-                row.Content.Opacity = 1;
-            }
-            else if (style.Soften && !browsing && Math.Abs(i - highlighted) > 1 && row.Soft.Source == null
-                && snapshot?.PositionMs != null && !motion.IsEnabled) Soften(row);
         }
-    }
-
-    private async void Soften(Row row)
-    {
-        var reduced = new RenderTargetBitmap();
-        row.Soft.Source = reduced;
-        try
-        {
-            await reduced.RenderAsync(row.Content, Math.Max(1, (int)(row.Content.ActualWidth * .55)), 0);
-            if (row.Soft.Source == reduced) row.Content.Opacity = 0;
-        }
-        catch (Exception) { row.Soft.Source = null; }
     }
 
     private static void AddPulse(Storyboard breath, DependencyObject target, string property, double peak)
