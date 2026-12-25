@@ -13,6 +13,7 @@
 | SharpZipLib | 1.4.2 | MIT，© 2000–2022 SharpZipLib Contributors |
 | Microsoft.Extensions.*.Abstractions | 9.0.9 | MIT |
 | Microsoft.WindowsAppSDK、Windows SDK 投影及随包运行库 | 2.7.2 及其依赖 | Microsoft 许可与第三方声明。包括 WebView2、Windows AI MachineLearning 的间接依赖，应用没有 AI 翻译功能。 |
+| Microsoft.Graphics.Win2D | 1.3.2 | Microsoft 许可，用于歌词远景实时 GPU 高斯模糊。 |
 
 发行包中的 ChineseConverter.dll 由 SonoLyrics 的 ChineseConverter 项目编译，调用 Windows 的 LCMapStringEx 繁简转换功能以兼容 Lyricify。发行包不包含 CHTCHSConv 的二进制文件。
 
