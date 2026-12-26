@@ -159,7 +159,8 @@ public sealed partial class MainWindow
     }
 
     private void TransportClick(object sender, RoutedEventArgs e) =>
-        Send(sender == PrevButton ? ControlAction.Previous : sender == NextButton ? ControlAction.Next :
+        Send(sender == PrevButton || sender == StripPrev ? ControlAction.Previous :
+            sender == NextButton || sender == StripNext ? ControlAction.Next :
             snapshot?.State == Transport.Playing ? ControlAction.Pause : ControlAction.Play);
 
     private void Send(ControlAction action, int value = 0)
@@ -236,6 +237,10 @@ public sealed partial class MainWindow
         Describe(PlayButton, playing ? Ui.Pause : Ui.Play, state.Can(playing ? ControlAction.Pause : ControlAction.Play));
         Describe(PrevButton, Ui.PrevTrack, state.Can(ControlAction.Previous));
         Describe(NextButton, Ui.NextTrack, state.Can(ControlAction.Next));
+        StripPlayIcon.Glyph = PlayIcon.Glyph;
+        Describe(StripPlay, playing ? Ui.Pause : Ui.Play, PlayButton.IsEnabled);
+        Describe(StripPrev, Ui.PrevTrack, PrevButton.IsEnabled);
+        Describe(StripNext, Ui.NextTrack, NextButton.IsEnabled);
         Describe(VolumeButton, Ui.RoomVolume, state.Volume != null || state.Muted != null);
         Describe(MuteButton, state.Muted == true ? Ui.Unmute : Ui.Mute, state.Muted != null);
         VolumeIcon.Glyph = state.Muted == true || state.Volume == 0 ? "\uE74F" :

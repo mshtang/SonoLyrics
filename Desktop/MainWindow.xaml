@@ -264,6 +264,14 @@
      </StackPanel>
     </Button>
    </StackPanel>
+   <StackPanel x:Name="StripTransport" Orientation="Horizontal" Spacing="2" Margin="8,0,0,0"
+               HorizontalAlignment="Left" VerticalAlignment="Center" Background="#DB191B24"
+               CornerRadius="8" Opacity="0" IsHitTestVisible="False">
+    <StackPanel.OpacityTransition><ScalarTransition Duration="0:0:0.15"/></StackPanel.OpacityTransition>
+    <Button x:Name="StripPrev" Style="{StaticResource Tool}" Height="28" Padding="0" Click="TransportClick"><FontIcon FontSize="14" Glyph="&#xE892;"/></Button>
+    <Button x:Name="StripPlay" Style="{StaticResource Tool}" Height="28" Padding="0" Click="TransportClick"><FontIcon x:Name="StripPlayIcon" FontSize="14"/></Button>
+    <Button x:Name="StripNext" Style="{StaticResource Tool}" Height="28" Padding="0" Click="TransportClick"><FontIcon FontSize="14" Glyph="&#xE893;"/></Button>
+   </StackPanel>
    <StackPanel x:Name="StripActions" Orientation="Horizontal" Spacing="2" Margin="0,8,8,0"
                Background="#8610191C" CornerRadius="6"
                HorizontalAlignment="Right" VerticalAlignment="Top" Opacity="0" IsHitTestVisible="False">

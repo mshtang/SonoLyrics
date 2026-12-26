@@ -346,6 +346,11 @@ public sealed partial class MainWindow
             Root.ActualHeight > 100 || !minimal)
             throw new InvalidOperationException($"Strip mismatch: height={Root.ActualHeight}, mode={mode}, index={highlighted}, syllable={syllable}, marks={MiniLine.TextHighlighters.Count}, browsing={browsing}, karaoke={style.Karaoke}");
         var offset = MiniLine.TransformToVisual(Root).TransformPoint(default);
+        SetHover(false, true);
+        await Capture("minimal-playback");
+        if (!StripTransport.IsHitTestVisible || StripActions.IsHitTestVisible ||
+            MiniLine.TransformToVisual(Root).TransformPoint(default) != offset)
+            throw new InvalidOperationException("Strip transport shifted lyrics or overlapped existing actions");
         SetHover(true);
         await Capture("minimal-actions");
         if (!StripActions.IsHitTestVisible || MiniLine.TransformToVisual(Root).TransformPoint(default) != offset)

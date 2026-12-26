@@ -306,7 +306,7 @@ public sealed partial class MainWindow : Window
     {
         UpdateKeepAwake();
         // A button can capture the pointer and swallow the final exit event.
-        if (minimal && hovering && GetCursorPos(out var mouse)) CheckStripExit(mouse);
+        if (minimal && (hovering || stripLeft) && GetCursorPos(out var mouse)) CheckStripExit(mouse);
         long now = Environment.TickCount64;
         if (slowChecks && !sonos.EventsReady) nextPoll = Math.Min(nextPoll, lastPoll + 1500);
         if (!busy && now >= nextPoll) _ = Poll();

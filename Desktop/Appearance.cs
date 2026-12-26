@@ -76,12 +76,12 @@ public sealed partial class MainWindow
             if (e.Pointer.PointerDeviceType != PointerDeviceType.Mouse) return;
             var p = e.GetCurrentPoint(Root).Position;
             if (ReferenceEquals(e.OriginalSource, Root) || p.X < 0 || p.Y < 0 ||
-                p.X >= Root.ActualWidth || p.Y >= Root.ActualHeight) SetHover(false);
+                p.X >= Root.ActualWidth || p.Y >= Root.ActualHeight) SetHover(false, false);
         }), true);
         Root.AddHandler(UIElement.TappedEvent, new TappedEventHandler((_, e) =>
         {
             if (e.PointerDeviceType != PointerDeviceType.Mouse && (immersive || minimal) && Picker.Visibility == Visibility.Collapsed)
-                RevealByTouch();
+                RevealByTouch(minimal && e.GetPosition(Strip).X < Strip.ActualWidth * .25);
         }), true);
         Shortcut(VirtualKey.F8, () => ToggleMinimal(this, new()));
         Shortcut(VirtualKey.F9, () => ToggleFocusMode(this, new()));
@@ -231,6 +231,8 @@ public sealed partial class MainWindow
         {
             var p = e.GetCurrentPoint(Strip).Position;
             SetHover(!dragging && p.X >= Strip.ActualWidth * .7 && p.X < Strip.ActualWidth &&
+                p.Y >= 0 && p.Y < Strip.ActualHeight,
+                !dragging && p.X >= 0 && p.X < Math.Max(Strip.ActualWidth * .25, StripTransport.ActualWidth + 8) &&
                 p.Y >= 0 && p.Y < Strip.ActualHeight);
             return;
         }
@@ -242,15 +244,18 @@ public sealed partial class MainWindow
             point.Y >= 0 && point.Y < ExitFocus.ActualHeight);
     }
 
-    private void SetHover(bool value)
+    private bool stripLeft, touchLeft;
+    private void SetHover(bool value, bool left = false)
     {
-        if (hovering == value) return;
+        if (hovering == value && stripLeft == left) return;
+        stripLeft = left;
         hovering = value;
         UpdateChrome();
     }
 
-    private void RevealByTouch()
+    private void RevealByTouch(bool left = false)
     {
+        touchLeft = left;
         touchUntil = Environment.TickCount64 + 5000;
         UpdateChrome();
     }
@@ -265,6 +270,7 @@ public sealed partial class MainWindow
         UpdateKeepAwake();
         stripLayout = null;
         hovering = false;
+        stripLeft = touchLeft = false;
         touchUntil = 0;
         lastMousePosition = null;
         ResetMouseIdle();
@@ -301,6 +307,15 @@ public sealed partial class MainWindow
         Toolbar.Opacity = idle && !Rooms.Flyout.IsOpen && !ModeButton.Flyout.IsOpen &&
             !SettingsButton.Flyout.IsOpen && Picker.Visibility == Visibility.Collapsed ? .52 : 1;
         bool reveal = hovering || Environment.TickCount64 < touchUntil;
+        if (minimal)
+        {
+            bool touch = Environment.TickCount64 < touchUntil;
+            bool left = ControlsVisible && (touch ? touchLeft : stripLeft);
+            reveal = !left && (touch ? !touchLeft || !ControlsVisible : hovering);
+            StripPrev.Visibility = StripNext.Visibility = ShowWhen(Root.ActualWidth >= 350 && Root.ActualHeight > 48);
+            StripTransport.IsHitTestVisible = StripPrev.IsTabStop = StripPlay.IsTabStop = StripNext.IsTabStop = left;
+            StripTransport.Opacity = left ? 1 : 0;
+        }
         StripSettings.IsTabStop = RestoreButton.IsTabStop = QuitButton.IsTabStop = minimal && reveal;
         StripActions.IsHitTestVisible = minimal && reveal;
         StripActions.Opacity = minimal && reveal ? 1 : 0;
