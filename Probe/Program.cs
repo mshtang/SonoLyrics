@@ -90,6 +90,16 @@ try
         Console.Error.WriteLine($"{Number(room.Id)}. {room.Name} -> {Number(room.Coordinator)}");
 
     if (args.Length == 0) return 0;
+    if (args is ["--controls", var name])
+    {
+        var target = rooms.Single(r => r.Name == name);
+        source.ReadControls = true;
+        var sample = await source.ReadAsync(target, default);
+        var controls = source.Controls!;
+        Console.WriteLine($"{sample.State} grouped={controls.Grouped} actions={controls.Actions} " +
+            $"mode={controls.Mode} volume={controls.Volume} muted={controls.Muted}");
+        return 0;
+    }
     if (args is ["--apple" or "--cache", var number] && int.TryParse(number, out var n) && n > 0 && n <= rooms.Count)
     {
         var sample = await source.ReadAsync(rooms[n - 1], default).WaitAsync(TimeSpan.FromSeconds(8));

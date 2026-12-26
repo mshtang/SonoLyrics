@@ -6,8 +6,9 @@ namespace SonoLyrics;
 // off the read path and serialize replacement/cleanup separately from polling.
 internal sealed class SonosEvents(Action changed) : IAsyncDisposable
 {
-    private sealed class Binding(Service transport, Service topology)
+    private sealed class Binding(Service transport, Service topology, Service? rendering)
     {
+        public readonly Service? Rendering = rendering;
         public readonly Service Transport = transport, Topology = topology;
         public volatile bool TransportSeen, TopologySeen;
         public bool Ready => TransportSeen && TopologySeen && Transport.IsSubscribed && Topology.IsSubscribed;
@@ -21,16 +22,16 @@ internal sealed class SonosEvents(Action changed) : IAsyncDisposable
 
     public bool Ready => current?.Ready == true;
 
-    public void Watch(Service transport, Service topology)
+    public void Watch(Service transport, Service topology, Service? rendering)
     {
         lock (gate)
         {
             if (closed) return;
             var old = current;
-            if (old?.Transport == transport && old.Topology == topology &&
+            if (old?.Transport == transport && old.Topology == topology && old.Rendering == rendering &&
                 (old.Ready || !pending.IsCompleted || Environment.TickCount64 < retryAt)) return;
             retryAt = Environment.TickCount64 + 60000;
-            Replace(new(transport, topology));
+            Replace(new(transport, topology, rendering));
         }
     }
 
@@ -51,6 +52,7 @@ internal sealed class SonosEvents(Action changed) : IAsyncDisposable
             {
                 await Unsubscribe(old.Transport);
                 await Unsubscribe(old.Topology);
+                if (old.Rendering != null) await Unsubscribe(old.Rendering);
             }
             if (next == null || next != current) return;
             try
@@ -58,6 +60,8 @@ internal sealed class SonosEvents(Action changed) : IAsyncDisposable
                 await next.Transport.SubscribeAsync(Listener.MinimumTimeout, "SonoLyricsAV", Notify);
                 if (next == current && next.Transport.IsSubscribed)
                     await next.Topology.SubscribeAsync(Listener.MinimumTimeout, "SonoLyricsZone", Notify);
+                if (next == current && next.Rendering != null)
+                    await next.Rendering.SubscribeAsync(Listener.MinimumTimeout, "SonoLyricsVolume", Notify);
             }
             catch (Exception) { /* Polling remains active until both callbacks arrive. */ }
         });
@@ -77,7 +81,7 @@ internal sealed class SonosEvents(Action changed) : IAsyncDisposable
             binding.TransportSeen = true;
         else if (sender == binding.Topology && args.Items.ContainsKey("ZoneGroupState"))
             binding.TopologySeen = true;
-        else return Task.CompletedTask;
+        else if (sender != binding.Rendering || !args.Items.ContainsKey("LastChange")) return Task.CompletedTask;
         // Never use notification data as playback state. Re-read the selected coordinator.
         changed();
         return Task.CompletedTask;

@@ -1,0 +1,105 @@
+using OpenPhonos.Sonos;
+using OpenPhonos.UPnP;
+using SonosServices;
+
+namespace SonoLyrics;
+
+public sealed partial class SonosSource
+{
+    // Callers serialize reads, calibration and commands. Probes remain read-only by default.
+    public bool ReadControls { get; set; }
+    public ControlState? Controls { get; private set; }
+    private readonly Dictionary<string, RenderingControl1> renderers = [];
+
+    private async Task<RenderingControl1?> RendererAsync(Player player)
+    {
+        if (renderers.TryGetValue(player.UniqueName, out var cached)) return cached;
+        try
+        {
+            var device = await Device.CreateAsync(player.AVTransport.BaseUri.AbsoluteUri);
+            var info = device.FindServiceInfo("urn:schemas-upnp-org:device:MediaRenderer:1",
+                "urn:upnp-org:serviceId:RenderingControl", false);
+            if (info != null) return renderers[player.UniqueName] = new(info);
+        }
+        catch (Exception) { /* Optional, do not interrupt lyric sync. */ }
+        return null;
+    }
+
+    private static bool Grouped(string id, ZoneGroupState.ZoneGroupData group) =>
+        ControlState.IsGrouped(id, group.Coordinator, group.Members.Where(m => m.Invisible != "1").Select(m => m.Uuid));
+
+    private async Task<ControlState> ReadControlsAsync(Room room, ZoneGroupState.ZoneGroupData group,
+        Player leader, RenderingControl1? renderer, int? duration)
+    {
+        bool grouped = Grouped(room.Id, group);
+        string actions = "";
+        string? mode = null;
+        int? volume = null;
+        bool? muted = null;
+        try
+        {
+            if (!grouped)
+            {
+                var transport = leader.AVTransport;
+                actions = (await transport.GetCurrentTransportActions(0).Required()).Actions ?? "";
+                if (duration > 0 && (await transport.GetMediaInfo(0).Required()).CurrentURI?.StartsWith("x-rincon-queue:") == true)
+                    mode = (await transport.GetTransportSettings(0).Required()).PlayMode;
+            }
+        }
+        catch (Exception) { /* Keep only capabilities confirmed by the device. */ }
+        try
+        {
+            if (renderer != null)
+            {
+                muted = (await renderer.GetMute(0, "Master").Required()).CurrentMute;
+                var fixedOutput = await renderer.GetOutputFixed(0);
+                if (!fixedOutput.CurrentFixed)
+                    volume = (await renderer.GetVolume(0, "Master").Required()).CurrentVolume;
+            }
+        }
+        catch (Exception) { /* Rendering support is independent of transport. */ }
+        return new(room.Id, grouped, actions, mode, volume, muted, duration, MediaUri);
+    }
+
+    public async Task ExecuteAsync(ControlState expected, ControlAction action, int value, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!ReadControls || Controls is not { } current || current.RoomId != expected.RoomId ||
+            !current.Can(action) || !expected.Can(action)) throw new InvalidOperationException();
+        var id = current.RoomId;
+        if (action is ControlAction.Volume or ControlAction.Mute)
+        {
+            var renderer = renderers[id];
+            if (action == ControlAction.Volume)
+                await renderer.SetVolume(0, "Master", (ushort)Math.Clamp(value, 0, 100)).Required();
+            else await renderer.SetMute(0, "Master", value != 0).Required();
+            return;
+        }
+
+        // Recheck topology just before writing, even for the group's coordinator.
+        var player = players[id];
+        var transport = player.AVTransport;
+        if (action == ControlAction.Seek &&
+            (current.Uri != expected.Uri || (await transport.GetPositionInfo(0).Required()).TrackURI != current.Uri))
+            throw new InvalidOperationException();
+        var topology = new ZoneGroupState(await player.GetZoneGroupStateAsync());
+        var group = topology.Groups.Single(g => g.Contains(id));
+        if (Grouped(id, group)) throw new InvalidOperationException();
+        token.ThrowIfCancellationRequested();
+        switch (action)
+        {
+            case ControlAction.Play: await transport.Play(0, "1").Required(); break;
+            case ControlAction.Pause: await transport.Pause(0).Required(); break;
+            case ControlAction.Next: await transport.Next(0).Required(); break;
+            case ControlAction.Previous: await transport.Previous(0).Required(); break;
+            case ControlAction.Seek:
+                int seconds = Math.Clamp(value, 0, (current.DurationMs!.Value - 1) / 1000);
+                await transport.Seek(0, "REL_TIME", $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}").Required();
+                break;
+            case ControlAction.Shuffle:
+            case ControlAction.Repeat:
+                await transport.SetPlayMode(0, current.ChangeMode(action)).Required();
+                break;
+        }
+    }
+}

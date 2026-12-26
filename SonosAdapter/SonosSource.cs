@@ -4,7 +4,7 @@ using System.Xml.Linq;
 
 namespace SonoLyrics;
 
-public sealed class SonosSource : IPlaybackSource, IAsyncDisposable
+public sealed partial class SonosSource : IPlaybackSource, IPlaybackController, IAsyncDisposable
 {
     private readonly SonosEvents? events;
     public SonosSource(Action? changed = null)
@@ -52,6 +52,8 @@ public sealed class SonosSource : IPlaybackSource, IAsyncDisposable
 
     public void Refresh()
     {
+        Controls = null;
+        renderers.Clear();
         events?.Reset();
         rooms = [];
     }
@@ -69,7 +71,8 @@ public sealed class SonosSource : IPlaybackSource, IAsyncDisposable
             room = room with { Coordinator = group.Coordinator };
             rooms = rooms.Select(r => r.Id == room.Id ? room : r).ToArray();
             var transport = leader.AVTransport;
-            events?.Watch(transport, leader.ZoneGroupTopology);
+            var renderer = ReadControls ? await RendererAsync(players[room.Id]) : null;
+            events?.Watch(transport, leader.ZoneGroupTopology, renderer);
             token.ThrowIfCancellationRequested();
             var state = await transport.GetTransportInfo(0);
             state.ThrowIfFailed();
@@ -94,6 +97,7 @@ public sealed class SonosSource : IPlaybackSource, IAsyncDisposable
                 "PAUSED_PLAYBACK" or "TRANSITIONING" => Transport.Paused,
                 _ => Transport.Idle
             };
+            Controls = ReadControls ? await ReadControlsAsync(room, group, leader, renderer, song.DurationMs) : null;
             return new(room, song, mode, Ms(pos.RelTime), at,
                 ArtworkUri(transport.BaseUri, Field("albumArtURI")));
         }
