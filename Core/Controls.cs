@@ -45,9 +45,9 @@ public record ControlState(string RoomId, PlaybackGroup Group, string Actions, s
         _ => 0
     };
 
-    public string ChangeMode(ControlAction action) =>
+    public string ChangeMode(ControlAction action, int? repeat = null) =>
         (action == ControlAction.Shuffle ? !Shuffled : Shuffled,
-         action == ControlAction.Repeat ? (Loop + 1) % 3 : Loop) switch
+         action == ControlAction.Repeat ? repeat ?? (Loop + 1) % 3 : Loop) switch
         {
             (true, 0) => "SHUFFLE_NOREPEAT",
             (true, 1) => "SHUFFLE",

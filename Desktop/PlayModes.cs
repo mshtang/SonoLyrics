@@ -11,22 +11,39 @@ public sealed partial class MainWindow
 {
     private bool mediaKeys = true;
     private void ShuffleClick(object sender, RoutedEventArgs e) => Send(ControlAction.Shuffle);
-    private void RepeatClick(object sender, RoutedEventArgs e) => Send(ControlAction.Repeat);
+    private readonly DispatcherTimer repeatHover = new();
+
+    private void RepeatClick(object sender, RoutedEventArgs e)
+    {
+        var item = (RadioButton)sender;
+        int loop = item == RepeatOne ? 2 : item == RepeatAll ? 1 : 0;
+        ShowRepeat(false);
+        if (controlState?.Loop != loop) Send(ControlAction.Repeat, loop);
+    }
+
+    private void ShowRepeat(bool open)
+    {
+        repeatHover.Stop();
+        if (open && ControlsVisible && ShuffleButton.IsEnabled && !minimal && Picker.Visibility == Visibility.Collapsed)
+        {
+            ShowVolume(false);
+            var point = ShuffleButton.TransformToVisual(Root).TransformPoint(new(0, 0));
+            RepeatPanel.Margin = new(point.X, 0, 0, Math.Max(0, Root.ActualHeight - point.Y));
+            RepeatPanel.Visibility = Visibility.Visible;
+        }
+        else RepeatPanel.Visibility = Visibility.Collapsed;
+    }
 
     private void RenderPlayModes(ControlState state)
     {
         bool supported = state.Can(ControlAction.Shuffle);
-        bool narrow = ControlBar.ActualWidth < 320;
-        ShuffleButton.Visibility = RepeatButton.Visibility = ShowWhen(!narrow && (!immersive || fullscreen));
-        MoreModes.Visibility = ShowWhen(narrow && (!immersive || fullscreen));
-        ShuffleItem.IsEnabled = RepeatItem.IsEnabled = supported;
-        ShuffleItem.IsChecked = state.Shuffled;
-        RepeatItem.Text = state.Loop switch { 1 => Ui.RepeatAll, 2 => Ui.RepeatOne, _ => Ui.RepeatOff };
-        RepeatIcon.Glyph = state.Loop == 2 ? "\uE8ED" : "\uE8EE";
-        ShuffleButton.Foreground = state.Shuffled ? active : white;
-        RepeatButton.Foreground = state.Loop != 0 ? active : white;
+        if (!supported) ShowRepeat(false);
+        RepeatOff.IsChecked = state.Loop == 0;
+        RepeatOne.IsChecked = state.Loop == 2;
+        RepeatAll.IsChecked = state.Loop == 1;
+        ShuffleIcon.Foreground = supported && state.Shuffled ? active : white;
+        ShuffleIcon.Opacity = supported && state.Shuffled ? 1 : .38;
         Describe(ShuffleButton, Ui.Shuffle, supported);
-        Describe(RepeatButton, RepeatItem.Text, supported);
     }
 
     private void InitializeMediaKeys()
@@ -63,7 +80,7 @@ public sealed partial class MainWindow
         Register(VirtualKey.Up, () => Adjust(2));
         Register(VirtualKey.Down, () => Adjust(-2));
         Register(VirtualKey.M, () => MuteClick(MuteButton, new()));
-        Register(VirtualKey.R, () => Send(ControlAction.Repeat), true);
+        Register(VirtualKey.R, () => { if (controlState != null) Send(ControlAction.Repeat, (controlState.Loop + 1) % 3); }, true);
         Register(VirtualKey.S, () => Send(ControlAction.Shuffle), true);
     }
 }

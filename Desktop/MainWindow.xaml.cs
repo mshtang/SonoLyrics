@@ -144,8 +144,8 @@ public sealed partial class MainWindow : Window
         Ui = new(preference);
         Bindings.Update();
         UpdateRoomLabel();
-        ModeLabel.Text = Root.ActualWidth < 380 ? Ui.Display : Ui.DisplayMode;
         RefreshPickerLanguage();
+        UpdateChrome();
         UpdateStatus(snapshot?.Track, displayed, clock.Position(Environment.TickCount64));
         RenderControls();
 #if !LAYOUT_CHECK
@@ -358,8 +358,9 @@ public sealed partial class MainWindow : Window
         if (Ui.Warning(lyrics.MatchWarning) is { } warning) kind = warning;
         if (lyrics.Pending != null) kind = Ui.ChooseLyrics;
         Message.Text = song == null ? status : kind;
-        State.Text = song == null ? status : string.Join("  ·  ",
-            new[] { status, kind, Ui.SourceName(result?.Source) }.Where(s => !string.IsNullOrEmpty(s)));
+        State.Text = playback.Offline ? Ui.Reconnecting :
+            lyrics.Pending != null ? Ui.ChooseLyrics :
+            Ui.Warning(lyrics.MatchWarning) ?? (result?.Status == Status.Synced && position == null ? Ui.UnknownProgress : "");
     }
 
     private static string Format(long? ms) => ms is long t ? $"{t / 60000}:{t / 1000 % 60:00}" : "--:--";

@@ -38,6 +38,9 @@ public class ControlTests
         {
             var shuffled = current with { Mode = current.ChangeMode(ControlAction.Shuffle) };
             Assert.Equal(expected, shuffled.Mode);
+            Assert.Equal(expected, shuffled.ChangeMode(ControlAction.Repeat, current.Loop));
+            Assert.Equal(current.Mode, State.ChangeMode(ControlAction.Repeat, current.Loop));
+            Assert.Equal(expected, (State with { Mode = "SHUFFLE_NOREPEAT" }).ChangeMode(ControlAction.Repeat, current.Loop));
             Assert.Equal(current.Mode, shuffled.ChangeMode(ControlAction.Shuffle));
             Assert.Equal(current.Loop, shuffled.Loop);
             current = current with { Mode = current.ChangeMode(ControlAction.Repeat) };

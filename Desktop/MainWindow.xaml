@@ -4,6 +4,7 @@
  <Grid x:Name="Root" RequestedTheme="Dark" KeyboardAcceleratorPlacementMode="Hidden"
        RowDefinitions="Auto,Auto,Auto,*,Auto" Background="#10191C">
   <Grid.Resources>
+   <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent"/>
    <SolidColorBrush x:Key="ModeOpenBackground" Color="#12FFFFFF"/>
    <SolidColorBrush x:Key="ModeCheckForeground" Color="#A1F2DA"/>
    <SolidColorBrush x:Key="ToolbarMenuBackground" Color="#E123282C"/>
@@ -74,7 +75,7 @@
     <FontIcon Glyph="&#xE721;"/>
    </Button>
    <Button x:Name="ModeButton" Grid.Column="1" Style="{StaticResource Tool}"
-     AutomationProperties.Name="{x:Bind Ui.DisplayMode}" ToolTipService.ToolTip="{x:Bind Ui.DisplayMode}">
+     AutomationProperties.Name="{Binding Text, ElementName=ModeLabel}">
     <Grid>
      <FontIcon x:Name="ModeIcon" Glyph="&#xE7F4;" Visibility="Collapsed"/>
      <StackPanel x:Name="ModeCaption" Orientation="Horizontal" Spacing="8">
@@ -186,46 +187,46 @@
   <Grid x:Name="Footer" Grid.Row="4" Padding="26,8,26,16" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" ColumnDefinitions="*,5*,*">
    <Grid.OpacityTransition><ScalarTransition Duration="0:0:0.18"/></Grid.OpacityTransition>
    <Grid Grid.ColumnSpan="3" x:Name="SeekArea" Background="Transparent" Height="18"
-     PointerPressed="BeginSeek" PointerMoved="PreviewSeek" PointerReleased="FinishSeek"
+     PointerEntered="PreviewSeek" PointerPressed="BeginSeek" PointerMoved="PreviewSeek" PointerReleased="FinishSeek"
      PointerCanceled="CancelSeek" PointerCaptureLost="CancelSeek" PointerExited="LeaveSeek">
     <ProgressBar x:Name="Progress" Foreground="#EAFFFFFF" Background="#30FFFFFF" Height="3"/>
     <Ellipse x:Name="SeekDot" Fill="White" Width="10" Height="10" HorizontalAlignment="Left" Visibility="Collapsed"/>
-    <Border x:Name="SeekBubble" Background="#FA262430" Padding="8,4" CornerRadius="6" HorizontalAlignment="Left" Visibility="Collapsed" IsHitTestVisible="False">
-     <TextBlock x:Name="SeekTime" FontSize="12"/>
-    </Border>
    </Grid>
    <TextBlock Grid.Row="1" x:Name="Time" FontSize="12" Opacity=".8"/>
    <TextBlock Grid.Row="1" Grid.Column="1" x:Name="State" FontSize="12" Foreground="#B6DBD6" Margin="8,0" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
    <TextBlock Grid.Row="1" Grid.Column="2" x:Name="Duration" FontSize="12" Opacity=".8" HorizontalAlignment="Right"/>
    <Grid x:Name="ControlBar" Grid.Row="2" Grid.ColumnSpan="3" Visibility="Collapsed">
     <Button x:Name="ShuffleButton" HorizontalAlignment="Left" Style="{StaticResource Tool}" Click="ShuffleClick">
-     <FontIcon Glyph="&#xE8B1;" FontSize="16"/>
+     <FontIcon x:Name="ShuffleIcon" Glyph="&#xE8B1;" FontSize="16"/>
     </Button>
-    <Button x:Name="RepeatButton" HorizontalAlignment="Right" Margin="0,0,44,0" Style="{StaticResource Tool}" Click="RepeatClick">
-     <FontIcon x:Name="RepeatIcon" Glyph="&#xE8EE;" FontSize="16"/>
-    </Button>
-    <Button x:Name="MoreModes" HorizontalAlignment="Left" Style="{StaticResource Tool}" Visibility="Collapsed" AutomationProperties.Name="{x:Bind Ui.PlayModes}">
-     <FontIcon Glyph="&#xE712;" FontSize="16"/>
-     <Button.Flyout>
-      <MenuFlyout Placement="Top">
-       <ToggleMenuFlyoutItem x:Name="ShuffleItem" Text="{x:Bind Ui.Shuffle}" Click="ShuffleClick"/>
-       <MenuFlyoutItem x:Name="RepeatItem" Click="RepeatClick"/>
-      </MenuFlyout>
-     </Button.Flyout>
-    </Button>
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
+    <StackPanel x:Name="TransportButtons" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
      <Button x:Name="PrevButton" Style="{StaticResource Tool}" Click="TransportClick"><FontIcon Glyph="&#xE892;" FontSize="18"/></Button>
-     <Button x:Name="PlayButton" Width="42" Height="42" CornerRadius="21" Padding="0" Background="#F8FFFFFF" Foreground="#201D29" Click="TransportClick">
+     <Button x:Name="PlayButton" Style="{StaticResource Tool}" Click="TransportClick">
       <FontIcon x:Name="PlayIcon" Glyph="&#xE768;" FontSize="18"/>
      </Button>
      <Button x:Name="NextButton" Style="{StaticResource Tool}" Click="TransportClick"><FontIcon Glyph="&#xE893;" FontSize="18"/></Button>
     </StackPanel>
     <Button x:Name="VolumeButton" HorizontalAlignment="Right" Style="{StaticResource Tool}" Click="VolumeClick">
-     <FontIcon x:Name="VolumeIcon" Glyph="&#xE767;" FontSize="17"/>
+     <Grid Width="20" Height="20">
+      <Path Stroke="{Binding Foreground, ElementName=VolumeButton}" StrokeThickness="1.4" StrokeLineJoin="Round" Data="M1,7 L4,7 8,4 8,16 4,13 1,13 Z"/>
+      <Path x:Name="WaveLow" Stroke="{Binding Foreground, ElementName=VolumeButton}" StrokeThickness="1.4" Data="M10,7 Q13,10 10,13"/>
+      <Path x:Name="WaveMid" Stroke="{Binding Foreground, ElementName=VolumeButton}" StrokeThickness="1.4" Data="M13,5 Q18,10 13,15"/>
+      <Path x:Name="WaveHigh" Stroke="{Binding Foreground, ElementName=VolumeButton}" StrokeThickness="1.4" Data="M16,3 Q23,10 16,17"/>
+     </Grid>
     </Button>
    </Grid>
   </Grid>
-  <Border x:Name="VolumePanel" Visibility="Collapsed" Grid.RowSpan="5" VerticalAlignment="Bottom" HorizontalAlignment="Right" Background="#FA262430" Padding="6,10,6,6" CornerRadius="16">
+  <Border x:Name="SeekBubble" Grid.RowSpan="5" VerticalAlignment="Top" Background="{StaticResource ToolbarMenuBackground}" Padding="8,4" CornerRadius="6" HorizontalAlignment="Left" Visibility="Collapsed" IsHitTestVisible="False">
+   <TextBlock x:Name="SeekTime" FontSize="12"/>
+  </Border>
+  <Border x:Name="RepeatPanel" Visibility="Collapsed" Grid.RowSpan="5" VerticalAlignment="Bottom" HorizontalAlignment="Left" Background="{StaticResource ToolbarMenuBackground}" Padding="10,4" CornerRadius="8">
+   <StackPanel>
+    <RadioButton x:Name="RepeatOff" Content="{x:Bind Ui.RepeatOff}" Click="RepeatClick"/>
+    <RadioButton x:Name="RepeatOne" Content="{x:Bind Ui.RepeatOne}" Click="RepeatClick"/>
+    <RadioButton x:Name="RepeatAll" Content="{x:Bind Ui.RepeatAll}" Click="RepeatClick"/>
+   </StackPanel>
+  </Border>
+  <Border x:Name="VolumePanel" Visibility="Collapsed" Grid.RowSpan="5" VerticalAlignment="Bottom" HorizontalAlignment="Right" Background="{StaticResource ToolbarMenuBackground}" Padding="6,10,6,6" CornerRadius="8">
    <StackPanel Spacing="6">
     <TextBlock x:Name="VolumeLabel" TextAlignment="Center" FontSize="13"/>
     <Slider x:Name="RoomLevel" Orientation="Vertical" Height="114" Minimum="0" Maximum="100" StepFrequency="1" IsThumbToolTipEnabled="False" AutomationProperties.Name="{x:Bind Ui.RoomVolume}" ValueChanged="VolumeChanged"/>
@@ -233,6 +234,17 @@
    </StackPanel>
   </Border>
   <Grid x:Name="Strip" Grid.Row="3" Visibility="Collapsed" Background="Transparent">
+   <Grid.Resources>
+    <Style x:Key="StripButton" TargetType="Button">
+     <Setter Property="Width" Value="40"/>
+     <Setter Property="Height" Value="28"/>
+     <Setter Property="Padding" Value="0"/>
+     <Setter Property="CornerRadius" Value="5"/>
+     <Setter Property="Background" Value="Transparent"/>
+     <Setter Property="BorderThickness" Value="0"/>
+     <Setter Property="Foreground" Value="White"/>
+    </Style>
+   </Grid.Resources>
    <Border x:Name="StripSleeve" HorizontalAlignment="Left" VerticalAlignment="Center"
            Margin="12,0,0,0" CornerRadius="8" IsHitTestVisible="False" Visibility="Collapsed">
     <Image Source="{Binding Source, ElementName=Cover}" Stretch="UniformToFill"/>
@@ -270,35 +282,25 @@
     </Button>
    </StackPanel>
    <StackPanel x:Name="StripTransport" Orientation="Horizontal" Spacing="2" Margin="8,0,0,0"
-               HorizontalAlignment="Left" VerticalAlignment="Center" Background="#DB191B24"
-               CornerRadius="8" Opacity="0" IsHitTestVisible="False">
+               HorizontalAlignment="Left" VerticalAlignment="Top" Background="#8610191C"
+               CornerRadius="6" Opacity="0" IsHitTestVisible="False">
     <StackPanel.OpacityTransition><ScalarTransition Duration="0:0:0.15"/></StackPanel.OpacityTransition>
-    <Button x:Name="StripPrev" Style="{StaticResource Tool}" Height="28" Padding="0" Click="TransportClick"><FontIcon FontSize="14" Glyph="&#xE892;"/></Button>
-    <Button x:Name="StripPlay" Style="{StaticResource Tool}" Height="28" Padding="0" Click="TransportClick"><FontIcon x:Name="StripPlayIcon" FontSize="14"/></Button>
-    <Button x:Name="StripNext" Style="{StaticResource Tool}" Height="28" Padding="0" Click="TransportClick"><FontIcon FontSize="14" Glyph="&#xE893;"/></Button>
+    <Button x:Name="StripPrev" Style="{StaticResource StripButton}" Click="TransportClick"><FontIcon FontSize="14" Glyph="&#xE892;"/></Button>
+    <Button x:Name="StripPlay" Style="{StaticResource StripButton}" Click="TransportClick"><FontIcon x:Name="StripPlayIcon" FontSize="14"/></Button>
+    <Button x:Name="StripNext" Style="{StaticResource StripButton}" Click="TransportClick"><FontIcon FontSize="14" Glyph="&#xE893;"/></Button>
    </StackPanel>
    <StackPanel x:Name="StripActions" Orientation="Horizontal" Spacing="2" Margin="0,8,8,0"
                Background="#8610191C" CornerRadius="6"
                HorizontalAlignment="Right" VerticalAlignment="Top" Opacity="0" IsHitTestVisible="False">
     <StackPanel.OpacityTransition><ScalarTransition Duration="0:0:0.15"/></StackPanel.OpacityTransition>
-    <StackPanel.Resources>
-     <Style TargetType="Button">
-      <Setter Property="Width" Value="40"/>
-      <Setter Property="Height" Value="28"/>
-      <Setter Property="Padding" Value="0"/>
-      <Setter Property="CornerRadius" Value="5"/>
-      <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Foreground" Value="White"/>
-     </Style>
-    </StackPanel.Resources>
-    <Button x:Name="StripSettings" Click="ShowStripSettings" ToolTipService.ToolTip="{x:Bind Ui.StripSettings}" AutomationProperties.Name="{x:Bind Ui.StripSettings}">
+
+    <Button x:Name="StripSettings" Style="{StaticResource StripButton}" Click="ShowStripSettings" ToolTipService.ToolTip="{x:Bind Ui.StripSettings}" AutomationProperties.Name="{x:Bind Ui.StripSettings}">
      <FontIcon Glyph="&#xE9E9;" FontSize="14"/>
     </Button>
-    <Button x:Name="RestoreButton" Click="ToggleMinimal" ToolTipService.ToolTip="{x:Bind Ui.RestoreTip}" AutomationProperties.Name="{x:Bind Ui.Restore}">
+    <Button x:Name="RestoreButton" Style="{StaticResource StripButton}" Click="ToggleMinimal" ToolTipService.ToolTip="{x:Bind Ui.RestoreTip}" AutomationProperties.Name="{x:Bind Ui.Restore}">
      <FontIcon Glyph="&#xE923;" FontSize="14"/>
     </Button>
-    <Button x:Name="QuitButton" Click="CloseApp" ToolTipService.ToolTip="{x:Bind Ui.Quit}" AutomationProperties.Name="{x:Bind Ui.Quit}">
+    <Button x:Name="QuitButton" Style="{StaticResource StripButton}" Click="CloseApp" ToolTipService.ToolTip="{x:Bind Ui.Quit}" AutomationProperties.Name="{x:Bind Ui.Quit}">
      <Button.Resources><SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#D13438"/></Button.Resources>
      <FontIcon Glyph="&#xE8BB;" FontSize="14"/>
     </Button>

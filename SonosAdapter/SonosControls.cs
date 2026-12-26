@@ -97,7 +97,7 @@ public sealed partial class SonosSource
                 break;
             case ControlAction.Shuffle:
             case ControlAction.Repeat:
-                await transport.SetPlayMode(0, current.ChangeMode(action)).Required();
+                await transport.SetPlayMode(0, current.ChangeMode(action, value)).Required();
                 break;
         }
     }

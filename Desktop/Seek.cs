@@ -25,14 +25,26 @@ public sealed partial class MainWindow
     {
         if (controlState?.Can(ControlAction.Seek) != true || SeekArea.ActualWidth <= 0 ||
             seekTarget != null && seekPointer != e.Pointer.PointerId) return;
+        ShowSeekPreview(e.GetCurrentPoint(SeekArea).Position.X, controlState.DurationMs!.Value);
+    }
+
+    private void ShowSeekPreview(double pointerX, int duration)
+    {
         double width = SeekArea.ActualWidth;
-        double x = Math.Clamp(e.GetCurrentPoint(SeekArea).Position.X, 0, width);
-        int duration = controlState.DurationMs!.Value;
+        double x = Math.Clamp(pointerX, 0, width);
         seekSeconds = Math.Min((duration - 1) / 1000, (int)(duration * (x / width) / 1000));
         SeekTime.Text = Format(seekSeconds * 1000L);
-        SeekBubble.RenderTransform = new TranslateTransform { X = Math.Clamp(x - 24, 0, Math.Max(0, width - 52)), Y = -30 };
+        var origin = SeekArea.TransformToVisual(Root).TransformPoint(new(0, 0));
+        SeekBubble.Visibility = Visibility.Visible;
+        SeekBubble.Measure(new(width, double.PositiveInfinity));
+        var size = SeekBubble.DesiredSize;
+        SeekBubble.RenderTransform = new TranslateTransform
+        {
+            X = origin.X + Math.Clamp(x - size.Width / 2, 0, Math.Max(0, width - size.Width)),
+            Y = Math.Max(0, origin.Y - size.Height - 2)
+        };
         SeekDot.RenderTransform = new TranslateTransform { X = x - 5 };
-        SeekBubble.Visibility = SeekDot.Visibility = Visibility.Visible;
+        SeekDot.Visibility = Visibility.Visible;
         Progress.Height = 5;
         if (seekTarget != null) Progress.Value = 100 * x / width;
     }

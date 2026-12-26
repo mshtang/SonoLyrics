@@ -39,7 +39,6 @@ public sealed partial class MainWindow
         Duration.Text = "3:12";
         style = new(Translate: true);
         Progress.Value = 35;
-        State.Text = Ui.Synced + "  ·  Demo";
         snapshot = new(new("1","示例房间","1"), null, Transport.Playing, 68000, 0);
         controlState = new("1", new("1", ["1"]), "Pause,Next,Previous,X_DLNA_SeekTime", "NORMAL", 32, false, 192000, "demo");
         RenderControls();
@@ -48,10 +47,9 @@ public sealed partial class MainWindow
         controlState = controlState with { Group = new("2", ["1", "2"]) };
         RenderControls();
         if (!PlayButton.IsEnabled || !NextButton.IsEnabled || !SeekArea.IsHitTestVisible ||
-            !VolumeButton.IsEnabled || State.Text != Ui.GroupScope) throw new InvalidOperationException("Grouped controls");
+            !VolumeButton.IsEnabled || State.Text == Ui.GroupScope) throw new InvalidOperationException("Grouped controls");
         controlState = controlState with { Group = new("1", ["1"]) };
         RenderControls();
-        State.Text = Ui.Synced + "  ·  Demo";
         await DecodeCover(await SampleCover(960), default);
         if (Cover.Source is not BitmapImage { PixelWidth: 960 })
             throw new InvalidOperationException("High resolution source was downsampled");
@@ -71,6 +69,20 @@ public sealed partial class MainWindow
         if (Math.Abs(Scroll.VerticalOffset - targetOffset) > 2)
             throw new InvalidOperationException("Animated scroll missed the current line");
         await Capture("synced");
+        ShowSeekPreview(SeekArea.ActualWidth / 2, 192000);
+        await Capture("seek-preview");
+        if (SeekTime.Text != "1:36" || Progress.Value != 35 || SeekBubble.ActualHeight <= SeekArea.Height)
+            throw new InvalidOperationException("Seek hover preview");
+        ClearSeek();
+        controlState = controlState with { Mode = "SHUFFLE_REPEAT_ONE", Actions = "Pause,Previous,X_DLNA_SeekTime" };
+        RenderControls();
+        ShowRepeat(true);
+        await Capture("repeat");
+        if (RepeatOne.IsChecked != true || RepeatOff.IsChecked == true || RepeatAll.IsChecked == true || NextButton.IsEnabled)
+            throw new InvalidOperationException("Repeat selection or disabled next button");
+        ShowRepeat(false);
+        controlState = controlState with { Mode = "NORMAL", Actions = "Pause,Next,Previous,X_DLNA_SeekTime" };
+        RenderControls();
         ShowVolume(true);
         await Capture("volume");
         ShowVolume(false);
@@ -243,7 +255,6 @@ public sealed partial class MainWindow
         await Capture("compact");
         await CheckToolbar();
         await CheckLineStability();
-        State.Text = Ui.Plain + "  ·  Demo";
         ShowLyrics(new(Status.Plain, Text: "一只船越过了灯塔\n一封信还在路上\n\n海浪推着早班的渡轮\n从窗前缓缓经过"));
         await Capture("plain");
         EmptySong.Text = Song.Text;
@@ -368,6 +379,8 @@ public sealed partial class MainWindow
         var offset = MiniLine.TransformToVisual(Root).TransformPoint(default);
         SetHover(false, true);
         await Capture("minimal-playback");
+        if (StripTransport.ActualWidth != StripActions.ActualWidth || StripTransport.Margin.Top != StripActions.Margin.Top ||
+            StripTransport.Margin.Left != StripActions.Margin.Right) throw new InvalidOperationException("Asymmetric strip buttons");
         if (!StripTransport.IsHitTestVisible || StripActions.IsHitTestVisible ||
             MiniLine.TransformToVisual(Root).TransformPoint(default) != offset)
             throw new InvalidOperationException("Strip transport shifted lyrics or overlapped existing actions");

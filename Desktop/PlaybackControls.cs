@@ -51,26 +51,21 @@ public sealed partial class MainWindow
             overControls = false;
             if (immersive) revealControlsUntil = Environment.TickCount64 + 800;
         };
-        ControlBar.SizeChanged += (_, _) => { if (controlState != null) RenderPlayModes(controlState); };
+        ControlBar.SizeChanged += (_, e) =>
+        {
+            // Keep the five hit targets separate even in a narrow, high-DPI window.
+            double width = e.NewSize.Width;
+            TransportButtons.Spacing = Math.Clamp((width - 200) / 2, 0, 8);
+            foreach (var button in new[] { ShuffleButton, PrevButton, PlayButton, NextButton, VolumeButton })
+            {
+                button.MinWidth = button.Width = Math.Min(40, Math.Floor(width / 5));
+                button.Padding = new(0);
+            }
+        };
         levelTimer.Tick += (_, _) => { levelTimer.Stop(); DispatchCommand(); };
-        volumeHover.Tick += (_, _) =>
-        {
-            volumeHover.Stop();
-            ShowVolume(VolumePanel.Visibility != Visibility.Visible);
-        };
-        VolumeButton.PointerEntered += (_, e) =>
-        {
-            if (e.Pointer.PointerDeviceType == PointerDeviceType.Mouse) ScheduleVolume(true);
-        };
-        VolumeButton.PointerExited += (_, e) =>
-        {
-            if (e.Pointer.PointerDeviceType == PointerDeviceType.Mouse) ScheduleVolume(false);
-        };
-        VolumePanel.PointerEntered += (_, _) => volumeHover.Stop();
-        VolumePanel.PointerExited += (_, e) =>
-        {
-            if (!draggingLevel && e.Pointer.PointerDeviceType == PointerDeviceType.Mouse) ScheduleVolume(false);
-        };
+        InitializeHover(VolumeButton, VolumePanel, volumeHover, ShowVolume);
+        InitializeHover(ShuffleButton, RepeatPanel, repeatHover, ShowRepeat);
+        ShuffleButton.RightTapped += (_, e) => { ShowRepeat(true); e.Handled = true; };
         VolumeButton.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, e) =>
             touchingVolume = e.Pointer.PointerDeviceType != PointerDeviceType.Mouse), true);
         VolumeButton.PointerWheelChanged += (_, e) =>
@@ -87,10 +82,16 @@ public sealed partial class MainWindow
             draggingLevel = false;
             var p = e.GetCurrentPoint(VolumePanel).Position;
             if (p.X < 0 || p.Y < 0 || p.X > VolumePanel.ActualWidth || p.Y > VolumePanel.ActualHeight)
-                ScheduleVolume(false);
+                ShowVolume(false);
         }), true);
         Root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, e) =>
         {
+            if (RepeatPanel.Visibility == Visibility.Visible)
+            {
+                var hit = e.GetCurrentPoint(RepeatPanel).Position;
+                if (hit.X < 0 || hit.Y < 0 || hit.X > RepeatPanel.ActualWidth || hit.Y > RepeatPanel.ActualHeight)
+                    ShowRepeat(false);
+            }
             if (VolumePanel.Visibility != Visibility.Visible) return;
             var p = e.GetCurrentPoint(VolumePanel).Position;
             if (p.X < 0 || p.Y < 0 || p.X > VolumePanel.ActualWidth || p.Y > VolumePanel.ActualHeight)
@@ -102,7 +103,7 @@ public sealed partial class MainWindow
     private long revealControlsUntil;
     private bool overControls;
     private bool HoldingControls => overControls || draggingLevel || seekTarget != null ||
-        VolumePanel.Visibility == Visibility.Visible || MoreModes.Flyout.IsOpen;
+        VolumePanel.Visibility == Visibility.Visible || RepeatPanel.Visibility == Visibility.Visible;
 
     private void LayoutControls()
     {
@@ -112,8 +113,8 @@ public sealed partial class MainWindow
         Grid.SetRow(Footer, overlay ? 3 : 4);
         Footer.VerticalAlignment = VerticalAlignment.Bottom;
         Footer.Padding = overlay ? new(14, 6, 14, 12) : Compact ? new(18, 4, 18, 8) : new(26, 6, 26, 14);
-        Footer.CornerRadius = new(18);
-        Footer.Background = overlay && !fullscreen ? (Microsoft.UI.Xaml.Media.Brush)Root.Resources["ToolbarMenuBackground"] : null;
+        Footer.CornerRadius = new(8);
+        Footer.Background = overlay && !fullscreen ? ExitFocus.Background : null;
         if (fullscreen && overlay)
         {
             bool solo = Empty.Visibility == Visibility.Visible;
@@ -135,7 +136,7 @@ public sealed partial class MainWindow
             fullscreen && now - lastMove < 3000;
         Footer.IsHitTestVisible = visible;
         Footer.Opacity = visible ? 1 : 0;
-        foreach (var button in new[] { PlayButton, NextButton, PrevButton, VolumeButton, MoreModes, ShuffleButton, RepeatButton })
+        foreach (var button in new[] { PlayButton, NextButton, PrevButton, VolumeButton, ShuffleButton })
             button.IsTabStop = visible;
     }
 
@@ -150,14 +151,32 @@ public sealed partial class MainWindow
         writing?.Cancel();
         levelTimer.Stop();
         ShowVolume(false);
+        ShowRepeat(false);
     }
 
-    private void ScheduleVolume(bool open)
+    private void InitializeHover(Button button, Border panel, DispatcherTimer timer, Action<bool> show)
     {
-        volumeHover.Stop();
-        if (open == (VolumePanel.Visibility == Visibility.Visible)) return;
-        volumeHover.Interval = TimeSpan.FromMilliseconds(open ? 250 : 500);
-        volumeHover.Start();
+        void Schedule(bool open)
+        {
+            timer.Stop();
+            if (open == (panel.Visibility == Visibility.Visible)) return;
+            timer.Interval = TimeSpan.FromMilliseconds(open ? 250 : 500);
+            timer.Start();
+        }
+        timer.Tick += (_, _) => show(panel.Visibility != Visibility.Visible);
+        button.PointerEntered += (_, e) =>
+        {
+            if (e.Pointer.PointerDeviceType == PointerDeviceType.Mouse) Schedule(true);
+        };
+        button.PointerExited += (_, e) =>
+        {
+            if (e.Pointer.PointerDeviceType == PointerDeviceType.Mouse) Schedule(false);
+        };
+        panel.PointerEntered += (_, _) => timer.Stop();
+        panel.PointerExited += (_, e) =>
+        {
+            if (!draggingLevel && e.Pointer.PointerDeviceType == PointerDeviceType.Mouse) Schedule(false);
+        };
     }
 
     private void ShowVolume(bool open)
@@ -165,8 +184,9 @@ public sealed partial class MainWindow
         volumeHover.Stop();
         if (open && ControlsVisible && !minimal && Picker.Visibility == Visibility.Collapsed)
         {
+            ShowRepeat(false);
             var point = VolumeButton.TransformToVisual(Root).TransformPoint(new(0, 0));
-            VolumePanel.Margin = new(0, 0, Math.Max(0, Root.ActualWidth - point.X - 42), Math.Max(0, Root.ActualHeight - point.Y));
+            VolumePanel.Margin = new(0, 0, Math.Max(0, Root.ActualWidth - point.X - VolumeButton.ActualWidth / 2 - 24), Math.Max(0, Root.ActualHeight - point.Y));
             VolumePanel.Visibility = Visibility.Visible;
         }
         else VolumePanel.Visibility = Visibility.Collapsed;
@@ -182,10 +202,19 @@ public sealed partial class MainWindow
     private void MuteClick(object sender, RoutedEventArgs e) =>
         Send(ControlAction.Mute, controlState?.Muted == true ? 0 : 1);
 
+    private void RenderWaves(int volume)
+    {
+        if (controlState?.Muted == true || !VolumeButton.IsEnabled) volume = 0;
+        WaveLow.Opacity = volume > 0 ? 1 : .3;
+        WaveMid.Opacity = volume >= 34 ? 1 : .3;
+        WaveHigh.Opacity = volume >= 67 ? 1 : .3;
+    }
+
     private void VolumeChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
         if (updatingLevel || controlState == null) return;
         VolumeLabel.Text = ((int)e.NewValue).ToString();
+        RenderWaves((int)e.NewValue);
         Send(ControlAction.Volume, (int)e.NewValue);
     }
 
@@ -262,6 +291,7 @@ public sealed partial class MainWindow
         AutomationProperties.SetName(button, name);
         string hint = !enabled ? Ui.Unsupported : controlState?.Grouped == true ? $"{name} · {Ui.GroupScope}" : name;
         AutomationProperties.SetHelpText(button, hint);
+        if (button == VolumeButton || button == ShuffleButton) return;
         if (!Equals(ToolTipService.GetToolTip(button), hint)) ToolTipService.SetToolTip(button, hint);
     }
 
@@ -276,6 +306,7 @@ public sealed partial class MainWindow
         if (!ControlsVisible || controlState is not { } state)
         {
             ShowVolume(false);
+            ShowRepeat(false);
             return;
         }
         bool playing = snapshot?.State == Transport.Playing;
@@ -290,8 +321,7 @@ public sealed partial class MainWindow
         Describe(StripNext, Ui.NextTrack, NextButton.IsEnabled);
         Describe(VolumeButton, Ui.RoomVolume, state.Volume != null || state.Muted != null);
         Describe(MuteButton, state.Muted == true ? Ui.Unmute : Ui.Mute, state.Muted != null);
-        VolumeIcon.Glyph = state.Muted == true || state.Volume == 0 ? "\uE74F" :
-            state.Volume < 34 ? "\uE993" : state.Volume < 67 ? "\uE994" : "\uE995";
+        RenderWaves(draggingLevel ? (int)RoomLevel.Value : state.Volume ?? 0);
         MuteIcon.Glyph = state.Muted == true ? "\uE767" : "\uE74F";
         RoomLevel.IsEnabled = state.Volume != null;
         if (!draggingLevel && writing == null && pendingCommand == null)
@@ -301,7 +331,6 @@ public sealed partial class MainWindow
             VolumeLabel.Text = state.Volume?.ToString() ?? "—";
             updatingLevel = false;
         }
-        if (state.Grouped) State.Text = Ui.GroupScope;
         if (failedUntil > Environment.TickCount64) State.Text = Ui.ControlFailed;
     }
 }

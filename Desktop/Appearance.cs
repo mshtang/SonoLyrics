@@ -230,7 +230,7 @@ public sealed partial class MainWindow
         if (minimal)
         {
             var p = e.GetCurrentPoint(Strip).Position;
-            SetHover(!dragging && p.X >= Strip.ActualWidth * .7 && p.X < Strip.ActualWidth &&
+            SetHover(!dragging && p.X >= Strip.ActualWidth - Math.Max(Strip.ActualWidth * .3, StripActions.ActualWidth + 8) && p.X < Strip.ActualWidth &&
                 p.Y >= 0 && p.Y < Strip.ActualHeight,
                 !dragging && p.X >= 0 && p.X < Math.Max(Strip.ActualWidth * .25, StripTransport.ActualWidth + 8) &&
                 p.Y >= 0 && p.Y < Strip.ActualHeight);
@@ -263,6 +263,7 @@ public sealed partial class MainWindow
     private void ModeChanged()
     {
         ShowVolume(false);
+        ShowRepeat(false);
         ClearSeek();
         revealControlsUntil = 0;
         overControls = false;
@@ -320,6 +321,7 @@ public sealed partial class MainWindow
         StripActions.IsHitTestVisible = minimal && reveal;
         StripActions.Opacity = minimal && reveal ? 1 : 0;
         ExitFocus.Visibility = ShowWhen(immersive);
+        ModeLabel.Text = fullscreen ? Ui.Fullscreen : immersive ? Ui.Immersive : minimal ? Ui.Minimal : Ui.Normal;
         ExitFocus.Content = fullscreen ? Ui.ExitFullscreen : Ui.ExitImmersive;
         ExitFocus.IsTabStop = ExitFocus.IsHitTestVisible = immersive && reveal;
         ExitFocus.Opacity = reveal ? 1 : 0;
@@ -372,7 +374,6 @@ public sealed partial class MainWindow
         Toolbar.ColumnSpacing = iconOnly ? 0 : 4;
         Toolbar.Margin = narrow ? new(6, 6, 6, 0) : new(14, 6, 14, 0);
         Pin.Visibility = Find.Visibility = ShowWhen(!overflow);
-        ModeLabel.Text = narrow ? Ui.Display : Ui.DisplayMode;
         ModeIcon.Visibility = ShowWhen(iconOnly);
         ModeCaption.Visibility = ShowWhen(!iconOnly);
         ModeButton.Margin = narrow ? new(0) : new(6, 0, 6, 0);
