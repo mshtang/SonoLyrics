@@ -386,7 +386,7 @@
   <data name="RoomVolume" xml:space="preserve"><value>房间音量</value></data>
   <data name="Mute" xml:space="preserve"><value>静音</value></data>
   <data name="Unmute" xml:space="preserve"><value>取消静音</value></data>
-  <data name="GroupLocked" xml:space="preserve"><value>已分组 · 仅可调节本房间音量</value></data>
+  <data name="GroupScope" xml:space="preserve"><value>整组播放 · 音量和静音仅限本房间</value></data>
   <data name="ControlFailed" xml:space="preserve"><value>操作失败，正在刷新…</value></data>
   <data name="Unsupported" xml:space="preserve"><value>当前播放源不支持</value></data>
   <data name="Shuffle" xml:space="preserve"><value>随机播放</value></data>

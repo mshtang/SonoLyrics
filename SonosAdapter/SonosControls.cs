@@ -25,26 +25,22 @@ public sealed partial class SonosSource
         return null;
     }
 
-    private static bool Grouped(string id, ZoneGroupState.ZoneGroupData group) =>
-        ControlState.IsGrouped(id, group.Coordinator, group.Members.Where(m => m.Invisible != "1").Select(m => m.Uuid));
+    private static PlaybackGroup PlaybackTarget(ZoneGroupState.ZoneGroupData group) =>
+        new(group.Coordinator, group.Members.Where(m => m.Invisible != "1").Select(m => m.Uuid));
 
     private async Task<ControlState> ReadControlsAsync(Room room, ZoneGroupState.ZoneGroupData group,
         Player leader, RenderingControl1? renderer, int? duration)
     {
-        bool grouped = Grouped(room.Id, group);
         string actions = "";
         string? mode = null;
         int? volume = null;
         bool? muted = null;
         try
         {
-            if (!grouped)
-            {
-                var transport = leader.AVTransport;
-                actions = (await transport.GetCurrentTransportActions(0).Required()).Actions ?? "";
-                if (duration > 0 && (await transport.GetMediaInfo(0).Required()).CurrentURI?.StartsWith("x-rincon-queue:") == true)
-                    mode = (await transport.GetTransportSettings(0).Required()).PlayMode;
-            }
+            var transport = leader.AVTransport;
+            actions = (await transport.GetCurrentTransportActions(0).Required()).Actions ?? "";
+            if (duration > 0 && (await transport.GetMediaInfo(0).Required()).CurrentURI?.StartsWith("x-rincon-queue:") == true)
+                mode = (await transport.GetTransportSettings(0).Required()).PlayMode;
         }
         catch (Exception) { /* Keep only capabilities confirmed by the device. */ }
         try
@@ -58,7 +54,7 @@ public sealed partial class SonosSource
             }
         }
         catch (Exception) { /* Rendering support is independent of transport. */ }
-        return new(room.Id, grouped, actions, mode, volume, muted, duration, MediaUri);
+        return new(room.Id, PlaybackTarget(group), actions, mode, volume, muted, duration, MediaUri);
     }
 
     public async Task ExecuteAsync(ControlState expected, ControlAction action, int value, CancellationToken token)
@@ -66,28 +62,28 @@ public sealed partial class SonosSource
         token.ThrowIfCancellationRequested();
         if (!ReadControls || Controls is not { } current || current.RoomId != expected.RoomId ||
             !current.Can(action) || !expected.Can(action)) throw new InvalidOperationException();
-        var id = current.RoomId;
+        var target = current.Target(action);
         if (action is ControlAction.Volume or ControlAction.Mute)
         {
-            var renderer = renderers[id];
+            var renderer = renderers[target];
             if (action == ControlAction.Volume)
                 await renderer.SetVolume(0, "Master", (ushort)Math.Clamp(value, 0, 100)).Required();
             else await renderer.SetMute(0, "Master", value != 0).Required();
             return;
         }
 
-        // Recheck topology just before writing, even for the group's coordinator.
-        var player = players[id];
-        var transport = player.AVTransport;
+        // Never replay a queued command against a different set of rooms.
+        if (current.Group != expected.Group) throw new InvalidOperationException();
+        var transport = players[target].AVTransport;
         if (action == ControlAction.Seek &&
             (current.Uri != expected.Uri || (await transport.GetPositionInfo(0).Required()).TrackURI != current.Uri))
             throw new InvalidOperationException();
         if (action is ControlAction.Shuffle or ControlAction.Repeat &&
             (await transport.GetTransportSettings(0).Required()).PlayMode != current.Mode)
             throw new InvalidOperationException();
-        var topology = new ZoneGroupState(await player.GetZoneGroupStateAsync());
-        var group = topology.Groups.Single(g => g.Contains(id));
-        if (Grouped(id, group)) throw new InvalidOperationException();
+        var topology = new ZoneGroupState(await players[current.RoomId].GetZoneGroupStateAsync());
+        var group = topology.Groups.Single(g => g.Contains(current.RoomId));
+        if (PlaybackTarget(group) != expected.Group) throw new InvalidOperationException();
         token.ThrowIfCancellationRequested();
         switch (action)
         {

@@ -41,7 +41,8 @@ public sealed partial class MainWindow
     {
         if (seekTarget == null || seekPointer != e.Pointer.PointerId) return;
         PreviewSeek(sender, e);
-        if (seekTarget.RoomId == controlState?.RoomId && seekTarget.Uri == controlState.Uri)
+        if (seekTarget.RoomId == controlState?.RoomId && seekTarget.Group == controlState.Group &&
+            seekTarget.Uri == controlState.Uri)
             Send(ControlAction.Seek, seekSeconds);
         ClearSeek();
         e.Handled = true;

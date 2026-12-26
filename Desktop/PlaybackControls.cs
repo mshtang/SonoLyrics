@@ -260,7 +260,7 @@ public sealed partial class MainWindow
     {
         button.IsEnabled = enabled;
         AutomationProperties.SetName(button, name);
-        string hint = enabled ? name : controlState?.Grouped == true ? Ui.GroupLocked : Ui.Unsupported;
+        string hint = !enabled ? Ui.Unsupported : controlState?.Grouped == true ? $"{name} · {Ui.GroupScope}" : name;
         AutomationProperties.SetHelpText(button, hint);
         if (!Equals(ToolTipService.GetToolTip(button), hint)) ToolTipService.SetToolTip(button, hint);
     }
@@ -268,7 +268,8 @@ public sealed partial class MainWindow
     private void RenderControls()
     {
         if (controlState?.Can(ControlAction.Seek) != true || seekTarget != null &&
-            (seekTarget.Uri != controlState.Uri || seekTarget.RoomId != controlState.RoomId)) ClearSeek();
+            (seekTarget.Uri != controlState.Uri || seekTarget.RoomId != controlState.RoomId ||
+             seekTarget.Group != controlState.Group)) ClearSeek();
         ControlBar.Visibility = ShowWhen(ControlsVisible);
         SeekArea.Height = ControlsVisible ? 18 : 3;
         SeekArea.IsHitTestVisible = ControlsVisible && controlState!.Can(ControlAction.Seek);
@@ -300,7 +301,7 @@ public sealed partial class MainWindow
             VolumeLabel.Text = state.Volume?.ToString() ?? "—";
             updatingLevel = false;
         }
-        if (state.Grouped) State.Text = Ui.GroupLocked;
+        if (state.Grouped) State.Text = Ui.GroupScope;
         if (failedUntil > Environment.TickCount64) State.Text = Ui.ControlFailed;
     }
 }

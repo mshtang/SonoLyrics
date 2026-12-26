@@ -386,7 +386,7 @@
   <data name="RoomVolume" xml:space="preserve"><value>Room volume</value></data>
   <data name="Mute" xml:space="preserve"><value>Mute</value></data>
   <data name="Unmute" xml:space="preserve"><value>Unmute</value></data>
-  <data name="GroupLocked" xml:space="preserve"><value>Grouped · Room volume only</value></data>
+  <data name="GroupScope" xml:space="preserve"><value>Group playback · Room volume and mute</value></data>
   <data name="ControlFailed" xml:space="preserve"><value>Control failed. Refreshing…</value></data>
   <data name="Unsupported" xml:space="preserve"><value>Unavailable for this source</value></data>
   <data name="Shuffle" xml:space="preserve"><value>Shuffle</value></data>

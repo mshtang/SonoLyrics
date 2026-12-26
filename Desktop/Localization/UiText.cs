@@ -20,7 +20,7 @@ internal sealed partial class LocalizationService
     public string RoomVolume => Get(nameof(RoomVolume));
     public string Mute => Get(nameof(Mute));
     public string Unmute => Get(nameof(Unmute));
-    public string GroupLocked => Get(nameof(GroupLocked));
+    public string GroupScope => Get(nameof(GroupScope));
     public string ControlFailed => Get(nameof(ControlFailed));
     public string Unsupported => Get(nameof(Unsupported));
     public string MediaUserToken => Get(nameof(MediaUserToken));

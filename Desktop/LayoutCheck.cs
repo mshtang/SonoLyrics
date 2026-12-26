@@ -41,15 +41,15 @@ public sealed partial class MainWindow
         Progress.Value = 35;
         State.Text = Ui.Synced + "  ·  Demo";
         snapshot = new(new("1","示例房间","1"), null, Transport.Playing, 68000, 0);
-        controlState = new("1", false, "Pause,Next,Previous,X_DLNA_SeekTime", "NORMAL", 32, false, 192000, "demo");
+        controlState = new("1", new("1", ["1"]), "Pause,Next,Previous,X_DLNA_SeekTime", "NORMAL", 32, false, 192000, "demo");
         RenderControls();
         if (!PlayButton.IsEnabled || !NextButton.IsEnabled || !SeekArea.IsHitTestVisible)
             throw new InvalidOperationException("Transport capabilities");
-        controlState = controlState with { Grouped = true };
+        controlState = controlState with { Group = new("2", ["1", "2"]) };
         RenderControls();
-        if (PlayButton.IsEnabled || NextButton.IsEnabled || SeekArea.IsHitTestVisible ||
-            !VolumeButton.IsEnabled) throw new InvalidOperationException("Grouped controls");
-        controlState = controlState with { Grouped = false };
+        if (!PlayButton.IsEnabled || !NextButton.IsEnabled || !SeekArea.IsHitTestVisible ||
+            !VolumeButton.IsEnabled || State.Text != Ui.GroupScope) throw new InvalidOperationException("Grouped controls");
+        controlState = controlState with { Group = new("1", ["1"]) };
         RenderControls();
         State.Text = Ui.Synced + "  ·  Demo";
         await DecodeCover(await SampleCover(960), default);

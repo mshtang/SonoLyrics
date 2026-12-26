@@ -2,17 +2,32 @@ namespace SonoLyrics;
 
 public enum ControlAction { Play, Pause, Previous, Next, Seek, Volume, Mute, Shuffle, Repeat }
 
-public record ControlState(string RoomId, bool Grouped, string Actions, string? Mode,
+// Topology events can reorder members without changing the playback target.
+public sealed record PlaybackGroup
+{
+    public string Coordinator { get; }
+    private readonly string members;
+    public bool Grouped => members != Coordinator;
+
+    public PlaybackGroup(string coordinator, IEnumerable<string> visibleRooms)
+    {
+        Coordinator = coordinator;
+        members = string.Join(',', visibleRooms.Order(StringComparer.Ordinal));
+    }
+}
+
+public record ControlState(string RoomId, PlaybackGroup Group, string Actions, string? Mode,
     int? Volume, bool? Muted, int? DurationMs, string? Uri)
 {
-    public static bool IsGrouped(string room, string coordinator, IEnumerable<string> visible) =>
-        coordinator != room || !visible.SequenceEqual([room]);
+    public bool Grouped => RoomId != Group.Coordinator || Group.Grouped;
+
+    public string Target(ControlAction action) =>
+        action is ControlAction.Volume or ControlAction.Mute ? RoomId : Group.Coordinator;
 
     public bool Can(ControlAction action)
     {
         if (action == ControlAction.Volume) return Volume.HasValue;
         if (action == ControlAction.Mute) return Muted.HasValue;
-        if (Grouped) return false;
         var available = Actions.Split(',', StringSplitOptions.TrimEntries);
         return action switch
         {

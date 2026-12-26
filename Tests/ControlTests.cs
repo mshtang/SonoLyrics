@@ -2,18 +2,32 @@ namespace SonoLyrics.Tests;
 
 public class ControlTests
 {
-    private static readonly ControlState State = new("A", false, "Play, Pause,Next, X_DLNA_SeekTime",
+    private static readonly ControlState State = new("A", new("A", ["A"]), "Play, Pause,Next, X_DLNA_SeekTime",
         "NORMAL", 7, false, 180000, "track");
 
-    [Fact]
-    public void CoordinatorOfTwoRoomsIsAlsoGrouped()
+    [Theory]
+    [InlineData("A")]
+    [InlineData("B")]
+    public void BothRoomsSharePlaybackButKeepIndependentVolume(string selected)
     {
-        Assert.True(ControlState.IsGrouped("A", "A", ["A", "B"]));
-        Assert.True(ControlState.IsGrouped("A", "B", ["A"]));
-        Assert.False(ControlState.IsGrouped("A", "A", ["A"]));
-        var grouped = State with { Grouped = true };
-        Assert.Equal([ControlAction.Volume, ControlAction.Mute],
-            Enum.GetValues<ControlAction>().Where(grouped.Can).ToArray());
+        var grouped = State with { RoomId = selected, Group = new("A", ["A", "B"]) };
+        Assert.False(State.Grouped);
+        Assert.True(grouped.Grouped);
+        foreach (var action in Enum.GetValues<ControlAction>())
+        {
+            Assert.Equal(State.Can(action), grouped.Can(action));
+            Assert.Equal(action is ControlAction.Volume or ControlAction.Mute ? selected : "A", grouped.Target(action));
+        }
+    }
+
+    [Fact]
+    public void TargetChangesWithCoordinatorOrMembershipButNotOrdering()
+    {
+        var group = new PlaybackGroup("A", ["A", "B"]);
+        Assert.Equal(group, new PlaybackGroup("A", ["B", "A"]));
+        Assert.NotEqual(group, new PlaybackGroup("B", ["A", "B"]));
+        Assert.NotEqual(group, new PlaybackGroup("A", ["A", "C"]));
+        Assert.NotEqual(group, State.Group);
     }
 
     [Fact]
