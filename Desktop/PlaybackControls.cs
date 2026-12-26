@@ -23,6 +23,13 @@ public sealed partial class MainWindow
     {
         sonos.ReadControls = true;
         InitializeMediaKeys();
+        Footer.PointerEntered += (_, e) => overControls = e.Pointer.PointerDeviceType == PointerDeviceType.Mouse;
+        Footer.PointerExited += (_, _) =>
+        {
+            overControls = false;
+            if (immersive) revealControlsUntil = Environment.TickCount64 + 800;
+        };
+        ControlBar.SizeChanged += (_, _) => { if (controlState != null) RenderPlayModes(controlState); };
         levelTimer.Tick += (_, _) => { levelTimer.Stop(); DispatchCommand(); };
         volumeHover.Tick += (_, _) =>
         {
@@ -61,6 +68,46 @@ public sealed partial class MainWindow
                 ShowVolume(false);
         }), true);
         Closed += (_, _) => ResetControls();
+    }
+
+    private long revealControlsUntil;
+    private bool overControls;
+    private bool HoldingControls => overControls || draggingLevel || seekTarget != null ||
+        VolumePanel.Visibility == Visibility.Visible || MoreModes.Flyout.IsOpen;
+
+    private void LayoutControls()
+    {
+        bool overlay = immersive && ControlsVisible;
+        Footer.Visibility = ShowWhen(overlay || mode == DisplayMode.Normal &&
+            (Empty.Visibility == Visibility.Collapsed || ControlsVisible));
+        Grid.SetRow(Footer, overlay ? 3 : 4);
+        Footer.VerticalAlignment = VerticalAlignment.Bottom;
+        Footer.Padding = overlay ? new(14, 6, 14, 12) : Compact ? new(18, 4, 18, 8) : new(26, 6, 26, 14);
+        Footer.CornerRadius = new(18);
+        Footer.Background = overlay && !fullscreen ? (Microsoft.UI.Xaml.Media.Brush)Root.Resources["ToolbarMenuBackground"] : null;
+        if (fullscreen && overlay)
+        {
+            bool solo = Empty.Visibility == Visibility.Visible;
+            double span = Root.ActualWidth * (solo ? 1 : .4);
+            double offset = solo ? 0 : CoverShift(Root.ActualWidth * Density) / Density;
+            double width = Math.Min(Root.ActualWidth, Math.Clamp(ScreenSleeve.Width + 28, 252, 600));
+            Footer.HorizontalAlignment = HorizontalAlignment.Left;
+            Footer.Width = width;
+            Footer.Margin = new(Math.Max(0, span / 2 + offset - width / 2), 0, 0, 16);
+        }
+        else
+        {
+            Footer.HorizontalAlignment = HorizontalAlignment.Stretch;
+            Footer.Width = double.NaN;
+            Footer.Margin = overlay ? new(12, 0, 12, 12) : new(0);
+        }
+        long now = Environment.TickCount64;
+        bool visible = !overlay || HoldingControls || now < Math.Max(touchUntil, revealControlsUntil) ||
+            fullscreen && now - lastMove < 3000;
+        Footer.IsHitTestVisible = visible;
+        Footer.Opacity = visible ? 1 : 0;
+        foreach (var button in new[] { PlayButton, NextButton, PrevButton, VolumeButton, MoreModes, ShuffleButton, RepeatButton })
+            button.IsTabStop = visible;
     }
 
     private void ResetControls()

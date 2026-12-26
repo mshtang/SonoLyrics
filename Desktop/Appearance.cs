@@ -219,7 +219,7 @@ public sealed partial class MainWindow
         if (!inside || lastMousePosition is not { } last || last.X != mouse.X || last.Y != mouse.Y)
             ResetMouseIdle();
         lastMousePosition = mouse;
-        SetCursorHidden(inside && Environment.TickCount64 - lastMove >= 3000);
+        SetCursorHidden(inside && !HoldingControls && Environment.TickCount64 - lastMove >= 3000);
     }
 
     private void TrackPointer(object sender, PointerRoutedEventArgs e)
@@ -235,6 +235,8 @@ public sealed partial class MainWindow
             return;
         }
         if (!immersive) return;
+        if (!fullscreen && Root.ActualHeight - e.GetCurrentPoint(Root).Position.Y <= 64)
+            revealControlsUntil = Environment.TickCount64 + 800;
         var point = e.GetCurrentPoint(ExitFocus).Position;
         SetHover(point.X >= 0 && point.X < ExitFocus.ActualWidth &&
             point.Y >= 0 && point.Y < ExitFocus.ActualHeight);
@@ -255,6 +257,10 @@ public sealed partial class MainWindow
 
     private void ModeChanged()
     {
+        ShowVolume(false);
+        ClearSeek();
+        revealControlsUntil = 0;
+        overControls = false;
         UpdateBackgroundMotion();
         UpdateKeepAwake();
         stripLayout = null;
@@ -305,7 +311,6 @@ public sealed partial class MainWindow
         DragArea.Visibility = ShowWhen(ExtendsContentIntoTitleBar && !fullscreen && !minimal);
         Strip.Visibility = ShowWhen(minimal);
         Toolbar.Visibility = ShowWhen(!minimal && (!immersive || Picker.Visibility == Visibility.Visible));
-        Footer.Visibility = ShowWhen(mode == DisplayMode.Normal && (Empty.Visibility == Visibility.Collapsed || ControlsVisible));
         Header.Visibility = ShowWhen(mode == DisplayMode.Normal && Empty.Visibility == Visibility.Collapsed);
         bool solo = fullscreen && Empty.Visibility == Visibility.Visible;
         ScreenInfo.Visibility = ShowWhen(fullscreen);
@@ -324,13 +329,14 @@ public sealed partial class MainWindow
             ScreenAlbum.Visibility = ShowWhen(Album.Text.Length > 0);
             double width = Root.ActualWidth * (solo ? 1 : .4);
             double shift = solo ? 0 : CoverShift(Root.ActualWidth * Density) / Density;
-            ScreenInfo.Margin = new(24 + 2 * shift, 24, 24, 24);
+            ScreenInfo.Margin = new(24 + 2 * shift, 24, 24, ControlsVisible ? 126 : 24);
             ScreenSleeve.Width = ScreenSleeve.Height = Math.Max(0, Math.Min(width - 48 - 2 * shift,
                 Math.Min(width * .78, Root.ActualHeight * (showLogo ? .25 : solo ? .51 : .43))));
             if (!solo || displayed?.Status is Status.Missing or Status.Unavailable or Status.Instrumental) UpgradeCover();
             ScreenTitle.FontSize = Math.Clamp(width / 13, 24, 48);
             ScreenArtist.FontSize = ScreenAlbum.FontSize = Math.Clamp(width / 22, 16, 26);
         }
+        LayoutControls();
         LargeSleeve.Visibility = ShowWhen(Root.ActualHeight > 320);
         EmptySong.Visibility = ShowWhen(EmptySong.Text.Length > 0);
         EmptyArtist.Visibility = ShowWhen(EmptyArtist.Text.Length > 0);
@@ -359,7 +365,6 @@ public sealed partial class MainWindow
         Sleeve.Visibility = ShowWhen(Root.ActualWidth >= 310);
         Header.Margin = Compact ? new(18, 5, 18, 4) : new(26, 12, 26, 10);
         Header.ColumnSpacing = Compact ? 10 : 16;
-        Footer.Padding = Compact ? new(18, 4, 18, 8) : new(26, 8, 26, 16);
         Song.FontSize = Compact ? 19 : 25;
         Lines.Spacing = fullscreen ? Math.Max(24, Root.ActualHeight * .03) : Compact ? 16 : 25;
         double inset = fullscreen ? Root.ActualWidth * .0375 :

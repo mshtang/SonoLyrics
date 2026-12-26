@@ -35,6 +35,8 @@ public sealed partial class MainWindow
         Progress.Value = 35;
         State.Text = Ui.Synced + "  ·  Demo";
         snapshot = new(new("1","示例房间","1"), null, Transport.Playing, 68000, 0);
+        controlState = new("1", false, "Pause,Next,Previous,X_DLNA_SeekTime", "NORMAL", 32, false, 192000, "demo");
+        RenderControls();
         await DecodeCover(await SampleCover(960), default);
         if (Cover.Source is not BitmapImage { PixelWidth: 960 })
             throw new InvalidOperationException("High resolution source was downsampled");
@@ -54,6 +56,9 @@ public sealed partial class MainWindow
         if (Math.Abs(Scroll.VerticalOffset - targetOffset) > 2)
             throw new InvalidOperationException("Animated scroll missed the current line");
         await Capture("synced");
+        ShowVolume(true);
+        await Capture("volume");
+        ShowVolume(false);
         await CheckInterlude();
         await CheckToolbar();
         var initialSize = AppWindow.Size;
@@ -86,6 +91,7 @@ public sealed partial class MainWindow
         style = style with { Colors = true };
         ApplyPalette();
         RevealByTouch();
+        if (!Footer.IsHitTestVisible) throw new InvalidOperationException("Touch transport missing");
         if (!ExitFocus.IsHitTestVisible || browsing || touchUntil - Environment.TickCount64 < 4900)
             throw new InvalidOperationException("Touch reveal interrupted playback or timing");
         touchUntil = Environment.TickCount64;
@@ -518,8 +524,9 @@ public sealed partial class MainWindow
         if (point.X < 0 || point.Y < 0 || point.X + popup.ActualWidth > Root.ActualWidth + 1 ||
             point.Y + popup.ActualHeight > Root.ActualHeight + 1)
             throw new InvalidOperationException($"{button.Name} menu {point} {popup.ActualWidth}x{popup.ActualHeight} outside {Root.ActualWidth}x{Root.ActualHeight}");
-        if (popup.Background is not Microsoft.UI.Xaml.Media.SolidColorBrush { Color.A: 255 })
-            throw new InvalidOperationException($"{button.Name} menu background is translucent");
+        if (popup.Background is not Microsoft.UI.Xaml.Media.SolidColorBrush brush ||
+            brush.Color != ((Microsoft.UI.Xaml.Media.SolidColorBrush)Root.Resources["ToolbarMenuBackground"]).Color)
+            throw new InvalidOperationException($"{button.Name} menu background differs from toolbar style");
         if (button == SettingsButton)
             await Capture(Compact ? "settings-compact" : "settings", popup);
         if (button == ModeButton)

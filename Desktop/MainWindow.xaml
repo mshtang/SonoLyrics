@@ -179,6 +179,7 @@
   </Grid>
   </Grid>
   <Grid x:Name="Footer" Grid.Row="4" Padding="26,8,26,16" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" ColumnDefinitions="*,5*,*">
+   <Grid.OpacityTransition><ScalarTransition Duration="0:0:0.18"/></Grid.OpacityTransition>
    <Grid Grid.ColumnSpan="3" x:Name="SeekArea" Background="Transparent" Height="18"
      PointerPressed="BeginSeek" PointerMoved="PreviewSeek" PointerReleased="FinishSeek"
      PointerCanceled="CancelSeek" PointerCaptureLost="CancelSeek" PointerExited="LeaveSeek">
