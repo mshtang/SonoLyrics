@@ -179,7 +179,15 @@
   </Grid>
   </Grid>
   <Grid x:Name="Footer" Grid.Row="4" Padding="26,8,26,16" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" ColumnDefinitions="*,5*,*">
-   <ProgressBar Grid.ColumnSpan="3" x:Name="Progress" Foreground="#EAFFFFFF" Background="#30FFFFFF" Height="3"/>
+   <Grid Grid.ColumnSpan="3" x:Name="SeekArea" Background="Transparent" Height="18"
+     PointerPressed="BeginSeek" PointerMoved="PreviewSeek" PointerReleased="FinishSeek"
+     PointerCanceled="CancelSeek" PointerCaptureLost="CancelSeek" PointerExited="LeaveSeek">
+    <ProgressBar x:Name="Progress" Foreground="#EAFFFFFF" Background="#30FFFFFF" Height="3"/>
+    <Ellipse x:Name="SeekDot" Fill="White" Width="10" Height="10" HorizontalAlignment="Left" Visibility="Collapsed"/>
+    <Border x:Name="SeekBubble" Background="#FA262430" Padding="8,4" CornerRadius="6" HorizontalAlignment="Left" Visibility="Collapsed" IsHitTestVisible="False">
+     <TextBlock x:Name="SeekTime" FontSize="12"/>
+    </Border>
+   </Grid>
    <TextBlock Grid.Row="1" x:Name="Time" FontSize="12" Opacity=".8"/>
    <TextBlock Grid.Row="1" Grid.Column="1" x:Name="State" FontSize="12" Foreground="#B6DBD6" Margin="8,0" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
    <TextBlock Grid.Row="1" Grid.Column="2" x:Name="Duration" FontSize="12" Opacity=".8" HorizontalAlignment="Right"/>

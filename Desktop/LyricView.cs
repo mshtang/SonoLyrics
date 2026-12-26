@@ -265,6 +265,13 @@ public sealed partial class MainWindow
                 group.SizeChanged += static (sender, e) =>
                     ((Grid)sender).CenterPoint = new(0, (float)e.NewSize.Height / 2, 0);
                 var row = new Row(group, content, original, translation, softHost);
+                group.DoubleTapped += (_, e) =>
+                {
+                    if (minimal || !lineSeek || displayed != value || value.Status != Status.Synced ||
+                        controlState?.Can(ControlAction.Seek) != true) return;
+                    Send(ControlAction.Seek, line.StartMs / 1000);
+                    e.Handled = true;
+                };
                 content.SizeChanged += (_, _) => SyncRowBlurSize(row);
                 rows.Add(row);
                 Lines.Children.Add(group);

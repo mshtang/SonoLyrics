@@ -246,11 +246,13 @@ public sealed partial class MainWindow : Window
                 snapshot = sample;
                 UpdateArtwork(sample.Track == null ? null : sample.Artwork);
                 if (changed) Fade(Header);
-                needsBoundary = clock.Sample(sample, checkMs: Math.Max(1500, interval))
+                bool jumped = seekSent;
+                seekSent = false;
+                needsBoundary = clock.Sample(sample, seek: jumped, checkMs: Math.Max(1500, interval))
                     || (needsBoundary && sample.State == Transport.Playing);
                 if (ReferenceEquals(displayed, lyrics.Current))
                 {
-                    if (timingChanged && !changed) ResumeFollow(this, new());
+                    if ((jumped || timingChanged) && !changed) ResumeFollow(this, new());
                     else ScheduleCue();
                 }
             }
@@ -333,7 +335,8 @@ public sealed partial class MainWindow : Window
         RenderStrip(position);
         Time.Text = song == null ? "" : Format(position);
         Duration.Text = song == null ? "" : Format(song.DurationMs);
-        Progress.Value = song?.DurationMs is > 0 ? Math.Clamp(100d * (position ?? 0) / song.DurationMs.Value, 0, 100) : 0;
+        if (seekTarget == null)
+            Progress.Value = song?.DurationMs is > 0 ? Math.Clamp(100d * (position ?? 0) / song.DurationMs.Value, 0, 100) : 0;
     }
 
     private void UpdateStatus(Track? song, Lyrics? result, long? position)

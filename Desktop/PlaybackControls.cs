@@ -64,6 +64,8 @@ public sealed partial class MainWindow
 
     private void ResetControls()
     {
+        ClearSeek();
+        seekSent = false;
         controlState = null;
         pendingCommand = null;
         writing?.Cancel();
@@ -143,6 +145,7 @@ public sealed partial class MainWindow
         try
         {
             await Task.Run(() => sonos.ExecuteAsync(cmd.Target, cmd.Action, cmd.Value, request.Token));
+            if (!request.IsCancellationRequested && cmd.Action == ControlAction.Seek) seekSent = true;
         }
         catch (Exception)
         {
@@ -171,6 +174,8 @@ public sealed partial class MainWindow
 
     private void RenderControls()
     {
+        if (controlState?.Can(ControlAction.Seek) != true || seekTarget != null &&
+            (seekTarget.Uri != controlState.Uri || seekTarget.RoomId != controlState.RoomId)) ClearSeek();
         ControlBar.Visibility = ShowWhen(ControlsVisible);
         if (!ControlsVisible || controlState is not { } state)
         {
