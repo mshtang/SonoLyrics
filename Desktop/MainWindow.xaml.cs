@@ -79,6 +79,7 @@ public sealed partial class MainWindow : Window
         Directory.CreateDirectory(Folder);
         var dispatcher = DispatcherQueue;
         sonos = new(() => dispatcher.TryEnqueue(OnPlaybackEvent));
+        InitializeControls();
         playback = new(sonos, Path.Combine(Folder, "room.txt"), lyrics);
         presenter = (OverlappedPresenter)AppWindow.Presenter;
         InitializeView();
@@ -195,6 +196,7 @@ public sealed partial class MainWindow : Window
         var room = (Room)((MenuFlyoutItem)sender).Tag;
         if (room.Id == playback.Selected) return;
         calibrating?.Cancel();
+        ResetControls();
         playback.Select(room.Id);
         roomName = room.Name;
         UpdateRoomLabel();
@@ -221,6 +223,7 @@ public sealed partial class MainWindow : Window
             await Task.Run(() => playback.PollAsync(lifetime.Token, force));
             if (lifetime.IsCancellationRequested || selected != playback.Selected) return;
             connected = !playback.Offline;
+            controlState = connected ? sonos.Controls : null;
             bool transitioning = sonos.RawState == "TRANSITIONING";
             // A missed transport change can indicate an expired callback route even
             // if the device still holds a subscription. Re-establish it on the next read.
@@ -254,7 +257,7 @@ public sealed partial class MainWindow : Window
             nextPoll = refresh ? 0 : lastPoll + interval;
             if (notified && connected) nextPoll = Math.Min(nextPoll, lastPoll + 200);
             Tick();
-            if (connected && needsBoundary && !refresh && !notified && snapshot is { } start)
+            if (connected && needsBoundary && !refresh && !notified && pendingCommand == null && snapshot is { } start)
             {
                 using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
                 calibrating = request;
@@ -271,7 +274,7 @@ public sealed partial class MainWindow : Window
             }
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
-        finally { busy = false; }
+        finally { busy = false; DispatchCommand(); }
     }
 
     private async Task UpdateCreditsAsync(Track? song, Lyrics? result)
@@ -326,6 +329,7 @@ public sealed partial class MainWindow : Window
         Shade.Opacity = snapshot?.State == Transport.Paused ? .22 : 0;
         UpdateChrome();
         UpdateStatus(song, result, position);
+        RenderControls();
         RenderStrip(position);
         Time.Text = song == null ? "" : Format(position);
         Duration.Text = song == null ? "" : Format(song.DurationMs);

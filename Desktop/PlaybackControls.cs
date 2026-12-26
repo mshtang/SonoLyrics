@@ -1,0 +1,201 @@
+using Microsoft.UI.Input;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+
+namespace SonoLyrics;
+
+public sealed partial class MainWindow
+{
+    private record Command(ControlState Target, ControlAction Action, int Value);
+    private Command? pendingCommand;
+    private ControlState? controlState;
+    private bool ControlsVisible => sonos.ReadControls && controlState != null;
+    private CancellationTokenSource? writing;
+    private bool updatingLevel, draggingLevel, touchingVolume;
+    private long failedUntil, lastVolumeWrite;
+    private readonly DispatcherTimer levelTimer = new();
+    private readonly DispatcherTimer volumeHover = new();
+
+    private void InitializeControls()
+    {
+        sonos.ReadControls = true;
+        levelTimer.Tick += (_, _) => { levelTimer.Stop(); DispatchCommand(); };
+        volumeHover.Tick += (_, _) =>
+        {
+            volumeHover.Stop();
+            ShowVolume(VolumePanel.Visibility != Visibility.Visible);
+        };
+        VolumeButton.PointerEntered += (_, e) =>
+        {
+            if (e.Pointer.PointerDeviceType == PointerDeviceType.Mouse) ScheduleVolume(true);
+        };
+        VolumeButton.PointerExited += (_, e) =>
+        {
+            if (e.Pointer.PointerDeviceType == PointerDeviceType.Mouse) ScheduleVolume(false);
+        };
+        VolumePanel.PointerEntered += (_, _) => volumeHover.Stop();
+        VolumePanel.PointerExited += (_, e) =>
+        {
+            if (!draggingLevel && e.Pointer.PointerDeviceType == PointerDeviceType.Mouse) ScheduleVolume(false);
+        };
+        VolumeButton.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, e) =>
+            touchingVolume = e.Pointer.PointerDeviceType != PointerDeviceType.Mouse), true);
+        VolumeButton.PointerWheelChanged += (_, e) =>
+        {
+            if (controlState?.Volume == null) return;
+            ShowVolume(true);
+            RoomLevel.Value = Math.Clamp(RoomLevel.Value + 2 * Math.Sign(e.GetCurrentPoint(Root).Properties.MouseWheelDelta), 0, 100);
+            e.Handled = true;
+        };
+        RoomLevel.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => draggingLevel = true), true);
+        RoomLevel.AddHandler(UIElement.PointerCaptureLostEvent, new PointerEventHandler((_, _) => draggingLevel = false), true);
+        Root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, e) =>
+        {
+            if (VolumePanel.Visibility != Visibility.Visible) return;
+            var p = e.GetCurrentPoint(VolumePanel).Position;
+            if (p.X < 0 || p.Y < 0 || p.X > VolumePanel.ActualWidth || p.Y > VolumePanel.ActualHeight)
+                ShowVolume(false);
+        }), true);
+        Closed += (_, _) => ResetControls();
+    }
+
+    private void ResetControls()
+    {
+        controlState = null;
+        pendingCommand = null;
+        writing?.Cancel();
+        levelTimer.Stop();
+        ShowVolume(false);
+    }
+
+    private void ScheduleVolume(bool open)
+    {
+        volumeHover.Stop();
+        if (open == (VolumePanel.Visibility == Visibility.Visible)) return;
+        volumeHover.Interval = TimeSpan.FromMilliseconds(open ? 250 : 500);
+        volumeHover.Start();
+    }
+
+    private void ShowVolume(bool open)
+    {
+        volumeHover.Stop();
+        if (open && ControlsVisible && !minimal)
+        {
+            var point = VolumeButton.TransformToVisual(Root).TransformPoint(new(0, 0));
+            VolumePanel.Margin = new(0, 0, Math.Max(0, Root.ActualWidth - point.X - 42), Math.Max(0, Root.ActualHeight - point.Y));
+            VolumePanel.Visibility = Visibility.Visible;
+        }
+        else VolumePanel.Visibility = Visibility.Collapsed;
+    }
+
+    private void VolumeClick(object sender, RoutedEventArgs e)
+    {
+        if (touchingVolume || controlState?.Muted == null) ShowVolume(true);
+        else MuteClick(sender, e);
+        touchingVolume = false;
+    }
+
+    private void MuteClick(object sender, RoutedEventArgs e) =>
+        Send(ControlAction.Mute, controlState?.Muted == true ? 0 : 1);
+
+    private void VolumeChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (updatingLevel || controlState == null) return;
+        VolumeLabel.Text = ((int)e.NewValue).ToString();
+        Send(ControlAction.Volume, (int)e.NewValue);
+    }
+
+    private void TransportClick(object sender, RoutedEventArgs e) =>
+        Send(sender == PrevButton ? ControlAction.Previous : sender == NextButton ? ControlAction.Next :
+            snapshot?.State == Transport.Playing ? ControlAction.Pause : ControlAction.Play);
+
+    private void Send(ControlAction action, int value = 0)
+    {
+        if (!ControlsVisible || !controlState!.Can(action) || lifetime.IsCancellationRequested) return;
+        if (pendingCommand != null && (pendingCommand.Action != ControlAction.Volume || action != ControlAction.Volume)) return;
+        pendingCommand = new(controlState, action, value);
+        calibrating?.Cancel();
+        DispatchCommand();
+    }
+
+    private async void DispatchCommand()
+    {
+        if (busy || pendingCommand is not { } cmd || lifetime.IsCancellationRequested) return;
+        if (cmd.Action == ControlAction.Volume)
+        {
+            long remaining = lastVolumeWrite + 100 - Environment.TickCount64;
+            if (remaining > 0)
+            {
+                levelTimer.Stop();
+                levelTimer.Interval = TimeSpan.FromMilliseconds(remaining);
+                levelTimer.Start();
+                return;
+            }
+            lastVolumeWrite = Environment.TickCount64;
+        }
+        pendingCommand = null;
+        busy = true;
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        writing = request;
+        try
+        {
+            await Task.Run(() => sonos.ExecuteAsync(cmd.Target, cmd.Action, cmd.Value, request.Token));
+        }
+        catch (Exception)
+        {
+            if (!request.IsCancellationRequested) failedUntil = Environment.TickCount64 + 3000;
+        }
+        finally
+        {
+            writing = null;
+            busy = false;
+            nextPoll = 0;
+            if (!lifetime.IsCancellationRequested)
+            {
+                if (pendingCommand != null) DispatchCommand();
+                else await Poll();
+            }
+        }
+    }
+
+    private void Describe(Button button, string name, bool enabled)
+    {
+        button.IsEnabled = enabled;
+        AutomationProperties.SetName(button, name);
+        string hint = enabled ? name : controlState?.Grouped == true ? Ui.GroupLocked : Ui.Unsupported;
+        if (!Equals(ToolTipService.GetToolTip(button), hint)) ToolTipService.SetToolTip(button, hint);
+    }
+
+    private void RenderControls()
+    {
+        ControlBar.Visibility = ShowWhen(ControlsVisible);
+        if (!ControlsVisible || controlState is not { } state)
+        {
+            ShowVolume(false);
+            return;
+        }
+        bool playing = snapshot?.State == Transport.Playing;
+        PlayIcon.Glyph = playing ? "\uE769" : "\uE768";
+        Describe(PlayButton, playing ? Ui.Pause : Ui.Play, state.Can(playing ? ControlAction.Pause : ControlAction.Play));
+        Describe(PrevButton, Ui.PrevTrack, state.Can(ControlAction.Previous));
+        Describe(NextButton, Ui.NextTrack, state.Can(ControlAction.Next));
+        Describe(VolumeButton, Ui.RoomVolume, state.Volume != null || state.Muted != null);
+        Describe(MuteButton, state.Muted == true ? Ui.Unmute : Ui.Mute, state.Muted != null);
+        VolumeIcon.Glyph = state.Muted == true || state.Volume == 0 ? "\uE74F" :
+            state.Volume < 34 ? "\uE993" : state.Volume < 67 ? "\uE994" : "\uE995";
+        MuteIcon.Glyph = state.Muted == true ? "\uE767" : "\uE74F";
+        RoomLevel.IsEnabled = state.Volume != null;
+        if (!draggingLevel && writing == null && pendingCommand == null)
+        {
+            updatingLevel = true;
+            RoomLevel.Value = state.Volume ?? 0;
+            VolumeLabel.Text = state.Volume?.ToString() ?? "—";
+            updatingLevel = false;
+        }
+        if (state.Grouped) State.Text = Ui.GroupLocked;
+        if (failedUntil > Environment.TickCount64) State.Text = Ui.ControlFailed;
+    }
+}

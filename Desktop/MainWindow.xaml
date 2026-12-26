@@ -178,12 +178,31 @@
    <Button x:Name="Follow" Content="{x:Bind Ui.Follow}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12" Background="#EE20333B" CornerRadius="18" Visibility="Collapsed" Click="ResumeFollow"/>
   </Grid>
   </Grid>
-  <Grid x:Name="Footer" Grid.Row="4" Padding="26,8,26,16" RowDefinitions="Auto,Auto" RowSpacing="8" ColumnDefinitions="*,5*,*">
+  <Grid x:Name="Footer" Grid.Row="4" Padding="26,8,26,16" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" ColumnDefinitions="*,5*,*">
    <ProgressBar Grid.ColumnSpan="3" x:Name="Progress" Foreground="#EAFFFFFF" Background="#30FFFFFF" Height="3"/>
    <TextBlock Grid.Row="1" x:Name="Time" FontSize="12" Opacity=".8"/>
    <TextBlock Grid.Row="1" Grid.Column="1" x:Name="State" FontSize="12" Foreground="#B6DBD6" Margin="8,0" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
    <TextBlock Grid.Row="1" Grid.Column="2" x:Name="Duration" FontSize="12" Opacity=".8" HorizontalAlignment="Right"/>
+   <Grid x:Name="ControlBar" Grid.Row="2" Grid.ColumnSpan="3" Visibility="Collapsed">
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
+     <Button x:Name="PrevButton" Style="{StaticResource Tool}" Click="TransportClick"><FontIcon Glyph="&#xE892;" FontSize="18"/></Button>
+     <Button x:Name="PlayButton" Width="42" Height="42" CornerRadius="21" Padding="0" Background="#F8FFFFFF" Foreground="#201D29" Click="TransportClick">
+      <FontIcon x:Name="PlayIcon" Glyph="&#xE768;" FontSize="18"/>
+     </Button>
+     <Button x:Name="NextButton" Style="{StaticResource Tool}" Click="TransportClick"><FontIcon Glyph="&#xE893;" FontSize="18"/></Button>
+    </StackPanel>
+    <Button x:Name="VolumeButton" HorizontalAlignment="Right" Style="{StaticResource Tool}" Click="VolumeClick">
+     <FontIcon x:Name="VolumeIcon" Glyph="&#xE767;" FontSize="17"/>
+    </Button>
+   </Grid>
   </Grid>
+  <Border x:Name="VolumePanel" Visibility="Collapsed" Grid.RowSpan="5" VerticalAlignment="Bottom" HorizontalAlignment="Right" Background="#FA262430" Padding="6,10,6,6" CornerRadius="16">
+   <StackPanel Spacing="6">
+    <TextBlock x:Name="VolumeLabel" TextAlignment="Center" FontSize="13"/>
+    <Slider x:Name="RoomLevel" Orientation="Vertical" Height="114" Minimum="0" Maximum="100" StepFrequency="1" IsThumbToolTipEnabled="False" AutomationProperties.Name="{x:Bind Ui.RoomVolume}" ValueChanged="VolumeChanged"/>
+    <Button x:Name="MuteButton" Style="{StaticResource Tool}" Click="MuteClick"><FontIcon x:Name="MuteIcon" Glyph="&#xE74F;" FontSize="16"/></Button>
+   </StackPanel>
+  </Border>
   <Grid x:Name="Strip" Grid.Row="3" Visibility="Collapsed" Background="Transparent">
    <Border x:Name="StripSleeve" HorizontalAlignment="Left" VerticalAlignment="Center"
            Margin="12,0,0,0" CornerRadius="8" IsHitTestVisible="False" Visibility="Collapsed">

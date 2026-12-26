@@ -305,7 +305,7 @@ public sealed partial class MainWindow
         DragArea.Visibility = ShowWhen(ExtendsContentIntoTitleBar && !fullscreen && !minimal);
         Strip.Visibility = ShowWhen(minimal);
         Toolbar.Visibility = ShowWhen(!minimal && (!immersive || Picker.Visibility == Visibility.Visible));
-        Footer.Visibility = ShowWhen(mode == DisplayMode.Normal && Empty.Visibility == Visibility.Collapsed);
+        Footer.Visibility = ShowWhen(mode == DisplayMode.Normal && (Empty.Visibility == Visibility.Collapsed || ControlsVisible));
         Header.Visibility = ShowWhen(mode == DisplayMode.Normal && Empty.Visibility == Visibility.Collapsed);
         bool solo = fullscreen && Empty.Visibility == Visibility.Visible;
         ScreenInfo.Visibility = ShowWhen(fullscreen);

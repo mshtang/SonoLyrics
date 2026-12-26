@@ -379,4 +379,14 @@
   <data name="PickUnavailable" xml:space="preserve">
     <value>已选版本暂时没有歌词，请重新搜索。</value>
   </data>
+  <data name="Play" xml:space="preserve"><value>播放</value></data>
+  <data name="Pause" xml:space="preserve"><value>暂停</value></data>
+  <data name="NextTrack" xml:space="preserve"><value>下一首</value></data>
+  <data name="PrevTrack" xml:space="preserve"><value>上一首</value></data>
+  <data name="RoomVolume" xml:space="preserve"><value>房间音量</value></data>
+  <data name="Mute" xml:space="preserve"><value>静音</value></data>
+  <data name="Unmute" xml:space="preserve"><value>取消静音</value></data>
+  <data name="GroupLocked" xml:space="preserve"><value>已分组 · 仅可调节本房间音量</value></data>
+  <data name="ControlFailed" xml:space="preserve"><value>操作失败，正在刷新…</value></data>
+  <data name="Unsupported" xml:space="preserve"><value>当前播放源不支持</value></data>
 </root>
