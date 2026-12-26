@@ -22,6 +22,12 @@ public sealed partial class MainWindow
         if (NormalItem.Text != "Normal" || Follow.Content as string != "Back to current line")
             throw new InvalidOperationException("English menu");
         SetLanguage(Environment.GetEnvironmentVariable("LAYOUT_LANGUAGE") ?? "en");
+        AllowControlItem.IsChecked = false;
+        ChangeControls(AllowControlItem, new());
+        if (sonos.ReadControls || LineSeekItem.IsEnabled || MediaKeysItem.IsEnabled ||
+            ControlBar.Visibility != Visibility.Collapsed) throw new InvalidOperationException("Read-only controls");
+        AllowControlItem.IsChecked = true;
+        ChangeControls(AllowControlItem, new());
         AppWindow.Resize(new(510, 680));
         Pin.IsChecked = presenter.IsAlwaysOnTop = true;
         RoomLabel.Text = "示例房间";
@@ -37,6 +43,15 @@ public sealed partial class MainWindow
         snapshot = new(new("1","示例房间","1"), null, Transport.Playing, 68000, 0);
         controlState = new("1", false, "Pause,Next,Previous,X_DLNA_SeekTime", "NORMAL", 32, false, 192000, "demo");
         RenderControls();
+        if (!PlayButton.IsEnabled || !NextButton.IsEnabled || !SeekArea.IsHitTestVisible)
+            throw new InvalidOperationException("Transport capabilities");
+        controlState = controlState with { Grouped = true };
+        RenderControls();
+        if (PlayButton.IsEnabled || NextButton.IsEnabled || SeekArea.IsHitTestVisible ||
+            !VolumeButton.IsEnabled) throw new InvalidOperationException("Grouped controls");
+        controlState = controlState with { Grouped = false };
+        RenderControls();
+        State.Text = Ui.Synced + "  ·  Demo";
         await DecodeCover(await SampleCover(960), default);
         if (Cover.Source is not BitmapImage { PixelWidth: 960 })
             throw new InvalidOperationException("High resolution source was downsampled");
@@ -94,8 +109,13 @@ public sealed partial class MainWindow
         if (!Footer.IsHitTestVisible) throw new InvalidOperationException("Touch transport missing");
         if (!ExitFocus.IsHitTestVisible || browsing || touchUntil - Environment.TickCount64 < 4900)
             throw new InvalidOperationException("Touch reveal interrupted playback or timing");
+        var lyricPosition = rows[highlighted].Group.TransformToVisual(Root).TransformPoint(default);
+        await Capture("immersive-controls");
         touchUntil = Environment.TickCount64;
         UpdateChrome();
+        Root.UpdateLayout();
+        if (lyricPosition != rows[highlighted].Group.TransformToVisual(Root).TransformPoint(default))
+            throw new InvalidOperationException("Immersive controls moved lyrics");
         if (ExitFocus.IsHitTestVisible) throw new InvalidOperationException("Touch reveal did not expire");
         ToggleFocusMode(this, new());
         CheckBackgroundMotion(false);

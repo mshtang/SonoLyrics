@@ -15,7 +15,7 @@ public sealed partial class MainWindow : Window
     private static readonly string Settings = Path.Combine(Folder, "window.json");
     private record Preferences(int Width, int Height, bool Pinned, string? RoomName, Appearance? Style = null,
         StripBounds? Strip = null, int StripBackground = 35, int StripFont = 100, bool StripMotion = false,
-        string? Language = null);
+        string? Language = null, bool AllowControls = true, bool LineSeek = true, bool MediaKeys = true);
     private LocalizationService Ui { get; set; }
     private readonly LyricsSession lyrics = new([], Folder);
     private readonly Playback playback;
@@ -79,7 +79,7 @@ public sealed partial class MainWindow : Window
         Directory.CreateDirectory(Folder);
         var dispatcher = DispatcherQueue;
         sonos = new(() => dispatcher.TryEnqueue(OnPlaybackEvent));
-        InitializeControls();
+        InitializeControls(prefs);
         playback = new(sonos, Path.Combine(Folder, "room.txt"), lyrics);
         presenter = (OverlappedPresenter)AppWindow.Presenter;
         InitializeView();
@@ -147,6 +147,7 @@ public sealed partial class MainWindow : Window
         ModeLabel.Text = Root.ActualWidth < 380 ? Ui.Display : Ui.DisplayMode;
         RefreshPickerLanguage();
         UpdateStatus(snapshot?.Track, displayed, clock.Position(Environment.TickCount64));
+        RenderControls();
 #if !LAYOUT_CHECK
         Save();
 #endif
@@ -160,7 +161,7 @@ public sealed partial class MainWindow : Window
         {
             File.WriteAllText(Settings, JsonSerializer.Serialize(
                 new Preferences(size.Width, size.Height, presenter.IsAlwaysOnTop, roomName, style, stripBounds,
-                    stripBackground, stripFont, stripMotion, Ui.Preference)));
+                    stripBackground, stripFont, stripMotion, Ui.Preference, sonos.ReadControls, lineSeek, mediaKeys)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
@@ -223,7 +224,7 @@ public sealed partial class MainWindow : Window
             await Task.Run(() => playback.PollAsync(lifetime.Token, force));
             if (lifetime.IsCancellationRequested || selected != playback.Selected) return;
             connected = !playback.Offline;
-            controlState = connected ? sonos.Controls : null;
+            controlState = connected && sonos.ReadControls ? sonos.Controls : null;
             bool transitioning = sonos.RawState == "TRANSITIONING";
             // A missed transport change can indicate an expired callback route even
             // if the device still holds a subscription. Re-establish it on the next read.

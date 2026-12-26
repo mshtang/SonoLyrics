@@ -10,8 +10,9 @@ internal sealed class SonosEvents(Action changed) : IAsyncDisposable
     {
         public readonly Service? Rendering = rendering;
         public readonly Service Transport = transport, Topology = topology;
-        public volatile bool TransportSeen, TopologySeen;
-        public bool Ready => TransportSeen && TopologySeen && Transport.IsSubscribed && Topology.IsSubscribed;
+        public volatile bool TransportSeen, TopologySeen, RenderingSeen;
+        public bool Ready => TransportSeen && TopologySeen && Transport.IsSubscribed && Topology.IsSubscribed &&
+            (Rendering == null || RenderingSeen && Rendering.IsSubscribed);
     }
 
     private readonly object gate = new();
@@ -63,7 +64,7 @@ internal sealed class SonosEvents(Action changed) : IAsyncDisposable
                 if (next == current && next.Rendering != null)
                     await next.Rendering.SubscribeAsync(Listener.MinimumTimeout, "SonoLyricsVolume", Notify);
             }
-            catch (Exception) { /* Polling remains active until both callbacks arrive. */ }
+            catch (Exception) { /* Keep polling until all requested callbacks arrive. */ }
         });
     }
 
@@ -81,7 +82,9 @@ internal sealed class SonosEvents(Action changed) : IAsyncDisposable
             binding.TransportSeen = true;
         else if (sender == binding.Topology && args.Items.ContainsKey("ZoneGroupState"))
             binding.TopologySeen = true;
-        else if (sender != binding.Rendering || !args.Items.ContainsKey("LastChange")) return Task.CompletedTask;
+        else if (sender == binding.Rendering && args.Items.ContainsKey("LastChange"))
+            binding.RenderingSeen = true;
+        else return Task.CompletedTask;
         // Never use notification data as playback state. Re-read the selected coordinator.
         changed();
         return Task.CompletedTask;

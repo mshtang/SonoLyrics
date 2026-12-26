@@ -1,6 +1,6 @@
 # SonoLyrics
 
-在 Windows 桌面显示与 Sonos 同步的歌词。用手机或 Sonos App 控制播放，选择房间后，SonoLyrics 自动跟随歌曲、暂停和进度变化。应用只读访问 Sonos。
+在 Windows 桌面显示与 Sonos 同步的歌词。在 Sonos App 选歌后，可在 SonoLyrics 暂停、切歌、跳转和调节房间音量。应用会跟随手机和音箱上的操作。可在「设置 → 播放控制」关闭「允许控制 Sonos」，恢复只读模式。
 
 **[下载 Windows x64 版本](https://github.com/mshtang/SonoLyrics/releases/latest)** · [快速开始](快速开始.md) · [版本记录](https://github.com/mshtang/SonoLyrics/releases) · [构建状态](https://github.com/mshtang/SonoLyrics/actions/workflows/release.yml)
 
@@ -39,6 +39,12 @@
 - **桌面显示**　支持置顶、专辑封面配色、[窄窗口](evidence/compact.png)和[外观设置](evidence/appearance.png)。滚动浏览后点“回到当前歌词”继续跟随。
 - **已知限制**　时间精度取决于音箱读数、歌词版本和标注。分组变化、长时间自动续订及音画误差还需进一步实机验证。详见[验证记录](evidence/README.md)。
 
+## 播放控制
+
+普通模式底部有播放控制栏。单击或拖动进度条、双击有时间戳的歌词均可跳转。鼠标悬停在音量图标上可展开滑块，滚轮微调，单击静音。触摸音量图标可打开含静音按钮的面板。随机与循环适用于支持的 Sonos 队列，窄窗口收在「…」中。
+
+沉浸模式将鼠标移到底部，全屏模式移动鼠标，极简模式悬停左侧可显示播放按钮。分组时只能调节选中房间的音量和静音。详见[播放控制和快捷键](快速开始.md#播放控制和快捷键)。
+
 ## 显示模式
 
 | 模式 | 操作 |
@@ -76,6 +82,8 @@ dotnet run --project Desktop -c Release --no-build
 GitHub Actions 会重新构建、校验并发布 ZIP 和 SHA-256 文件。带预发布后缀的版本（如 `v1.1.0-beta.1`）会标为 Pre-release。工作流不会覆盖已发布版本的附件。
 
 ## 只读诊断
+
+运行 `dotnet run --project Probe -- --controls Office` 可检查指定房间的分组状态、可用播放操作、播放模式、音量和静音。将 Office 替换为实际房间名。
 
 ~~~powershell
 dotnet run --project Probe -c Release --no-build

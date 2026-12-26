@@ -53,7 +53,7 @@ public sealed partial class SonosSource
             {
                 muted = (await renderer.GetMute(0, "Master").Required()).CurrentMute;
                 var fixedOutput = await renderer.GetOutputFixed(0);
-                if (!fixedOutput.CurrentFixed)
+                if (fixedOutput.Error == null && !fixedOutput.CurrentFixed)
                     volume = (await renderer.GetVolume(0, "Master").Required()).CurrentVolume;
             }
         }
@@ -81,6 +81,9 @@ public sealed partial class SonosSource
         var transport = player.AVTransport;
         if (action == ControlAction.Seek &&
             (current.Uri != expected.Uri || (await transport.GetPositionInfo(0).Required()).TrackURI != current.Uri))
+            throw new InvalidOperationException();
+        if (action is ControlAction.Shuffle or ControlAction.Repeat &&
+            (await transport.GetTransportSettings(0).Required()).PlayMode != current.Mode)
             throw new InvalidOperationException();
         var topology = new ZoneGroupState(await player.GetZoneGroupStateAsync());
         var group = topology.Groups.Single(g => g.Contains(id));

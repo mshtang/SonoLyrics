@@ -19,9 +19,31 @@ public sealed partial class MainWindow
     private readonly DispatcherTimer levelTimer = new();
     private readonly DispatcherTimer volumeHover = new();
 
-    private void InitializeControls()
+    private void ChangeControls(object sender, RoutedEventArgs e)
     {
-        sonos.ReadControls = true;
+        mediaKeys = MediaKeysItem.IsChecked;
+        lineSeek = LineSeekItem.IsChecked;
+        if (sonos.ReadControls != AllowControlItem.IsChecked)
+        {
+            ResetControls();
+            sonos.ReadControls = LineSeekItem.IsEnabled = MediaKeysItem.IsEnabled = AllowControlItem.IsChecked;
+            RenderControls();
+            UpdateChrome();
+#if !LAYOUT_CHECK
+            OnPlaybackEvent();
+#endif
+        }
+#if !LAYOUT_CHECK
+        Save();
+#endif
+    }
+
+    private void InitializeControls(Preferences prefs)
+    {
+        sonos.ReadControls = AllowControlItem.IsChecked = prefs.AllowControls;
+        LineSeekItem.IsEnabled = MediaKeysItem.IsEnabled = prefs.AllowControls;
+        lineSeek = LineSeekItem.IsChecked = prefs.LineSeek;
+        mediaKeys = MediaKeysItem.IsChecked = prefs.MediaKeys;
         InitializeMediaKeys();
         Footer.PointerEntered += (_, e) => overControls = e.Pointer.PointerDeviceType == PointerDeviceType.Mouse;
         Footer.PointerExited += (_, _) =>
@@ -60,6 +82,13 @@ public sealed partial class MainWindow
         };
         RoomLevel.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => draggingLevel = true), true);
         RoomLevel.AddHandler(UIElement.PointerCaptureLostEvent, new PointerEventHandler((_, _) => draggingLevel = false), true);
+        RoomLevel.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler((_, e) =>
+        {
+            draggingLevel = false;
+            var p = e.GetCurrentPoint(VolumePanel).Position;
+            if (p.X < 0 || p.Y < 0 || p.X > VolumePanel.ActualWidth || p.Y > VolumePanel.ActualHeight)
+                ScheduleVolume(false);
+        }), true);
         Root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, e) =>
         {
             if (VolumePanel.Visibility != Visibility.Visible) return;
@@ -112,6 +141,8 @@ public sealed partial class MainWindow
 
     private void ResetControls()
     {
+        draggingLevel = false;
+        failedUntil = 0;
         ClearSeek();
         seekSent = false;
         controlState = null;
@@ -132,7 +163,7 @@ public sealed partial class MainWindow
     private void ShowVolume(bool open)
     {
         volumeHover.Stop();
-        if (open && ControlsVisible && !minimal)
+        if (open && ControlsVisible && !minimal && Picker.Visibility == Visibility.Collapsed)
         {
             var point = VolumeButton.TransformToVisual(Root).TransformPoint(new(0, 0));
             VolumePanel.Margin = new(0, 0, Math.Max(0, Root.ActualWidth - point.X - 42), Math.Max(0, Root.ActualHeight - point.Y));
@@ -158,23 +189,35 @@ public sealed partial class MainWindow
         Send(ControlAction.Volume, (int)e.NewValue);
     }
 
-    private void TransportClick(object sender, RoutedEventArgs e) =>
-        Send(sender == PrevButton || sender == StripPrev ? ControlAction.Previous :
-            sender == NextButton || sender == StripNext ? ControlAction.Next :
+    private void TransportClick(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        Send(button == PrevButton || button == StripPrev ? ControlAction.Previous :
+            button == NextButton || button == StripNext ? ControlAction.Next :
             snapshot?.State == Transport.Playing ? ControlAction.Pause : ControlAction.Play);
+    }
 
     private void Send(ControlAction action, int value = 0)
     {
+#if LAYOUT_CHECK
+        return;
+#else
         if (!ControlsVisible || !controlState!.Can(action) || lifetime.IsCancellationRequested) return;
         if (pendingCommand != null && (pendingCommand.Action != ControlAction.Volume || action != ControlAction.Volume)) return;
         pendingCommand = new(controlState, action, value);
         calibrating?.Cancel();
         DispatchCommand();
+#endif
     }
 
     private async void DispatchCommand()
     {
         if (busy || pendingCommand is not { } cmd || lifetime.IsCancellationRequested) return;
+        if (!ControlsVisible || controlState!.RoomId != cmd.Target.RoomId)
+        {
+            pendingCommand = null;
+            return;
+        }
         if (cmd.Action == ControlAction.Volume)
         {
             long remaining = lastVolumeWrite + 100 - Environment.TickCount64;
@@ -218,6 +261,7 @@ public sealed partial class MainWindow
         button.IsEnabled = enabled;
         AutomationProperties.SetName(button, name);
         string hint = enabled ? name : controlState?.Grouped == true ? Ui.GroupLocked : Ui.Unsupported;
+        AutomationProperties.SetHelpText(button, hint);
         if (!Equals(ToolTipService.GetToolTip(button), hint)) ToolTipService.SetToolTip(button, hint);
     }
 
@@ -226,6 +270,8 @@ public sealed partial class MainWindow
         if (controlState?.Can(ControlAction.Seek) != true || seekTarget != null &&
             (seekTarget.Uri != controlState.Uri || seekTarget.RoomId != controlState.RoomId)) ClearSeek();
         ControlBar.Visibility = ShowWhen(ControlsVisible);
+        SeekArea.Height = ControlsVisible ? 18 : 3;
+        SeekArea.IsHitTestVisible = ControlsVisible && controlState!.Can(ControlAction.Seek);
         if (!ControlsVisible || controlState is not { } state)
         {
             ShowVolume(false);

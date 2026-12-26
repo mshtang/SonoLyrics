@@ -100,6 +100,11 @@
       <MenuFlyoutItem x:Name="SearchItem" Text="{x:Bind Ui.FindLyrics}" Click="OpenSearch"/>
       <MenuFlyoutSeparator x:Name="ActionSeparator"/>
       <MenuFlyoutItem Text="{x:Bind Ui.Appearance}" Click="OpenAppearance"/>
+      <MenuFlyoutSubItem Text="{x:Bind Ui.PlaybackControls}">
+       <ToggleMenuFlyoutItem x:Name="AllowControlItem" Text="{x:Bind Ui.AllowControls}" Click="ChangeControls"/>
+       <ToggleMenuFlyoutItem x:Name="LineSeekItem" Text="{x:Bind Ui.LineSeek}" Click="ChangeControls"/>
+       <ToggleMenuFlyoutItem x:Name="MediaKeysItem" Text="{x:Bind Ui.MediaKeys}" Click="ChangeControls"/>
+      </MenuFlyoutSubItem>
       <MenuFlyoutItem Text="{x:Bind Ui.Sources}" Click="OpenSources"/>
       <MenuFlyoutSubItem x:Name="LanguageMenu" Text="{x:Bind Ui.Language}">
        <MenuFlyoutItem Text="{x:Bind Ui.SystemDefault}" Tag="system" Click="ChangeLanguage"/>

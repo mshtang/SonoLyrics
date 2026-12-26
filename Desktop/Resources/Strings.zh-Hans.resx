@@ -394,4 +394,8 @@
   <data name="RepeatAll" xml:space="preserve"><value>列表循环</value></data>
   <data name="RepeatOne" xml:space="preserve"><value>单曲循环</value></data>
   <data name="PlayModes" xml:space="preserve"><value>播放模式</value></data>
+  <data name="PlaybackControls" xml:space="preserve"><value>播放控制</value></data>
+  <data name="AllowControls" xml:space="preserve"><value>允许控制 Sonos</value></data>
+  <data name="LineSeek" xml:space="preserve"><value>双击歌词跳转</value></data>
+  <data name="MediaKeys" xml:space="preserve"><value>播放快捷键</value></data>
 </root>
