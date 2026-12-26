@@ -389,4 +389,9 @@
   <data name="GroupLocked" xml:space="preserve"><value>Grouped · Room volume only</value></data>
   <data name="ControlFailed" xml:space="preserve"><value>Control failed. Refreshing…</value></data>
   <data name="Unsupported" xml:space="preserve"><value>Unavailable for this source</value></data>
+  <data name="Shuffle" xml:space="preserve"><value>Shuffle</value></data>
+  <data name="RepeatOff" xml:space="preserve"><value>Repeat off</value></data>
+  <data name="RepeatAll" xml:space="preserve"><value>Repeat all</value></data>
+  <data name="RepeatOne" xml:space="preserve"><value>Repeat one</value></data>
+  <data name="PlayModes" xml:space="preserve"><value>Playback modes</value></data>
 </root>

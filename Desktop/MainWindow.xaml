@@ -192,6 +192,21 @@
    <TextBlock Grid.Row="1" Grid.Column="1" x:Name="State" FontSize="12" Foreground="#B6DBD6" Margin="8,0" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
    <TextBlock Grid.Row="1" Grid.Column="2" x:Name="Duration" FontSize="12" Opacity=".8" HorizontalAlignment="Right"/>
    <Grid x:Name="ControlBar" Grid.Row="2" Grid.ColumnSpan="3" Visibility="Collapsed">
+    <Button x:Name="ShuffleButton" HorizontalAlignment="Left" Style="{StaticResource Tool}" Click="ShuffleClick">
+     <FontIcon Glyph="&#xE8B1;" FontSize="16"/>
+    </Button>
+    <Button x:Name="RepeatButton" HorizontalAlignment="Right" Margin="0,0,44,0" Style="{StaticResource Tool}" Click="RepeatClick">
+     <FontIcon x:Name="RepeatIcon" Glyph="&#xE8EE;" FontSize="16"/>
+    </Button>
+    <Button x:Name="MoreModes" HorizontalAlignment="Left" Style="{StaticResource Tool}" Visibility="Collapsed" AutomationProperties.Name="{x:Bind Ui.PlayModes}">
+     <FontIcon Glyph="&#xE712;" FontSize="16"/>
+     <Button.Flyout>
+      <MenuFlyout Placement="Top">
+       <ToggleMenuFlyoutItem x:Name="ShuffleItem" Text="{x:Bind Ui.Shuffle}" Click="ShuffleClick"/>
+       <MenuFlyoutItem x:Name="RepeatItem" Click="RepeatClick"/>
+      </MenuFlyout>
+     </Button.Flyout>
+    </Button>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
      <Button x:Name="PrevButton" Style="{StaticResource Tool}" Click="TransportClick"><FontIcon Glyph="&#xE892;" FontSize="18"/></Button>
      <Button x:Name="PlayButton" Width="42" Height="42" CornerRadius="21" Padding="0" Background="#F8FFFFFF" Foreground="#201D29" Click="TransportClick">

@@ -17,6 +17,22 @@ public class ControlTests
     }
 
     [Fact]
+    public void ShuffleAndRepeatAreIndependent()
+    {
+        var current = State;
+        foreach (var expected in new[] { "SHUFFLE_NOREPEAT", "SHUFFLE", "SHUFFLE_REPEAT_ONE" })
+        {
+            var shuffled = current with { Mode = current.ChangeMode(ControlAction.Shuffle) };
+            Assert.Equal(expected, shuffled.Mode);
+            Assert.Equal(current.Mode, shuffled.ChangeMode(ControlAction.Shuffle));
+            Assert.Equal(current.Loop, shuffled.Loop);
+            current = current with { Mode = current.ChangeMode(ControlAction.Repeat) };
+            Assert.Equal(current.ChangeMode(ControlAction.Shuffle), shuffled.ChangeMode(ControlAction.Repeat));
+        }
+        Assert.Equal("NORMAL", current.Mode);
+    }
+
+    [Fact]
     public void OnlyAdvertisedActionsAreEnabled()
     {
         Assert.True(State.Can(ControlAction.Pause));

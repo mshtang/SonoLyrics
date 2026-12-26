@@ -389,4 +389,9 @@
   <data name="GroupLocked" xml:space="preserve"><value>已分组 · 仅可调节本房间音量</value></data>
   <data name="ControlFailed" xml:space="preserve"><value>操作失败，正在刷新…</value></data>
   <data name="Unsupported" xml:space="preserve"><value>当前播放源不支持</value></data>
+  <data name="Shuffle" xml:space="preserve"><value>随机播放</value></data>
+  <data name="RepeatOff" xml:space="preserve"><value>关闭循环</value></data>
+  <data name="RepeatAll" xml:space="preserve"><value>列表循环</value></data>
+  <data name="RepeatOne" xml:space="preserve"><value>单曲循环</value></data>
+  <data name="PlayModes" xml:space="preserve"><value>播放模式</value></data>
 </root>

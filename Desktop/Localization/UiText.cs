@@ -4,6 +4,11 @@ namespace SonoLyrics;
 internal sealed partial class LocalizationService
 {
     public string NativeName => Get(nameof(NativeName));
+    public string Shuffle => Get(nameof(Shuffle));
+    public string RepeatOff => Get(nameof(RepeatOff));
+    public string RepeatAll => Get(nameof(RepeatAll));
+    public string RepeatOne => Get(nameof(RepeatOne));
+    public string PlayModes => Get(nameof(PlayModes));
     public string Play => Get(nameof(Play));
     public string Pause => Get(nameof(Pause));
     public string NextTrack => Get(nameof(NextTrack));

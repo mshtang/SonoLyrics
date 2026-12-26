@@ -22,6 +22,7 @@ public sealed partial class MainWindow
     private void InitializeControls()
     {
         sonos.ReadControls = true;
+        InitializeMediaKeys();
         levelTimer.Tick += (_, _) => { levelTimer.Stop(); DispatchCommand(); };
         volumeHover.Tick += (_, _) =>
         {
@@ -183,6 +184,7 @@ public sealed partial class MainWindow
             return;
         }
         bool playing = snapshot?.State == Transport.Playing;
+        RenderPlayModes(state);
         PlayIcon.Glyph = playing ? "\uE769" : "\uE768";
         Describe(PlayButton, playing ? Ui.Pause : Ui.Play, state.Can(playing ? ControlAction.Pause : ControlAction.Play));
         Describe(PrevButton, Ui.PrevTrack, state.Can(ControlAction.Previous));
