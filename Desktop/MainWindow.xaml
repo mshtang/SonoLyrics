@@ -38,7 +38,7 @@
   <Grid x:Name="Toolbar" Grid.Row="1" Margin="14,6,14,0" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
    <Grid.Resources>
     <Style TargetType="FontIcon">
-     <Setter Property="FontSize" Value="14"/>
+     <Setter Property="FontSize" Value="16"/>
     </Style>
    </Grid.Resources>
    <Grid.OpacityTransition><ScalarTransition Duration="0:0:0.25"/></Grid.OpacityTransition>
@@ -196,18 +196,18 @@
    <Grid x:Name="ControlBar" Grid.Row="2" Grid.ColumnSpan="3" Visibility="Collapsed">
     <Button x:Name="ModesButton" HorizontalAlignment="Left" Style="{StaticResource Tool}" Width="36" Height="36" Padding="0">
      <Grid Width="18" Height="18">
-      <FontIcon x:Name="ModesShuffleGlyph" Glyph="&#xE8B1;" FontSize="17" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      <FontIcon x:Name="ModesShuffleGlyph" Glyph="&#xE8B1;" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
       <Canvas Width="18" Height="18" IsHitTestVisible="False">
-       <Rectangle x:Name="ModesRepeatRect" Canvas.Left="4.9" Canvas.Top="6.1" Width="8.2" Height="5.8" RadiusX="1.8" RadiusY="1.8"
-                  StrokeThickness="1.2" Visibility="Collapsed"/>
-       <Ellipse x:Name="ModesOneDot" Width="4.4" Height="4.4" Canvas.Left="2.6" Canvas.Top="4.2" Visibility="Collapsed"/>
+       <Rectangle x:Name="ModesRepeatRect" Canvas.Left="6.50" Canvas.Top="6.30" Width="5.0" Height="5.0" RadiusX="1.0" RadiusY="1.0"
+                  Stroke="#FFCF70" StrokeThickness="1" Visibility="Collapsed"/>
+       <Ellipse x:Name="ModesOneDot" Width="4.0" Height="4.0" Canvas.Left="3.05" Canvas.Top="4.50" Fill="#FF8FA3" Visibility="Collapsed"/>
       </Canvas>
      </Grid>
      <Button.Flyout>
       <Flyout x:Name="ModesFlyout" Placement="TopEdgeAlignedLeft" ShouldConstrainToRootBounds="True"
               Opening="OpenModesFlyout" Closed="CloseModesFlyout">
        <Border x:Name="ModesFlyoutPanel" RequestedTheme="Dark" Background="{StaticResource ToolbarMenuBackground}"
-               BorderBrush="#28FFFFFF" BorderThickness="1" CornerRadius="10" Padding="10"
+               CornerRadius="8" Padding="10"
                PointerWheelChanged="ModesWheelChanged">
         <StackPanel Spacing="10">
          <StackPanel.Resources>
@@ -275,7 +275,7 @@
     </StackPanel>
     <Button x:Name="SearchSongButton" HorizontalAlignment="Right" Style="{StaticResource Tool}" Width="36" Height="36" Padding="0" Click="SearchSongClick"
             ToolTipService.ToolTip="{x:Bind Ui.FindSong}" AutomationProperties.Name="{x:Bind Ui.FindSong}">
-     <FontIcon Glyph="&#xE721;" FontSize="17"/>
+     <FontIcon Glyph="&#xE721;" FontSize="16"/>
     </Button>
    </Grid>
   </Grid>
@@ -376,7 +376,7 @@
           Margin="12" Width="36" Height="36" Padding="0" CornerRadius="8"
           Opacity="0" IsHitTestVisible="False" Click="ExitFocusClick">
    <Button.OpacityTransition><ScalarTransition Duration="0:0:0.15"/></Button.OpacityTransition>
-   <FontIcon Glyph="&#xE73F;" FontSize="15"/>
+   <FontIcon Glyph="&#xE73F;" FontSize="16"/>
   </Button>
   <Grid Grid.Row="2" Grid.RowSpan="3" x:Name="Picker" Visibility="Collapsed" Background="#F9121F29" Margin="10" CornerRadius="16"
         Padding="16,16" RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="8">

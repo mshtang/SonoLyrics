@@ -35,7 +35,7 @@ public sealed partial class MainWindow
                     new Setter(Control.BackgroundProperty, modeTileTransparent),
                     new Setter(Control.PaddingProperty, new Thickness(0)),
                     new Setter(Control.BorderThicknessProperty, new Thickness(0)),
-                    new Setter(Control.CornerRadiusProperty, new CornerRadius(10))
+                    new Setter(Control.CornerRadiusProperty, new CornerRadius(8))
                 }
             };
         }
@@ -69,11 +69,9 @@ public sealed partial class MainWindow
         bool shuffleOn = supported && state.Shuffled;
         int loop = supported ? state.Loop : 0;
 
-        // Native WinUI shuffle glyph decorated with a small rounded rectangle (Repeat All) or bold shoulder dot (Repeat One).
+        // Native WinUI shuffle glyph decorated with an amber center rectangle (Repeat All) or coral dot (Repeat One).
         ModesShuffleGlyph.Foreground = shuffleOn ? active : mutedModeBrush;
-        ModesRepeatRect.Stroke = active;
         ModesRepeatRect.Visibility = ShowWhen(loop == 1);
-        ModesOneDot.Fill = active;
         ModesOneDot.Visibility = ShowWhen(loop == 2);
 
         StyleModeTile(RepeatOffButton, supported, loop == 0);

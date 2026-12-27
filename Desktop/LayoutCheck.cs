@@ -610,7 +610,7 @@ public sealed partial class MainWindow
                 .Where(button => button.Visibility == Visibility.Visible)
                 .Any(button => button.CornerRadius != new CornerRadius(8) || Math.Abs(button.ActualHeight - 36) > 1 ||
                     button.FontSize != 14 || button.Padding != new Thickness(10, 0, 10, 0) ||
-                    button.Content is Microsoft.UI.Xaml.Controls.FontIcon icon && icon.FontSize != 14))
+                    button.Content is Microsoft.UI.Xaml.Controls.FontIcon icon && icon.FontSize != 16))
             throw new InvalidOperationException("Unexpected root tooltip or toolbar style");
 
         await CheckMenu(Rooms);
