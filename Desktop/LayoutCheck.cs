@@ -69,6 +69,20 @@ public sealed partial class MainWindow
         if (Math.Abs(Scroll.VerticalOffset - targetOffset) > 2)
             throw new InvalidOperationException("Animated scroll missed the current line");
         await Capture("synced");
+        SearchSongClick(this, new());
+        Keywords.Text = "海边";
+        PresentSongs(Enumerable.Range(1, 20).Select(i =>
+            new CatalogSong(i, $"海边的信 {i}", "示例歌手", "海岸音乐会", 192000)).ToArray());
+        var firstActions = (Microsoft.UI.Xaml.Controls.Grid)((Microsoft.UI.Xaml.Controls.Grid)Options.Children[0]).Children[1];
+        ShowActions(firstActions);
+        await Capture("song-search");
+        if (Options.Children.Count != 20 || firstActions.Children.Count != 3 ||
+            firstActions.ActualWidth <= 0 || firstActions.ActualHeight < 40 ||
+            ForgetButton.Visibility != Visibility.Collapsed || SongCountry.ActualWidth <= 0)
+            throw new InvalidOperationException("Song search actions");
+        ClosePicker();
+        if (ForgetButton.Visibility != Visibility.Visible || Options.Children.Count != 0)
+            throw new InvalidOperationException("Song picker cleanup");
         ShowSeekPreview(SeekArea.ActualWidth / 2, 192000);
         await Capture("seek-preview");
         if (SeekTime.Text != "1:36" || progressValue != 35 || SeekBubble.ActualHeight <= SeekArea.Height)

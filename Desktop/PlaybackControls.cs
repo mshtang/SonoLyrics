@@ -164,6 +164,8 @@ public sealed partial class MainWindow
 
     private void ResetControls()
     {
+        if (songTarget != null) ClosePicker();
+        pendingSong = null;
         draggingLevel = false;
         failedUntil = 0;
         ClearSeek();
@@ -173,11 +175,6 @@ public sealed partial class MainWindow
         writing?.Cancel();
         levelTimer.Stop();
         ModesFlyout.Hide();
-    }
-
-    private void SearchSongClick(object sender, RoutedEventArgs e)
-    {
-        // Placeholder for the upcoming song search dialog.
     }
 
     private void MuteClick(object sender, RoutedEventArgs e) =>
@@ -223,7 +220,14 @@ public sealed partial class MainWindow
 
     private async void DispatchCommand()
     {
-        if (busy || pendingCommand is not { } cmd || lifetime.IsCancellationRequested) return;
+        if (busy || lifetime.IsCancellationRequested) return;
+        if (pendingSong is { } song)
+        {
+            pendingSong = null;
+            await QueueSong(song);
+            return;
+        }
+        if (pendingCommand is not { } cmd) return;
         if (!ControlsVisible || controlState!.RoomId != cmd.Target.RoomId)
         {
             pendingCommand = null;
@@ -261,7 +265,7 @@ public sealed partial class MainWindow
             nextPoll = 0;
             if (!lifetime.IsCancellationRequested)
             {
-                if (pendingCommand != null) DispatchCommand();
+                if (pendingCommand != null || pendingSong != null) DispatchCommand();
                 else await Poll();
             }
         }

@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Tests" />
     <ProjectReference Include="..\Core\Core.csproj" />
     <ProjectReference Include="..\vendor\openphonos\src\Sonos\Sonos.csproj" />
   </ItemGroup>

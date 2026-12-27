@@ -387,10 +387,12 @@
    <Grid Grid.Row="1" x:Name="SearchBar" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
     <TextBox x:Name="Keywords" PlaceholderText="{x:Bind Ui.Keywords}" MaxLength="200" KeyDown="SearchKey"
              AutomationProperties.Name="{x:Bind Ui.Query}"/>
-    <Button Grid.Column="1" Content="{x:Bind Ui.Search}" Click="SubmitSearch"/>
-    <Button Grid.Column="2" Content="{x:Bind Ui.Forget}" Click="ForgetMatch" ToolTipService.ToolTip="{x:Bind Ui.ForgetTip}"/>
+    <Button x:Name="SearchSubmit" Grid.Column="1" Content="{x:Bind Ui.Search}" Click="SubmitSearch"/>
+    <ComboBox Grid.Column="2" x:Name="SongCountry" Visibility="Collapsed" MinWidth="76"
+              AutomationProperties.Name="{x:Bind Ui.Storefront}"/>
+    <Button Grid.Column="2" x:Name="ForgetButton" Content="{x:Bind Ui.Forget}" Click="ForgetMatch" ToolTipService.ToolTip="{x:Bind Ui.ForgetTip}"/>
    </Grid>
-   <Border Grid.Row="2" BorderBrush="#33FFFFFF" BorderThickness="0,0,0,1" Padding="0,6,0,9">
+   <Border x:Name="PickerHeader" Grid.Row="2" BorderBrush="#33FFFFFF" BorderThickness="0,0,0,1" Padding="0,6,0,9">
     <StackPanel BorderBrush="#8EF4D5" BorderThickness="3,0,0,0" Padding="10,0,13,0" Spacing="2">
      <TextBlock Text="{x:Bind Ui.NowPlaying}" Foreground="#8EF4D5" FontSize="12"/>
      <Border x:Name="PickerTrack"/>
