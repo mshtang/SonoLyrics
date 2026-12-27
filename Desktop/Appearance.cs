@@ -313,11 +313,10 @@ public sealed partial class MainWindow
             bool touch = Environment.TickCount64 < touchUntil;
             bool left = ControlsVisible && (touch ? touchLeft : stripLeft);
             reveal = !left && (touch ? !touchLeft || !ControlsVisible : hovering);
-            StripPrev.Visibility = StripNext.Visibility = ShowWhen(Root.ActualWidth >= 350 && Root.ActualHeight > 48);
             StripTransport.IsHitTestVisible = StripPrev.IsTabStop = StripPlay.IsTabStop = StripNext.IsTabStop = left;
             StripTransport.Opacity = left ? 1 : 0;
         }
-        StripSettings.IsTabStop = RestoreButton.IsTabStop = QuitButton.IsTabStop = minimal && reveal;
+        StripSearchAction.IsTabStop = StripSettings.IsTabStop = RestoreButton.IsTabStop = QuitButton.IsTabStop = minimal && reveal;
         StripActions.IsHitTestVisible = minimal && reveal;
         StripActions.Opacity = minimal && reveal ? 1 : 0;
         ExitFocus.Visibility = ShowWhen(immersive);

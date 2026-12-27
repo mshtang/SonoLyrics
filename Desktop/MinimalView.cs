@@ -357,10 +357,12 @@ public sealed partial class MainWindow
         double height = Root.ActualHeight;
         bool single = height <= 60;
         bool showCover = !single && Cover.Source != null;
-        bool searchOnly = single && displayed?.Status == Status.Missing;
+        bool missing = displayed?.Status == Status.Missing;
+        StripSearchAction.Visibility = ShowWhen(single && missing);
+        StripSearch.Visibility = ShowWhen(!single && missing);
         double inset = StripSleeve.Margin.Left;
         double coverSize = height - 2 * inset;
-        double left = showCover ? inset + coverSize + 14 : searchOnly ? 48 : 18;
+        double left = showCover ? inset + coverSize + 14 : 18;
         double width = Root.ActualWidth - left - 18;
         if (width <= 0) return;
         string next = !single && lines != null && position != null && index + 1 < lines.Length
@@ -401,16 +403,8 @@ public sealed partial class MainWindow
             MiniLine.TextHighlighters.Clear();
             MiniLine.Text = text;
         }
-        StripHint.Visibility = ShowWhen(searchOnly || hint.Length > 0);
-        StripHint.HorizontalAlignment = searchOnly ? HorizontalAlignment.Left : HorizontalAlignment.Center;
-        StripStatus.Visibility = SearchLabel.Visibility = ShowWhen(!single);
-        StripSearch.Visibility = ShowWhen(displayed?.Status == Status.Missing);
-        if (searchOnly)
-        {
-            StripHint.Margin = new(12, 0, 0, 0);
-            StripHint.Height = height;
-        }
-        else if (hint.Length > 0)
+        StripHint.Visibility = ShowWhen(hint.Length > 0);
+        if (hint.Length > 0)
         {
             StripStatus.Text = hint;
             StripStatus.FontSize = SearchLabel.FontSize = Math.Clamp(Math.Round(height * .2), 13, 20);

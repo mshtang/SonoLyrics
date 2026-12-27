@@ -294,6 +294,10 @@
                HorizontalAlignment="Right" VerticalAlignment="Top" Opacity="0" IsHitTestVisible="False">
     <StackPanel.OpacityTransition><ScalarTransition Duration="0:0:0.15"/></StackPanel.OpacityTransition>
 
+    <Button x:Name="StripSearchAction" Style="{StaticResource StripButton}" Click="SearchFromStrip" Visibility="Collapsed"
+            ToolTipService.ToolTip="{x:Bind Ui.FindLyrics}" AutomationProperties.Name="{x:Bind Ui.FindLyrics}">
+     <FontIcon Glyph="&#xE721;" FontSize="14"/>
+    </Button>
     <Button x:Name="StripSettings" Style="{StaticResource StripButton}" Click="ShowStripSettings" ToolTipService.ToolTip="{x:Bind Ui.StripSettings}" AutomationProperties.Name="{x:Bind Ui.StripSettings}">
      <FontIcon Glyph="&#xE9E9;" FontSize="14"/>
     </Button>

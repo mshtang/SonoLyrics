@@ -170,18 +170,46 @@ public sealed partial class MainWindow
         if (StripHint.Visibility == Visibility.Visible) throw new InvalidOperationException("Instrumental search prompt");
         ShowLyrics(new(Status.Unavailable));
         RenderStrip(null);
-        if (StripSearch.Visibility == Visibility.Visible) throw new InvalidOperationException("Outage search prompt");
+        if (StripSearch.Visibility == Visibility.Visible || StripSearchAction.Visibility == Visibility.Visible) throw new InvalidOperationException("Outage search prompt");
         ShowLyrics(new(Status.Missing));
         RenderStrip(null);
-        if (StripHint.Visibility != Visibility.Visible || StripSearch.Visibility != Visibility.Visible ||
-            SearchLabel.Visibility != Visibility.Collapsed || StripStatus.Visibility != Visibility.Collapsed)
-            throw new InvalidOperationException("Compact strip should show the search icon alone");
+        string title = Song.Text, artist = Artist.Text;
+        Artist.Text = "Jay Chou";
+        foreach (var (stripWidth, height) in new[] { (660, 40), (360, 40), (360, 60) })
+        {
+            Song.Text = height == 60 ? string.Join(" · ", Enumerable.Repeat(title, 8)) : "Hair Like Snow";
+            AppWindow.Resize(new(Pixels(stripWidth), Pixels(height)));
+            await Task.Delay(350);
+            RenderStrip(null);
+            Root.UpdateLayout();
+            SetHover(false);
+            await Capture($"minimal-missing-{stripWidth}-{height}");
+            if (StripHint.Visibility != Visibility.Collapsed || StripSearchAction.Visibility != Visibility.Visible ||
+                StripActions.IsHitTestVisible || StripSearchAction.IsTabStop ||
+                Math.Abs(MiniClip.Rect.Width - (Root.ActualWidth - 36)) > 1)
+                throw new InvalidOperationException("Compact search reserved space or stayed interactive");
+            var origin = MiniCurrent.TransformToVisual(Root).TransformPoint(default);
+            SetHover(false, true);
+            Root.UpdateLayout();
+            if (!StripTransport.IsHitTestVisible || StripPrev.ActualWidth <= 0 || StripNext.ActualWidth <= 0)
+                throw new InvalidOperationException($"Unexpected compact transport at height {height}");
+            SetHover(true);
+            await Capture($"minimal-actions-{stripWidth}-{height}");
+            if (!StripActions.IsHitTestVisible || !StripSearchAction.IsTabStop ||
+                StripSearchAction.ActualWidth != StripSettings.ActualWidth ||
+                StripSearchAction.TransformToVisual(StripActions).TransformPoint(default).X != 0 ||
+                origin != MiniCurrent.TransformToVisual(Root).TransformPoint(default))
+                throw new InvalidOperationException("Compact search must lead the overlay without moving text");
+            SetHover(false);
+        }
+        Song.Text = title;
+        Artist.Text = artist;
         AppWindow.Resize(new(AppWindow.Size.Width, Pixels(80)));
         await Task.Delay(350);
         RenderStrip(null);
         await Capture("minimal-missing");
         if (StripHint.Visibility != Visibility.Visible || StripSearch.Visibility != Visibility.Visible ||
-            StripStatus.Text != Ui.NotFound) throw new InvalidOperationException("Missing search prompt");
+            StripSearchAction.Visibility != Visibility.Collapsed || StripStatus.Text != Ui.NotFound) throw new InvalidOperationException("Missing search prompt");
         SearchFromStrip(this, new());
         await Task.Delay(350);
         if (minimal || manualRevision == null || Keywords.Text != song.Title || Backdrop.Visibility != Visibility.Visible)
