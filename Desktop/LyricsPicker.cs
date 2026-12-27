@@ -79,8 +79,10 @@ public sealed partial class MainWindow
         sourceLabels.Clear();
         manualRevision = null;
         choice = null;
+        bool wasOpen = Picker.Visibility == Visibility.Visible;
         Picker.Visibility = Visibility.Collapsed;
         Options.Children.Clear();
+        if (wasOpen) UpdateChrome();
     }
 
     private void PickerActionClick(object sender, RoutedEventArgs args)
@@ -103,6 +105,7 @@ public sealed partial class MainWindow
         Keywords.SelectAll();
         SetHint(ui => ui.SearchHint);
         Options.Children.Clear();
+        UpdateChrome();
     }
 
     private async void ForgetMatch(object sender, RoutedEventArgs args)

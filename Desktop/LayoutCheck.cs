@@ -38,7 +38,7 @@ public sealed partial class MainWindow
         Time.Text = "1:08";
         Duration.Text = "3:12";
         style = new(Translate: true);
-        Progress.Value = 35;
+        SetProgress(35);
         snapshot = new(new("1","示例房间","1"), null, Transport.Playing, 68000, 0);
         controlState = new("1", new("1", ["1"]), "Pause,Next,Previous,X_DLNA_SeekTime", "NORMAL", 32, false, 192000, "demo");
         RenderControls();
@@ -47,7 +47,7 @@ public sealed partial class MainWindow
         controlState = controlState with { Group = new("2", ["1", "2"]) };
         RenderControls();
         if (!PlayButton.IsEnabled || !NextButton.IsEnabled || !SeekArea.IsHitTestVisible ||
-            !VolumeButton.IsEnabled || State.Text == Ui.GroupScope) throw new InvalidOperationException("Grouped controls");
+            !ModesButton.IsEnabled || State.Text == Ui.GroupScope) throw new InvalidOperationException("Grouped controls");
         controlState = controlState with { Group = new("1", ["1"]) };
         RenderControls();
         await DecodeCover(await SampleCover(960), default);
@@ -71,21 +71,42 @@ public sealed partial class MainWindow
         await Capture("synced");
         ShowSeekPreview(SeekArea.ActualWidth / 2, 192000);
         await Capture("seek-preview");
-        if (SeekTime.Text != "1:36" || Progress.Value != 35 || SeekBubble.ActualHeight <= SeekArea.Height)
+        if (SeekTime.Text != "1:36" || progressValue != 35 || SeekBubble.ActualHeight <= SeekArea.Height)
             throw new InvalidOperationException("Seek hover preview");
         ClearSeek();
         controlState = controlState with { Mode = "SHUFFLE_REPEAT_ONE", Actions = "Pause,Previous,X_DLNA_SeekTime" };
         RenderControls();
-        ShowRepeat(true);
-        await Capture("repeat");
-        if (RepeatOne.IsChecked != true || RepeatOff.IsChecked == true || RepeatAll.IsChecked == true || NextButton.IsEnabled)
-            throw new InvalidOperationException("Repeat selection or disabled next button");
-        ShowRepeat(false);
+        if (ModesRepeatRect.Visibility != Visibility.Collapsed || ModesOneDot.Visibility != Visibility.Visible || NextButton.IsEnabled)
+            throw new InvalidOperationException("Repeat-one combined icon or disabled next button");
+        ModesFlyout.ShowAt(ModesButton);
+        await Task.Delay(500);
+        var flyoutPopup = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot)
+            .Select(p => p.Child).OfType<Microsoft.UI.Xaml.Controls.FlyoutPresenter>().SingleOrDefault()
+            ?? throw new InvalidOperationException("Modes flyout did not open");
+        if (flyoutPopup.ActualWidth <= 0 || flyoutPopup.ActualHeight <= 0)
+            throw new InvalidOperationException($"Modes flyout has empty size: {flyoutPopup.ActualWidth}x{flyoutPopup.ActualHeight}");
+        await Capture("modes-flyout", ModesFlyoutPanel);
+        ModesFlyout.Hide();
+        await Task.Delay(200);
+        await Capture("modes-repeat-one");
+        controlState = controlState with { Mode = "SHUFFLE_NOREPEAT", Actions = "Pause,Next,Previous,X_DLNA_SeekTime" };
+        RenderControls();
+        if (ModesRepeatRect.Visibility != Visibility.Collapsed || ModesOneDot.Visibility != Visibility.Collapsed)
+            throw new InvalidOperationException("Shuffle-only state should have no repeat decoration");
+        await Capture("modes-shuffle-only");
+        controlState = controlState with { Mode = "REPEAT_ALL", Actions = "Pause,Next,Previous,X_DLNA_SeekTime" };
+        RenderControls();
+        if (ModesRepeatRect.Visibility != Visibility.Visible || ModesOneDot.Visibility != Visibility.Collapsed)
+            throw new InvalidOperationException("Repeat-all combined icon");
+        await Capture("modes-repeat-all");
+        controlState = controlState with { Mode = "REPEAT_ONE", Actions = "Pause,Next,Previous,X_DLNA_SeekTime" };
+        RenderControls();
+        await Capture("modes-repeat-one-off");
+        controlState = controlState with { Mode = "SHUFFLE_REPEAT_ALL", Actions = "Pause,Next,Previous,X_DLNA_SeekTime" };
+        RenderControls();
+        await Capture("modes-repeat-all-on");
         controlState = controlState with { Mode = "NORMAL", Actions = "Pause,Next,Previous,X_DLNA_SeekTime" };
         RenderControls();
-        ShowVolume(true);
-        await Capture("volume");
-        ShowVolume(false);
         await CheckInterlude();
         await CheckToolbar();
         var initialSize = AppWindow.Size;
@@ -123,6 +144,27 @@ public sealed partial class MainWindow
             throw new InvalidOperationException("Touch reveal interrupted playback or timing");
         var lyricPosition = rows[highlighted].Group.TransformToVisual(Root).TransformPoint(default);
         await Capture("immersive-controls");
+        Browse();
+        touchUntil = Environment.TickCount64;
+        revealControlsUntil = 0;
+        overControls = overFind = false;
+        UpdateChrome();
+        Root.UpdateLayout();
+        if (!Footer.IsHitTestVisible || !Find.IsHitTestVisible || Follow.Margin.Bottom <= Footer.ActualHeight + 12)
+            throw new InvalidOperationException("Follow pill must keep control bar and Find button visible above bar");
+        await Capture("immersive-follow");
+        ResumeFollow(this, new());
+        touchUntil = Environment.TickCount64 + 5000;
+        UpdateChrome();
+        Root.UpdateLayout();
+        var priorSnapshot = snapshot;
+        snapshot = snapshot! with { Track = new Track("海边的信 (Live)", "示例歌手", "海岸音乐会", 192000) };
+        OpenSearch(this, new());
+        if (Picker.Visibility != Visibility.Visible || Toolbar.Visibility == Visibility.Visible)
+            throw new InvalidOperationException("Lyrics search modal failed or revealed toolbar in immersive mode");
+        await Capture("immersive-search");
+        ClosePicker();
+        snapshot = priorSnapshot;
         touchUntil = Environment.TickCount64;
         UpdateChrome();
         Root.UpdateLayout();
@@ -574,7 +616,7 @@ public sealed partial class MainWindow
         await CheckMenu(Rooms);
         await CheckMenu(ModeButton);
         await CheckMenu(SettingsButton);
-        if (Rooms.ActualWidth < 76 || PinItem.Visibility == Pin.Visibility || SearchItem.Visibility == Find.Visibility)
+        if (Rooms.ActualWidth < 76 || PinItem.Visibility == Pin.Visibility)
             throw new InvalidOperationException("Toolbar actions crowded the room selector");
     }
 
@@ -639,8 +681,11 @@ public sealed partial class MainWindow
     private async Task Capture(string name, Microsoft.UI.Xaml.UIElement? element = null)
     {
         await Task.Delay(400);
+        var target = element ?? Root;
         var bitmap = new RenderTargetBitmap();
-        await bitmap.RenderAsync(element ?? Root);
+        await bitmap.RenderAsync(target);
+        if (bitmap.PixelWidth == 0 || bitmap.PixelHeight == 0)
+            throw new InvalidOperationException($"Capture '{name}' produced empty bitmap ({bitmap.PixelWidth}x{bitmap.PixelHeight}) for {target.GetType().Name} ({target.ActualSize.X}x{target.ActualSize.Y})");
         var pixels = await bitmap.GetPixelsAsync();
         if (name == "minimal" && acrylic != null && Math.Abs(pixels.ToArray()[3] - 89) > 2)
             throw new InvalidOperationException("Album wash should be 65% transparent");

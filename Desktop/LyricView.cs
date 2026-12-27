@@ -207,6 +207,7 @@ public sealed partial class MainWindow
         syllable = -1;
         Follow.Visibility = Visibility.Visible;
         Restyle();
+        LayoutControls();
     }
 
     private void ResumeFollow(object sender, RoutedEventArgs args)
@@ -215,6 +216,7 @@ public sealed partial class MainWindow
         Follow.Visibility = Visibility.Collapsed;
         ScheduleCue();
         Restyle();
+        LayoutControls();
         Center(true);
     }
 
@@ -223,7 +225,9 @@ public sealed partial class MainWindow
         cueTimer.Stop();
         motion.Stop();
         browsing = false;
+        bool wasFollowing = Follow.Visibility == Visibility.Visible;
         Follow.Visibility = Visibility.Collapsed;
+        if (wasFollowing) LayoutControls();
         UpdateInterlude(null);
         stripLayout = null;
         displayed = value;

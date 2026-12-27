@@ -28,6 +28,20 @@ public sealed partial class MainWindow
         ShowSeekPreview(e.GetCurrentPoint(SeekArea).Position.X, controlState.DurationMs!.Value);
     }
 
+    private double progressValue;
+
+    private void SetProgress(double percent)
+    {
+        progressValue = Math.Clamp(percent, 0, 100);
+        UpdateProgressFill();
+    }
+
+    private void UpdateProgressFill()
+    {
+        double width = SeekArea.ActualWidth;
+        ProgressFill.Width = width > 0 ? width * (progressValue / 100d) : 0;
+    }
+
     private void ShowSeekPreview(double pointerX, int duration)
     {
         double width = SeekArea.ActualWidth;
@@ -45,8 +59,9 @@ public sealed partial class MainWindow
         };
         SeekDot.RenderTransform = new TranslateTransform { X = x - 5 };
         SeekDot.Visibility = Visibility.Visible;
-        Progress.Height = 5;
-        if (seekTarget != null) Progress.Value = 100 * x / width;
+        ProgressTrack.Height = 5;
+        ProgressTrack.CornerRadius = ProgressFill.CornerRadius = new(2.5);
+        if (seekTarget != null) SetProgress(100 * x / width);
     }
 
     private void FinishSeek(object sender, PointerRoutedEventArgs e)
@@ -72,7 +87,8 @@ public sealed partial class MainWindow
         bool captured = seekTarget != null;
         seekTarget = null;
         SeekBubble.Visibility = SeekDot.Visibility = Visibility.Collapsed;
-        Progress.Height = 3;
+        ProgressTrack.Height = 3;
+        ProgressTrack.CornerRadius = ProgressFill.CornerRadius = new(1.5);
         if (captured) SeekArea.ReleasePointerCaptures();
     }
 }

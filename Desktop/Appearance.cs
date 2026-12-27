@@ -1,5 +1,6 @@
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -262,11 +263,11 @@ public sealed partial class MainWindow
 
     private void ModeChanged()
     {
-        ShowVolume(false);
-        ShowRepeat(false);
+        ModesFlyout.Hide();
         ClearSeek();
         revealControlsUntil = 0;
         overControls = false;
+        overFind = false;
         UpdateBackgroundMotion();
         UpdateKeepAwake();
         stripLayout = null;
@@ -306,7 +307,7 @@ public sealed partial class MainWindow
         if (fullscreen) UpdateFullscreenCursor();
         bool idle = Environment.TickCount64 - lastMove > 3000;
         Toolbar.Opacity = idle && !Rooms.Flyout.IsOpen && !ModeButton.Flyout.IsOpen &&
-            !SettingsButton.Flyout.IsOpen && Picker.Visibility == Visibility.Collapsed ? .52 : 1;
+            !SettingsButton.Flyout.IsOpen && !ModesFlyout.IsOpen && Picker.Visibility == Visibility.Collapsed ? .52 : 1;
         bool reveal = hovering || Environment.TickCount64 < touchUntil;
         if (minimal)
         {
@@ -321,12 +322,14 @@ public sealed partial class MainWindow
         StripActions.Opacity = minimal && reveal ? 1 : 0;
         ExitFocus.Visibility = ShowWhen(immersive);
         ModeLabel.Text = fullscreen ? Ui.Fullscreen : immersive ? Ui.Immersive : minimal ? Ui.Minimal : Ui.Normal;
-        ExitFocus.Content = fullscreen ? Ui.ExitFullscreen : Ui.ExitImmersive;
+        string exitLabel = fullscreen ? Ui.ExitFullscreen : Ui.ExitImmersive;
+        ToolTipService.SetToolTip(ExitFocus, exitLabel);
+        AutomationProperties.SetName(ExitFocus, exitLabel);
         ExitFocus.IsTabStop = ExitFocus.IsHitTestVisible = immersive && reveal;
         ExitFocus.Opacity = reveal ? 1 : 0;
         DragArea.Visibility = ShowWhen(ExtendsContentIntoTitleBar && !fullscreen && !minimal);
         Strip.Visibility = ShowWhen(minimal);
-        Toolbar.Visibility = ShowWhen(!minimal && (!immersive || Picker.Visibility == Visibility.Visible));
+        Toolbar.Visibility = ShowWhen(!minimal && !immersive);
         Header.Visibility = ShowWhen(mode == DisplayMode.Normal && Empty.Visibility == Visibility.Collapsed);
         bool solo = fullscreen && Empty.Visibility == Visibility.Visible;
         ScreenInfo.Visibility = ShowWhen(fullscreen);
@@ -372,7 +375,7 @@ public sealed partial class MainWindow
         bool iconOnly = Root.ActualWidth < 250;
         Toolbar.ColumnSpacing = iconOnly ? 0 : 4;
         Toolbar.Margin = narrow ? new(6, 6, 6, 0) : new(14, 6, 14, 0);
-        Pin.Visibility = Find.Visibility = ShowWhen(!overflow);
+        Pin.Visibility = ShowWhen(!overflow);
         ModeIcon.Visibility = ShowWhen(iconOnly);
         ModeCaption.Visibility = ShowWhen(!iconOnly);
         ModeButton.Margin = narrow ? new(0) : new(6, 0, 6, 0);
@@ -419,22 +422,24 @@ public sealed partial class MainWindow
 
     private void OpenSettingsMenu(object sender, object args)
     {
-        PinItem.Visibility = SearchItem.Visibility = ActionSeparator.Visibility = ShowWhen(Pin.Visibility == Visibility.Collapsed);
+        PinItem.Visibility = ActionSeparator.Visibility = ShowWhen(Pin.Visibility == Visibility.Collapsed);
         PinItem.Text = Pin.IsChecked == true ? Ui.Unpin : Ui.KeepOnTop;
         foreach (MenuFlyoutItem item in LanguageMenu.Items)
             item.Icon = item.Tag as string == Ui.Preference ? new FontIcon { Glyph = "\uE73E" } : null;
-        SearchItem.IsEnabled = Find.IsEnabled;
         StyleToolbarMenu((MenuFlyout)sender);
     }
 
     private void StyleToolbarMenu(MenuFlyout menu)
     {
+        double toolbarBottom = Toolbar.ActualHeight > 0
+            ? Toolbar.TransformToVisual(Root).TransformPoint(default).Y + Toolbar.ActualHeight
+            : 74;
         menu.MenuFlyoutPresenterStyle = new Style(typeof(MenuFlyoutPresenter))
         {
             Setters =
             {
                 new Setter(Control.BackgroundProperty, Root.Resources["ToolbarMenuBackground"]),
-                new Setter(FrameworkElement.MaxHeightProperty, Math.Max(80, Root.ActualHeight - 24))
+                new Setter(FrameworkElement.MaxHeightProperty, Math.Max(80, Root.ActualHeight - toolbarBottom - 12))
             }
         };
     }

@@ -31,6 +31,9 @@
   <data name="FindLyrics" xml:space="preserve">
     <value>Find lyrics</value>
   </data>
+  <data name="FindSong" xml:space="preserve">
+    <value>Search song</value>
+  </data>
   <data name="DisplayMode" xml:space="preserve">
     <value>View mode</value>
   </data>

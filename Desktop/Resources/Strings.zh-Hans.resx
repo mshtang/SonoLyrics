@@ -31,6 +31,9 @@
   <data name="FindLyrics" xml:space="preserve">
     <value>手动搜索歌词</value>
   </data>
+  <data name="FindSong" xml:space="preserve">
+    <value>搜索歌曲</value>
+  </data>
   <data name="DisplayMode" xml:space="preserve">
     <value>显示模式</value>
   </data>

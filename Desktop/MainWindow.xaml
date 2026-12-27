@@ -35,7 +35,7 @@
   <Grid x:Name="DragArea" Height="32" Background="Transparent">
    <TextBlock Text="SonoLyrics" FontSize="12" Margin="20,0" VerticalAlignment="Center" Opacity=".65" FontWeight="SemiBold"/>
   </Grid>
-  <Grid x:Name="Toolbar" Grid.Row="1" Margin="14,6,14,0" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="4">
+  <Grid x:Name="Toolbar" Grid.Row="1" Margin="14,6,14,0" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
    <Grid.Resources>
     <Style TargetType="FontIcon">
      <Setter Property="FontSize" Value="14"/>
@@ -71,9 +71,6 @@
      <FontIcon Glyph="&#xE718;"/>
     </Grid>
    </ToggleButton>
-   <Button x:Name="Find" Grid.Column="3" Style="{StaticResource Tool}" Click="OpenSearch" ToolTipService.ToolTip="{x:Bind Ui.FindLyrics}" AutomationProperties.Name="{x:Bind Ui.FindLyrics}" IsEnabled="False">
-    <FontIcon Glyph="&#xE721;"/>
-   </Button>
    <Button x:Name="ModeButton" Grid.Column="1" Style="{StaticResource Tool}"
      AutomationProperties.Name="{Binding Text, ElementName=ModeLabel}">
     <Grid>
@@ -93,12 +90,11 @@
      </MenuFlyout>
     </Button.Flyout>
    </Button>
-   <Button x:Name="SettingsButton" Grid.Column="4" Style="{StaticResource Tool}" ToolTipService.ToolTip="{x:Bind Ui.Settings}" AutomationProperties.Name="{x:Bind Ui.Settings}">
+   <Button x:Name="SettingsButton" Grid.Column="3" Style="{StaticResource Tool}" ToolTipService.ToolTip="{x:Bind Ui.Settings}" AutomationProperties.Name="{x:Bind Ui.Settings}">
     <FontIcon Glyph="&#xE713;"/>
     <Button.Flyout>
      <MenuFlyout Placement="BottomEdgeAlignedRight" ShouldConstrainToRootBounds="True" Opening="OpenSettingsMenu">
       <MenuFlyoutItem x:Name="PinItem" Text="{x:Bind Ui.KeepOnTop}" Click="ToggleMenuPin"/>
-      <MenuFlyoutItem x:Name="SearchItem" Text="{x:Bind Ui.FindLyrics}" Click="OpenSearch"/>
       <MenuFlyoutSeparator x:Name="ActionSeparator"/>
       <MenuFlyoutItem Text="{x:Bind Ui.Appearance}" Click="OpenAppearance"/>
       <MenuFlyoutSubItem Text="{x:Bind Ui.PlaybackControls}">
@@ -181,7 +177,7 @@
     <Ellipse/>
     <Ellipse/>
    </StackPanel>
-   <Button x:Name="Follow" Content="{x:Bind Ui.Follow}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12" Background="#EE20333B" CornerRadius="18" Visibility="Collapsed" Click="ResumeFollow"/>
+   <Button x:Name="Follow" Content="{x:Bind Ui.Follow}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12" CornerRadius="18" Visibility="Collapsed" Click="ResumeFollow"/>
   </Grid>
   </Grid>
   <Grid x:Name="Footer" Grid.Row="4" Padding="26,8,26,16" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" ColumnDefinitions="*,5*,*">
@@ -189,49 +185,115 @@
    <Grid Grid.ColumnSpan="3" x:Name="SeekArea" Background="Transparent" Height="18"
      PointerEntered="PreviewSeek" PointerPressed="BeginSeek" PointerMoved="PreviewSeek" PointerReleased="FinishSeek"
      PointerCanceled="CancelSeek" PointerCaptureLost="CancelSeek" PointerExited="LeaveSeek">
-    <ProgressBar x:Name="Progress" Foreground="#EAFFFFFF" Background="#30FFFFFF" Height="3"/>
+    <Grid x:Name="ProgressTrack" Height="3" Background="#30FFFFFF" CornerRadius="1.5" VerticalAlignment="Center" IsHitTestVisible="False">
+     <Border x:Name="ProgressFill" HorizontalAlignment="Left" Background="#EAFFFFFF" CornerRadius="1.5" Width="0"/>
+    </Grid>
     <Ellipse x:Name="SeekDot" Fill="White" Width="10" Height="10" HorizontalAlignment="Left" Visibility="Collapsed"/>
    </Grid>
    <TextBlock Grid.Row="1" x:Name="Time" FontSize="12" Opacity=".8"/>
    <TextBlock Grid.Row="1" Grid.Column="1" x:Name="State" FontSize="12" Foreground="#B6DBD6" Margin="8,0" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
    <TextBlock Grid.Row="1" Grid.Column="2" x:Name="Duration" FontSize="12" Opacity=".8" HorizontalAlignment="Right"/>
    <Grid x:Name="ControlBar" Grid.Row="2" Grid.ColumnSpan="3" Visibility="Collapsed">
-    <Button x:Name="ShuffleButton" HorizontalAlignment="Left" Style="{StaticResource Tool}" Click="ShuffleClick">
-     <FontIcon x:Name="ShuffleIcon" Glyph="&#xE8B1;" FontSize="16"/>
+    <Button x:Name="ModesButton" HorizontalAlignment="Left" Style="{StaticResource Tool}" Width="36" Height="36" Padding="0">
+     <Grid Width="18" Height="18">
+      <FontIcon x:Name="ModesShuffleGlyph" Glyph="&#xE8B1;" FontSize="17" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      <Canvas Width="18" Height="18" IsHitTestVisible="False">
+       <Rectangle x:Name="ModesRepeatRect" Canvas.Left="4.9" Canvas.Top="6.1" Width="8.2" Height="5.8" RadiusX="1.8" RadiusY="1.8"
+                  StrokeThickness="1.2" Visibility="Collapsed"/>
+       <Ellipse x:Name="ModesOneDot" Width="4.4" Height="4.4" Canvas.Left="2.6" Canvas.Top="4.2" Visibility="Collapsed"/>
+      </Canvas>
+     </Grid>
+     <Button.Flyout>
+      <Flyout x:Name="ModesFlyout" Placement="TopEdgeAlignedLeft" ShouldConstrainToRootBounds="True"
+              Opening="OpenModesFlyout" Closed="CloseModesFlyout">
+       <Border x:Name="ModesFlyoutPanel" RequestedTheme="Dark" Background="{StaticResource ToolbarMenuBackground}"
+               BorderBrush="#28FFFFFF" BorderThickness="1" CornerRadius="10" Padding="10"
+               PointerWheelChanged="ModesWheelChanged">
+        <StackPanel Spacing="10">
+         <StackPanel.Resources>
+          <Style x:Key="ModeTile" TargetType="Button">
+           <Setter Property="Width" Value="36"/>
+           <Setter Property="Height" Value="36"/>
+           <Setter Property="Padding" Value="0"/>
+           <Setter Property="CornerRadius" Value="8"/>
+           <Setter Property="Background" Value="Transparent"/>
+           <Setter Property="BorderThickness" Value="0"/>
+          </Style>
+          <SolidColorBrush x:Key="SliderTrackFill" Color="#33FFFFFF"/>
+          <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="#44FFFFFF"/>
+          <SolidColorBrush x:Key="SliderTrackFillPressed" Color="#44FFFFFF"/>
+          <SolidColorBrush x:Key="SliderTrackValueFill" Color="#EAFFFFFF"/>
+          <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="SliderThumbBackground" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#A1F2DA"/>
+          <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#90F9D8"/>
+          <SolidColorBrush x:Key="SliderOuterThumbBackground" Color="#EE23282C"/>
+         </StackPanel.Resources>
+         <StackPanel Orientation="Horizontal" Spacing="6">
+          <Button x:Name="RepeatOffButton" Style="{StaticResource ModeTile}" Click="RepeatClick"
+                  ToolTipService.ToolTip="{x:Bind Ui.RepeatOff}" AutomationProperties.Name="{x:Bind Ui.RepeatOff}">
+           <Grid Width="16" Height="16">
+            <FontIcon Glyph="&#xE8EE;" FontSize="16" Foreground="{Binding Foreground, ElementName=RepeatOffButton}" Opacity=".65"/>
+            <Line X1="2" Y1="14" X2="14" Y2="2" Stroke="{Binding Foreground, ElementName=RepeatOffButton}" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+           </Grid>
+          </Button>
+          <Button x:Name="RepeatOneButton" Style="{StaticResource ModeTile}" Click="RepeatClick"
+                  ToolTipService.ToolTip="{x:Bind Ui.RepeatOne}" AutomationProperties.Name="{x:Bind Ui.RepeatOne}">
+           <FontIcon Glyph="&#xE8ED;" FontSize="16"/>
+          </Button>
+          <Button x:Name="RepeatAllButton" Style="{StaticResource ModeTile}" Click="RepeatClick"
+                  ToolTipService.ToolTip="{x:Bind Ui.RepeatAll}" AutomationProperties.Name="{x:Bind Ui.RepeatAll}">
+           <FontIcon Glyph="&#xE8EE;" FontSize="16"/>
+          </Button>
+          <Rectangle Width="1" Height="18" Fill="#28FFFFFF" Margin="2,0" VerticalAlignment="Center"/>
+          <Button x:Name="ShuffleButton" Style="{StaticResource ModeTile}" Click="ShuffleClick"
+                  ToolTipService.ToolTip="{x:Bind Ui.Shuffle}" AutomationProperties.Name="{x:Bind Ui.Shuffle}">
+           <FontIcon Glyph="&#xE8B1;" FontSize="16"/>
+          </Button>
+         </StackPanel>
+         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+          <Button x:Name="MuteButton" Width="36" Height="36" Padding="0" CornerRadius="8"
+                  Background="Transparent" BorderThickness="0" Click="MuteClick">
+           <FontIcon x:Name="MuteIcon" Glyph="&#xE995;" FontSize="16"/>
+          </Button>
+          <Slider x:Name="RoomLevel" Grid.Column="1" Width="130" Orientation="Horizontal" VerticalAlignment="Center"
+                  Minimum="0" Maximum="100" StepFrequency="1" IsThumbToolTipEnabled="True"
+                  AutomationProperties.Name="{x:Bind Ui.RoomVolume}" ValueChanged="VolumeChanged"/>
+         </Grid>
+        </StackPanel>
+       </Border>
+      </Flyout>
+     </Button.Flyout>
     </Button>
     <StackPanel x:Name="TransportButtons" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
-     <Button x:Name="PrevButton" Style="{StaticResource Tool}" Click="TransportClick"><FontIcon Glyph="&#xE892;" FontSize="18"/></Button>
-     <Button x:Name="PlayButton" Style="{StaticResource Tool}" Click="TransportClick">
+     <Button x:Name="PrevButton" Style="{StaticResource Tool}" Width="36" Height="36" Padding="0" Click="TransportClick"><FontIcon Glyph="&#xE892;" FontSize="18"/></Button>
+     <Button x:Name="PlayButton" Style="{StaticResource Tool}" Width="36" Height="36" Padding="0" Click="TransportClick">
       <FontIcon x:Name="PlayIcon" Glyph="&#xE768;" FontSize="18"/>
      </Button>
-     <Button x:Name="NextButton" Style="{StaticResource Tool}" Click="TransportClick"><FontIcon Glyph="&#xE893;" FontSize="18"/></Button>
+     <Button x:Name="NextButton" Style="{StaticResource Tool}" Width="36" Height="36" Padding="0" Click="TransportClick"><FontIcon Glyph="&#xE893;" FontSize="18"/></Button>
     </StackPanel>
-    <Button x:Name="VolumeButton" HorizontalAlignment="Right" Style="{StaticResource Tool}" Click="VolumeClick">
-     <Grid Width="20" Height="20">
-      <Path Stroke="{Binding Foreground, ElementName=VolumeButton}" StrokeThickness="1.4" StrokeLineJoin="Round" Data="M1,7 L4,7 8,4 8,16 4,13 1,13 Z"/>
-      <Path x:Name="WaveLow" Stroke="{Binding Foreground, ElementName=VolumeButton}" StrokeThickness="1.4" Data="M10,7 Q13,10 10,13"/>
-      <Path x:Name="WaveMid" Stroke="{Binding Foreground, ElementName=VolumeButton}" StrokeThickness="1.4" Data="M13,5 Q18,10 13,15"/>
-      <Path x:Name="WaveHigh" Stroke="{Binding Foreground, ElementName=VolumeButton}" StrokeThickness="1.4" Data="M16,3 Q23,10 16,17"/>
-     </Grid>
+    <Button x:Name="SearchSongButton" HorizontalAlignment="Right" Style="{StaticResource Tool}" Width="36" Height="36" Padding="0" Click="SearchSongClick"
+            ToolTipService.ToolTip="{x:Bind Ui.FindSong}" AutomationProperties.Name="{x:Bind Ui.FindSong}">
+     <FontIcon Glyph="&#xE721;" FontSize="17"/>
     </Button>
    </Grid>
   </Grid>
+  <Button x:Name="Find" Grid.Row="3" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+          Style="{StaticResource Tool}" Width="36" Height="36" Padding="0" Click="OpenSearch" IsEnabled="False"
+          ToolTipService.ToolTip="{x:Bind Ui.FindLyrics}" AutomationProperties.Name="{x:Bind Ui.FindLyrics}">
+   <Button.OpacityTransition><ScalarTransition Duration="0:0:0.18"/></Button.OpacityTransition>
+   <Viewbox Width="16" Height="16">
+    <Canvas Width="24" Height="24">
+     <Path Stroke="{Binding Foreground, ElementName=Find}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+           Data="M 5,4 L 19,4 A 2.5,2.5 0 0 1 21.5,6.5 L 21.5,14.5 A 2.5,2.5 0 0 1 19,17 L 10.5,17 L 6,20.5 L 6,17 L 5,17 A 2.5,2.5 0 0 1 2.5,14.5 L 2.5,6.5 A 2.5,2.5 0 0 1 5,4 Z"/>
+     <Path Fill="{Binding Foreground, ElementName=Find}"
+           Data="M 8.2,8.4 A 1.35,1.35 0 1 1 10.9,8.4 C 10.9,10.2 10.2,11.6 8.8,12.5 L 8.2,11.7 C 9.0,11.1 9.4,10.4 9.5,9.7 A 1.35,1.35 0 0 1 8.2,8.4 Z M 13.1,8.4 A 1.35,1.35 0 1 1 15.8,8.4 C 15.8,10.2 15.1,11.6 13.7,12.5 L 13.1,11.7 C 13.9,11.1 14.3,10.4 14.4,9.7 A 1.35,1.35 0 0 1 13.1,8.4 Z"/>
+    </Canvas>
+   </Viewbox>
+  </Button>
   <Border x:Name="SeekBubble" Grid.RowSpan="5" VerticalAlignment="Top" Background="{StaticResource ToolbarMenuBackground}" Padding="8,4" CornerRadius="6" HorizontalAlignment="Left" Visibility="Collapsed" IsHitTestVisible="False">
    <TextBlock x:Name="SeekTime" FontSize="12"/>
-  </Border>
-  <Border x:Name="RepeatPanel" Visibility="Collapsed" Grid.RowSpan="5" VerticalAlignment="Bottom" HorizontalAlignment="Left" Background="{StaticResource ToolbarMenuBackground}" Padding="10,4" CornerRadius="8">
-   <StackPanel>
-    <RadioButton x:Name="RepeatOff" Content="{x:Bind Ui.RepeatOff}" Click="RepeatClick"/>
-    <RadioButton x:Name="RepeatOne" Content="{x:Bind Ui.RepeatOne}" Click="RepeatClick"/>
-    <RadioButton x:Name="RepeatAll" Content="{x:Bind Ui.RepeatAll}" Click="RepeatClick"/>
-   </StackPanel>
-  </Border>
-  <Border x:Name="VolumePanel" Visibility="Collapsed" Grid.RowSpan="5" VerticalAlignment="Bottom" HorizontalAlignment="Right" Background="{StaticResource ToolbarMenuBackground}" Padding="6,10,6,6" CornerRadius="8">
-   <StackPanel Spacing="6">
-    <TextBlock x:Name="VolumeLabel" TextAlignment="Center" FontSize="13"/>
-    <Slider x:Name="RoomLevel" Orientation="Vertical" Height="114" Minimum="0" Maximum="100" StepFrequency="1" IsThumbToolTipEnabled="False" AutomationProperties.Name="{x:Bind Ui.RoomVolume}" ValueChanged="VolumeChanged"/>
-    <Button x:Name="MuteButton" Style="{StaticResource Tool}" Click="MuteClick"><FontIcon x:Name="MuteIcon" Glyph="&#xE74F;" FontSize="16"/></Button>
-   </StackPanel>
   </Border>
   <Grid x:Name="Strip" Grid.Row="3" Visibility="Collapsed" Background="Transparent">
    <Grid.Resources>
@@ -310,8 +372,11 @@
     </Button>
    </StackPanel>
   </Grid>
-  <Button x:Name="ExitFocus" Grid.Row="3" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="12" Height="44" Width="108" Opacity="0" IsHitTestVisible="False" Click="ExitFocusClick">
+  <Button x:Name="ExitFocus" Grid.Row="3" VerticalAlignment="Top" HorizontalAlignment="Right"
+          Margin="12" Width="36" Height="36" Padding="0" CornerRadius="8"
+          Opacity="0" IsHitTestVisible="False" Click="ExitFocusClick">
    <Button.OpacityTransition><ScalarTransition Duration="0:0:0.15"/></Button.OpacityTransition>
+   <FontIcon Glyph="&#xE73F;" FontSize="15"/>
   </Button>
   <Grid Grid.Row="2" Grid.RowSpan="3" x:Name="Picker" Visibility="Collapsed" Background="#F9121F29" Margin="10" CornerRadius="16"
         Padding="16,16" RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="8">

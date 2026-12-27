@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
@@ -10,40 +11,97 @@ namespace SonoLyrics;
 public sealed partial class MainWindow
 {
     private bool mediaKeys = true;
+    private readonly SolidColorBrush modeTileActiveBg = new(Windows.UI.Color.FromArgb(42, 144, 249, 216));
+    private readonly SolidColorBrush modeTileTransparent = new(Windows.UI.Color.FromArgb(0, 0, 0, 0));
+    private readonly SolidColorBrush mutedModeBrush = new(Windows.UI.Color.FromArgb(135, 255, 255, 255));
+
     private void ShuffleClick(object sender, RoutedEventArgs e) => Send(ControlAction.Shuffle);
-    private readonly DispatcherTimer repeatHover = new();
 
     private void RepeatClick(object sender, RoutedEventArgs e)
     {
-        var item = (RadioButton)sender;
-        int loop = item == RepeatOne ? 2 : item == RepeatAll ? 1 : 0;
-        ShowRepeat(false);
+        var item = (Button)sender;
+        int loop = item == RepeatOneButton ? 2 : item == RepeatAllButton ? 1 : 0;
         if (controlState?.Loop != loop) Send(ControlAction.Repeat, loop);
     }
 
-    private void ShowRepeat(bool open)
+    private void OpenModesFlyout(object sender, object args)
     {
-        repeatHover.Stop();
-        if (open && ControlsVisible && ShuffleButton.IsEnabled && !minimal && Picker.Visibility == Visibility.Collapsed)
+        if (sender is Flyout flyout)
         {
-            ShowVolume(false);
-            var point = ShuffleButton.TransformToVisual(Root).TransformPoint(new(0, 0));
-            RepeatPanel.Margin = new(point.X, 0, 0, Math.Max(0, Root.ActualHeight - point.Y));
-            RepeatPanel.Visibility = Visibility.Visible;
+            flyout.FlyoutPresenterStyle = new Style(typeof(FlyoutPresenter))
+            {
+                Setters =
+                {
+                    new Setter(Control.BackgroundProperty, modeTileTransparent),
+                    new Setter(Control.PaddingProperty, new Thickness(0)),
+                    new Setter(Control.BorderThicknessProperty, new Thickness(0)),
+                    new Setter(Control.CornerRadiusProperty, new CornerRadius(10))
+                }
+            };
         }
-        else RepeatPanel.Visibility = Visibility.Collapsed;
+        UpdateChrome();
+    }
+
+    private void CloseModesFlyout(object sender, object args)
+    {
+        if (immersive) revealControlsUntil = Environment.TickCount64 + 800;
+        UpdateChrome();
+    }
+
+    private void ModesWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        if (controlState?.Volume == null) return;
+        RoomLevel.Value = Math.Clamp(RoomLevel.Value + 2 * Math.Sign(e.GetCurrentPoint(Root).Properties.MouseWheelDelta), 0, 100);
+        e.Handled = true;
+    }
+
+    private void StyleModeTile(Button button, bool supported, bool selected)
+    {
+        button.IsEnabled = supported;
+        button.Background = supported && selected ? modeTileActiveBg : modeTileTransparent;
+        button.Foreground = supported && selected ? active : white;
+        button.Opacity = !supported ? .35 : selected ? 1 : .82;
     }
 
     private void RenderPlayModes(ControlState state)
     {
         bool supported = state.Can(ControlAction.Shuffle);
-        if (!supported) ShowRepeat(false);
-        RepeatOff.IsChecked = state.Loop == 0;
-        RepeatOne.IsChecked = state.Loop == 2;
-        RepeatAll.IsChecked = state.Loop == 1;
-        ShuffleIcon.Foreground = supported && state.Shuffled ? active : white;
-        ShuffleIcon.Opacity = supported && state.Shuffled ? 1 : .38;
-        Describe(ShuffleButton, Ui.Shuffle, supported);
+        bool shuffleOn = supported && state.Shuffled;
+        int loop = supported ? state.Loop : 0;
+
+        // Native WinUI shuffle glyph decorated with a small rounded rectangle (Repeat All) or bold shoulder dot (Repeat One).
+        ModesShuffleGlyph.Foreground = shuffleOn ? active : mutedModeBrush;
+        ModesRepeatRect.Stroke = active;
+        ModesRepeatRect.Visibility = ShowWhen(loop == 1);
+        ModesOneDot.Fill = active;
+        ModesOneDot.Visibility = ShowWhen(loop == 2);
+
+        StyleModeTile(RepeatOffButton, supported, loop == 0);
+        StyleModeTile(RepeatOneButton, supported, loop == 2);
+        StyleModeTile(RepeatAllButton, supported, loop == 1);
+        StyleModeTile(ShuffleButton, supported, shuffleOn);
+
+        bool canOpen = supported || state.Volume != null || state.Muted != null;
+        ModesButton.IsEnabled = canOpen;
+        UpdateModesDescription(state, draggingLevel ? (int)RoomLevel.Value : state.Volume);
+    }
+
+    private void UpdateModesDescription(ControlState state, int? volume)
+    {
+        bool supported = state.Can(ControlAction.Shuffle);
+        var parts = new List<string>();
+        if (supported)
+        {
+            parts.Add(state.Loop == 2 ? Ui.RepeatOne : state.Loop == 1 ? Ui.RepeatAll : Ui.RepeatOff);
+            if (state.Shuffled) parts.Add(Ui.Shuffle);
+        }
+        if (state.Muted == true) parts.Add(Ui.Mute);
+        else if (volume != null) parts.Add($"{Ui.RoomVolume} {volume}");
+        if (state.Grouped) parts.Add(Ui.GroupScope);
+        string hint = parts.Count > 0 ? string.Join(" · ", parts) : Ui.PlayModes;
+        AutomationProperties.SetName(ModesButton, Ui.PlayModes);
+        AutomationProperties.SetHelpText(ModesButton, hint);
+        if (!Equals(ToolTipService.GetToolTip(ModesButton), hint)) ToolTipService.SetToolTip(ModesButton, hint);
     }
 
     private void InitializeMediaKeys()

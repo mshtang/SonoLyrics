@@ -31,6 +31,7 @@ internal sealed partial class LocalizationService
     public string KeepOnTop => Get(nameof(KeepOnTop));
     public string Pin => Get(nameof(Pin));
     public string FindLyrics => Get(nameof(FindLyrics));
+    public string FindSong => Get(nameof(FindSong));
     public string DisplayMode => Get(nameof(DisplayMode));
     public string Normal => Get(nameof(Normal));
     public string Minimal => Get(nameof(Minimal));

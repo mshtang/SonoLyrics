@@ -337,7 +337,7 @@ public sealed partial class MainWindow : Window
         Time.Text = song == null ? "" : Format(position);
         Duration.Text = song == null ? "" : Format(song.DurationMs);
         if (seekTarget == null)
-            Progress.Value = song?.DurationMs is > 0 ? Math.Clamp(100d * (position ?? 0) / song.DurationMs.Value, 0, 100) : 0;
+            SetProgress(song?.DurationMs is > 0 ? Math.Clamp(100d * (position ?? 0) / song.DurationMs.Value, 0, 100) : 0);
     }
 
     private void UpdateStatus(Track? song, Lyrics? result, long? position)
