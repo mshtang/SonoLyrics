@@ -289,10 +289,33 @@ public sealed partial class MainWindow
         Fade(Lines);
     }
 
+    // Keep family names stable when the UI language changes.
+    private static string[] LyricFonts() =>
+        Microsoft.Graphics.Canvas.Text.CanvasTextFormat.GetSystemFontFamilies(new[] { "en-US" })
+            .Order(StringComparer.CurrentCultureIgnoreCase).ToArray();
+
+    private static void SetFont(TextBlock text, FontFamily? family)
+    {
+        if (family != null) text.FontFamily = family;
+        else if (text.ReadLocalValue(TextBlock.FontFamilyProperty) != DependencyProperty.UnsetValue)
+            text.ClearValue(TextBlock.FontFamilyProperty);
+    }
+
+    private FontFamily? lyricFamily;
+
     private void Restyle()
     {
+        if (lyricFamily?.Source != style.LyricFont)
+        {
+            lyricFamily = style.LyricFont is string name ? new FontFamily(name) : null;
+            SetFont(MiniLine, lyricFamily);
+            SetFont(MiniNext, lyricFamily);
+            SetFont(MiniOld, lyricFamily);
+            stripLayout = null;
+        }
         if (Lines.Children.FirstOrDefault() is TextBlock plain)
         {
+            SetFont(plain, lyricFamily);
             plain.FontSize = FontSizeForView * .77;
             plain.LineHeight = plain.FontSize * 1.65;
         }
@@ -301,6 +324,8 @@ public sealed partial class MainWindow
         for (int i = 0; i < rows.Count; i++)
         {
             var row = rows[i];
+            SetFont(row.Original, lyricFamily);
+            SetFont(row.Translation, lyricFamily);
             row.Original.FontSize = FontSizeForView;
             row.Translation.FontSize = Math.Clamp(style.TranslationSize, 14, 26) * (Compact ? .86 : 1);
             row.Translation.Visibility = ShowWhen(style.Translate && row.Translation.Text.Length > 0);

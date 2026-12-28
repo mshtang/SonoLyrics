@@ -11,6 +11,25 @@ namespace SonoLyrics;
 // Separate test build. No discovery, account data, provider calls or settings writes.
 public sealed partial class MainWindow
 {
+    private void CheckLyricFont()
+    {
+        var saved = style;
+        var name = LyricFonts().First(f => f != MiniLine.FontFamily.Source);
+        var json = System.Text.Json.JsonSerializer.Serialize(new Preferences(510, 680, false, null,
+            style with { LyricFont = name }));
+        style = System.Text.Json.JsonSerializer.Deserialize<Preferences>(json)!.Style!;
+        Restyle();
+        Microsoft.UI.Xaml.Controls.TextBlock[] labels = rows.Count > 0
+            ? [rows[0].Original, rows[0].Translation, MiniLine, MiniNext, MiniOld]
+            : [(Microsoft.UI.Xaml.Controls.TextBlock)Lines.Children[0]];
+        if (labels.Any(label => label.FontFamily.Source != name))
+            throw new InvalidOperationException("Saved lyrics font was not applied");
+        style = saved;
+        Restyle();
+        if (labels.Any(label => label.FontFamily.Source == name))
+            throw new InvalidOperationException("Lyrics font did not reset");
+    }
+
     private async Task CaptureLayouts()
     {
         if (LocalizationService.Resolve(null, "zh-TW") != "zh-Hans" || LocalizationService.Resolve("system", "") != "en" ||
@@ -69,6 +88,8 @@ public sealed partial class MainWindow
         if (Math.Abs(Scroll.VerticalOffset - targetOffset) > 2)
             throw new InvalidOperationException("Animated scroll missed the current line");
         await Capture("synced");
+        await ShowAppearanceAsync();
+        CheckLyricFont();
         SearchSongClick(this, new());
         Keywords.Text = "海边";
         PresentSongs(Enumerable.Range(1, 20).Select(i =>
@@ -317,7 +338,6 @@ public sealed partial class MainWindow
         sources = new(Apple: true);
         await ShowSourcesAsync();
         await ShowCacheAsync();
-        await ShowAppearanceAsync();
         await ShowAboutAsync();
         style = new(Soften: true);
         Restyle();
@@ -340,6 +360,7 @@ public sealed partial class MainWindow
         await CheckToolbar();
         await CheckLineStability();
         ShowLyrics(new(Status.Plain, Text: "一只船越过了灯塔\n一封信还在路上\n\n海浪推着早班的渡轮\n从窗前缓缓经过"));
+        CheckLyricFont();
         await Capture("plain");
         EmptySong.Text = Song.Text;
         EmptyArtist.Text = Artist.Text;

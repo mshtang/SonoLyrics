@@ -171,6 +171,12 @@
   <data name="Close" xml:space="preserve">
     <value>关闭</value>
   </data>
+  <data name="LyricFont" xml:space="preserve">
+    <value>歌词字体</value>
+  </data>
+  <data name="FontSample" xml:space="preserve">
+    <value>月光下的旋律</value>
+  </data>
   <data name="LineSize" xml:space="preserve">
     <value>当前行字号</value>
   </data>

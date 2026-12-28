@@ -15,7 +15,7 @@ namespace SonoLyrics;
 public sealed partial class MainWindow
 {
     private record Appearance(int Size = 30, int TranslationSize = 18, bool Translate = false,
-        bool Colors = true, bool Karaoke = true, bool Soften = false);
+        bool Colors = true, bool Karaoke = true, bool Soften = false, string? LyricFont = null);
     private Appearance style = new();
     private enum DisplayMode { Normal, Immersive, FullScreen, Minimal }
     private DisplayMode mode, beforeScreen;
@@ -543,13 +543,30 @@ public sealed partial class MainWindow
 
     private async Task ShowAppearanceAsync()
     {
+        var fonts = LyricFonts();
+        var font = new ComboBox
+        {
+            Header = Ui.LyricFont, HorizontalAlignment = HorizontalAlignment.Stretch,
+            ItemsSource = fonts.Prepend(Ui.SystemDefault).ToArray(),
+            SelectedIndex = Array.IndexOf(fonts, style.LyricFont) + 1
+        };
+        var preview = new TextBlock
+        {
+            Text = rows.Count > 0 ? rows[Math.Max(0, highlighted)].Original.Text : Ui.FontSample,
+            FontSize = 22, FontWeight = Microsoft.UI.Text.FontWeights.Bold,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        string? SelectedFont() => font.SelectedIndex > 0 ? (string)font.SelectedItem : null;
+        void PreviewFont() => SetFont(preview, SelectedFont() is string name ? new FontFamily(name) : null);
+        font.SelectionChanged += (_, _) => PreviewFont();
+        PreviewFont();
         var size = new Slider { Header = Ui.LineSize, Minimum = 24, Maximum = 42, Value = style.Size };
         var translate = new CheckBox { Content = Ui.Translations, IsChecked = style.Translate };
         var secondary = new Slider { Header = Ui.TranslationSize, Minimum = 14, Maximum = 26, Value = style.TranslationSize };
         var colors = new CheckBox { Content = Ui.Colors, IsChecked = style.Colors };
         var karaoke = new CheckBox { Content = Ui.Karaoke, IsChecked = style.Karaoke };
         var soften = new CheckBox { Content = Ui.Soften, IsChecked = style.Soften };
-        var panel = new StackPanel { Spacing = 6, Children = { size, translate, secondary, karaoke, colors, soften } };
+        var panel = new StackPanel { Spacing = 6, Children = { font, preview, size, translate, secondary, karaoke, colors, soften } };
         var dialog = new ContentDialog
         {
             Title = Ui.Appearance, XamlRoot = Root.XamlRoot, RequestedTheme = ElementTheme.Dark,
@@ -560,12 +577,15 @@ public sealed partial class MainWindow
         dialog.Opened += async (_, _) =>
         {
             await Capture("appearance", dialog);
+            font.SelectedIndex = 1;
+            if (preview.FontFamily.Source != fonts[0])
+                throw new InvalidOperationException("Lyrics font preview");
             dialog.Hide();
         };
 #endif
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
         style = new((int)size.Value, (int)secondary.Value, translate.IsChecked == true,
-            colors.IsChecked == true, karaoke.IsChecked == true, soften.IsChecked == true);
+            colors.IsChecked == true, karaoke.IsChecked == true, soften.IsChecked == true, SelectedFont());
         ApplyPalette();
         Restyle();
         ScheduleCue();

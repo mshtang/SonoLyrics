@@ -90,6 +90,8 @@ internal sealed partial class LocalizationService
     public string Notices => Get(nameof(Notices));
     public string Licenses => Get(nameof(Licenses));
     public string Close => Get(nameof(Close));
+    public string LyricFont => Get(nameof(LyricFont));
+    public string FontSample => Get(nameof(FontSample));
     public string LineSize => Get(nameof(LineSize));
     public string Translations => Get(nameof(Translations));
     public string TranslationSize => Get(nameof(TranslationSize));

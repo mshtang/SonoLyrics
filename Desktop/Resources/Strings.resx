@@ -171,6 +171,12 @@
   <data name="Close" xml:space="preserve">
     <value>Close</value>
   </data>
+  <data name="LyricFont" xml:space="preserve">
+    <value>Lyrics font</value>
+  </data>
+  <data name="FontSample" xml:space="preserve">
+    <value>A melody in the moonlight</value>
+  </data>
   <data name="LineSize" xml:space="preserve">
     <value>Current line size</value>
   </data>

@@ -101,6 +101,8 @@ public sealed partial class MainWindow : Window
         stripFont = Math.Clamp(prefs.StripFont, 10, 100);
         stripMotion = prefs.StripMotion;
         style = prefs.Style ?? new();
+        if (style.LyricFont is string name && !LyricFonts().Contains(name))
+            style = style with { LyricFont = null };
         roomName = prefs.RoomName;
         Pin.IsChecked = presenter.IsAlwaysOnTop = prefs.Pinned;
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
