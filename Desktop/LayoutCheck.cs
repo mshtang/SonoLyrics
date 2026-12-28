@@ -47,7 +47,7 @@ public sealed partial class MainWindow
             ControlBar.Visibility != Visibility.Collapsed) throw new InvalidOperationException("Read-only controls");
         AllowControlItem.IsChecked = true;
         ChangeControls(AllowControlItem, new());
-        AppWindow.Resize(new(510, 680));
+        AppWindow.Resize(new(Pixels(510), Pixels(680)));
         Pin.IsChecked = presenter.IsAlwaysOnTop = true;
         RoomLabel.Text = "示例房间";
         Song.Text = "海边的信";
@@ -171,6 +171,8 @@ public sealed partial class MainWindow
         ApplyPalette();
         await Task.Delay(1100);
         await Capture("immersive-default");
+        AppWindow.Resize(UpdateWindowMinimum());
+        await Task.Delay(350);
         style = style with { Colors = true };
         ApplyPalette();
         RevealByTouch();
@@ -179,6 +181,7 @@ public sealed partial class MainWindow
             throw new InvalidOperationException("Touch reveal interrupted playback or timing");
         var lyricPosition = rows[highlighted].Group.TransformToVisual(Root).TransformPoint(default);
         await Capture("immersive-controls");
+        CheckMinimumLayout();
         Browse();
         touchUntil = Environment.TickCount64;
         revealControlsUntil = 0;
@@ -207,6 +210,7 @@ public sealed partial class MainWindow
             throw new InvalidOperationException("Immersive controls moved lyrics");
         if (ExitFocus.IsHitTestVisible) throw new InvalidOperationException("Touch reveal did not expire");
         ToggleFocusMode(this, new());
+        AppWindow.Resize(initialSize);
         CheckBackgroundMotion(false);
         clock.Sample(snapshot with { State = Transport.Paused, SampleMs = Environment.TickCount64 }, seek: true);
         ScheduleCue();
@@ -314,7 +318,7 @@ public sealed partial class MainWindow
         SetLanguage(previousLanguage);
         ClosePicker();
         var previousSize = AppWindow.Size;
-        AppWindow.Resize(new(Pixels(340), Pixels(460)));
+        AppWindow.Resize(UpdateWindowMinimum());
         await Task.Delay(350);
         var longSong = song with { Title = "海边的信 (Live at the Seaside Concert · Acoustic Version)", Album = "海岸音乐会 · 现场录音纪念专辑" };
         snapshot = snapshot with { Track = longSong };
@@ -352,11 +356,12 @@ public sealed partial class MainWindow
         if (Math.Abs(activeCenterY - Scroll.ActualHeight * .45) > 6)
             throw new InvalidOperationException($"Fullscreen exit shifted current line to {activeCenterY:0.#} of {Scroll.ActualHeight:0.#}");
         style = new(Translate: true);
-        AppWindow.Resize(new(326, 390));
+        AppWindow.Resize(UpdateWindowMinimum());
         await Task.Delay(300);
         SetCurrent(2, false);
         Center(false);
         await Capture("compact");
+        CheckMinimumLayout();
         await CheckToolbar();
         await CheckLineStability();
         ShowLyrics(new(Status.Plain, Text: "一只船越过了灯塔\n一封信还在路上\n\n海浪推着早班的渡轮\n从窗前缓缓经过"));
@@ -367,6 +372,8 @@ public sealed partial class MainWindow
         Message.Text = Ui.Missing;
         ShowLyrics(new(Status.Missing));
         await Capture("missing");
+        if (Message.TransformToVisual(Stage).TransformPoint(new(0, Message.ActualHeight)).Y > Stage.ActualHeight)
+            throw new InvalidOperationException("Missing lyrics message clipped");
         ToggleScreen(this, new());
         await Task.Delay(450);
         await Capture("fullscreen-missing");
@@ -638,6 +645,22 @@ public sealed partial class MainWindow
         style = new(Translate: true);
     }
 
+    private void CheckMinimumLayout()
+    {
+        FrameworkElement[] controls = immersive
+            ? [ExitFocus, Find, SeekArea, ModesButton, PrevButton, PlayButton, NextButton, SearchSongButton]
+            : [Rooms, ModeLabel, Pin, SettingsButton, Sleeve, Credits, Find, SeekArea,
+                ModesButton, PrevButton, PlayButton, NextButton, SearchSongButton];
+        foreach (var control in controls)
+        {
+            var origin = control.TransformToVisual(Root).TransformPoint(default);
+            if (control.Visibility != Visibility.Visible || control.ActualWidth <= 0 || control.ActualHeight <= 0 ||
+                origin.X < -1 || origin.Y < -1 || origin.X + control.ActualWidth > Root.ActualWidth + 1 ||
+                origin.Y + control.ActualHeight > Root.ActualHeight + 1)
+                throw new InvalidOperationException($"{control.Name} hidden or clipped at minimum size in {mode}");
+        }
+    }
+
     private async Task CheckToolbar()
     {
         if (Microsoft.UI.Xaml.Controls.ToolTipService.GetToolTip(Root) != null ||
@@ -651,7 +674,7 @@ public sealed partial class MainWindow
         await CheckMenu(Rooms);
         await CheckMenu(ModeButton);
         await CheckMenu(SettingsButton);
-        if (Rooms.ActualWidth < 76 || PinItem.Visibility == Pin.Visibility)
+        if (Rooms.ActualWidth < 76 || Pin.Visibility != Visibility.Visible || ModeLabel.ActualWidth <= 0)
             throw new InvalidOperationException("Toolbar actions crowded the room selector");
     }
 
@@ -671,12 +694,12 @@ public sealed partial class MainWindow
             brush.Color != ((Microsoft.UI.Xaml.Media.SolidColorBrush)Root.Resources["ToolbarMenuBackground"]).Color)
             throw new InvalidOperationException($"{button.Name} menu background differs from toolbar style");
         if (button == SettingsButton)
-            await Capture(Compact ? "settings-compact" : "settings", popup);
+            await Capture(AppWindow.Size.Width == Pixels(400) ? "settings-compact" : "settings", popup);
         if (button == ModeButton)
         {
             if (NormalItem.Icon == null || !MinimalItem.IsEnabled)
                 throw new InvalidOperationException("Unexpected display mode menu state");
-            await Capture(Compact ? "modes-compact" : "modes", popup);
+            await Capture(AppWindow.Size.Width == Pixels(400) ? "modes-compact" : "modes", popup);
         }
         menu.Hide();
         await Task.Delay(200);

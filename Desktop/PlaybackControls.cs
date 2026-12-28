@@ -88,7 +88,7 @@ public sealed partial class MainWindow
             (Empty.Visibility == Visibility.Collapsed || ControlsVisible));
         Grid.SetRow(Footer, overlay ? 3 : 4);
         Footer.VerticalAlignment = VerticalAlignment.Bottom;
-        Footer.Padding = overlay ? new(14, 6, 14, 12) : Compact ? new(18, 4, 18, 8) : new(26, 6, 26, 14);
+        Footer.Padding = overlay ? new(14, 6, 14, 12) : new(26, 6, 26, 14);
         Footer.CornerRadius = new(8);
         Footer.Background = overlay && !fullscreen ? ExitFocus.Background : null;
         if (fullscreen && overlay)
@@ -155,7 +155,7 @@ public sealed partial class MainWindow
             Find.Visibility = Visibility.Visible;
             Find.Background = modeTileTransparent;
             Find.BorderThickness = new(0);
-            Find.Margin = new(0, 0, Compact ? 18 : 26, Footer.Visibility == Visibility.Visible ? 6 : 12);
+            Find.Margin = new(0, 0, 26, Footer.Visibility == Visibility.Visible ? 6 : 12);
             Follow.Margin = new(12);
             Find.Opacity = 1;
             Find.IsHitTestVisible = Find.IsTabStop = true;

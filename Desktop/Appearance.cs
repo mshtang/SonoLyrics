@@ -37,7 +37,30 @@ public sealed partial class MainWindow
     private double LyricWidth => Root.ActualWidth * (fullscreen ? .6 : 1);
     private static double CoverShift(double pixelWidth) =>
         10 * Math.Round(pixelWidth * 7 / 2560, MidpointRounding.AwayFromZero);
-    private bool Compact => !minimal && (Root.ActualHeight < 445 || Root.ActualWidth < 370);
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(nint hwnd);
+
+    // Normal and immersive share a presenter whose limits are in physical pixels.
+    private SizeInt32 UpdateWindowMinimum()
+    {
+        double scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96d;
+        var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+        int width = Math.Min(area.Width, (int)Math.Ceiling(400 * scale));
+        int height = Math.Min(area.Height, (int)Math.Ceiling(500 * scale));
+        presenter.PreferredMinimumWidth = width;
+        presenter.PreferredMinimumHeight = height;
+        return new(width, height);
+    }
+
+    private void EnsureWindowMinimum()
+    {
+        if (minimal || fullscreen) return;
+        var min = UpdateWindowMinimum();
+        var size = AppWindow.Size;
+        if (presenter.State == OverlappedPresenterState.Restored && (size.Width < min.Width || size.Height < min.Height))
+            AppWindow.Resize(new(Math.Max(min.Width, size.Width), Math.Max(min.Height, size.Height)));
+    }
+
     private static Visibility ShowWhen(bool show) => show ? Visibility.Visible : Visibility.Collapsed;
 
     private void InitializeView()
@@ -50,6 +73,17 @@ public sealed partial class MainWindow
         {
             if (e.DidSizeChange && !minimal && !fullscreen && presenter.State == OverlappedPresenterState.Restored)
                 restoredSize = AppWindow.Size;
+        };
+        Root.Loaded += (_, _) =>
+        {
+            EnsureWindowMinimum();
+            double density = Density;
+            Root.XamlRoot.Changed += (_, _) =>
+            {
+                if (density == Density) return;
+                density = Density;
+                EnsureWindowMinimum();
+            };
         };
         Root.SizeChanged += (_, _) => ResizeView();
         Scroll.SizeChanged += (_, _) => DispatcherQueue.TryEnqueue(() => Center(false));
@@ -263,6 +297,7 @@ public sealed partial class MainWindow
 
     private void ModeChanged()
     {
+        EnsureWindowMinimum();
         ModesFlyout.Hide();
         ClearSeek();
         revealControlsUntil = 0;
@@ -356,11 +391,10 @@ public sealed partial class MainWindow
             ScreenArtist.FontSize = ScreenAlbum.FontSize = Math.Clamp(width / 22, 16, 26);
         }
         LayoutControls();
-        LargeSleeve.Visibility = ShowWhen(Root.ActualHeight > 320);
         EmptySong.Visibility = ShowWhen(EmptySong.Text.Length > 0);
         EmptyArtist.Visibility = ShowWhen(EmptyArtist.Text.Length > 0);
         Separator.Text = Artist.Text.Length > 0 && Album.Text.Length > 0 ? "  ·  " : "";
-        Credits.Visibility = ShowWhen(!Compact && (Artist.Text.Length > 0 || Album.Text.Length > 0));
+        Credits.Visibility = ShowWhen(Artist.Text.Length > 0 || Album.Text.Length > 0);
         var details = Artist.Text + Separator.Text + Album.Text;
         if (!Equals(ToolTipService.GetToolTip(Credits), details))
             ToolTipService.SetToolTip(Credits, details);
@@ -370,23 +404,9 @@ public sealed partial class MainWindow
     {
         UpdateChrome();
         if (minimal) { UpdateTiming(clock.Position(Environment.TickCount64)); return; }
-        bool narrow = Root.ActualWidth < 380;
-        bool overflow = Root.ActualWidth < 320;
-        bool iconOnly = Root.ActualWidth < 250;
-        Toolbar.ColumnSpacing = iconOnly ? 0 : 4;
-        Toolbar.Margin = narrow ? new(6, 6, 6, 0) : new(14, 6, 14, 0);
-        Pin.Visibility = ShowWhen(!overflow);
-        ModeIcon.Visibility = ShowWhen(iconOnly);
-        ModeCaption.Visibility = ShowWhen(!iconOnly);
-        ModeButton.Margin = narrow ? new(0) : new(6, 0, 6, 0);
-        Sleeve.Width = Sleeve.Height = Compact ? 38 : 68;
-        Sleeve.Visibility = ShowWhen(Root.ActualWidth >= 310);
-        Header.Margin = Compact ? new(18, 5, 18, 4) : new(26, 12, 26, 10);
-        Header.ColumnSpacing = Compact ? 10 : 16;
-        Song.FontSize = Compact ? 19 : 25;
-        Lines.Spacing = fullscreen ? Math.Max(24, Root.ActualHeight * .03) : Compact ? 16 : 25;
+        Lines.Spacing = fullscreen ? Math.Max(24, Root.ActualHeight * .03) : 25;
         double inset = fullscreen ? Root.ActualWidth * .0375 :
-            Math.Max(Compact ? 18 : 26, (LyricWidth - (immersive ? 940 : 760)) / 2);
+            Math.Max(26, (LyricWidth - (immersive ? 940 : 760)) / 2);
         Lines.Margin = new(inset, 0, inset, 0);
         Restyle();
         Center(false);
@@ -422,8 +442,6 @@ public sealed partial class MainWindow
 
     private void OpenSettingsMenu(object sender, object args)
     {
-        PinItem.Visibility = ActionSeparator.Visibility = ShowWhen(Pin.Visibility == Visibility.Collapsed);
-        PinItem.Text = Pin.IsChecked == true ? Ui.Unpin : Ui.KeepOnTop;
         foreach (MenuFlyoutItem item in LanguageMenu.Items)
             item.Icon = item.Tag as string == Ui.Preference ? new FontIcon { Glyph = "\uE73E" } : null;
         StyleToolbarMenu((MenuFlyout)sender);
@@ -442,12 +460,6 @@ public sealed partial class MainWindow
                 new Setter(FrameworkElement.MaxHeightProperty, Math.Max(80, Root.ActualHeight - toolbarBottom - 12))
             }
         };
-    }
-
-    private void ToggleMenuPin(object sender, RoutedEventArgs args)
-    {
-        Pin.IsChecked = Pin.IsChecked != true;
-        TogglePin(sender, args);
     }
 
     private void OpenModeMenu(object sender, object args)

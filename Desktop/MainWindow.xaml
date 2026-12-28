@@ -71,15 +71,12 @@
      <FontIcon Glyph="&#xE718;"/>
     </Grid>
    </ToggleButton>
-   <Button x:Name="ModeButton" Grid.Column="1" Style="{StaticResource Tool}"
+   <Button x:Name="ModeButton" Grid.Column="1" Margin="6,0" Style="{StaticResource Tool}"
      AutomationProperties.Name="{Binding Text, ElementName=ModeLabel}">
-    <Grid>
-     <FontIcon x:Name="ModeIcon" Glyph="&#xE7F4;" Visibility="Collapsed"/>
-     <StackPanel x:Name="ModeCaption" Orientation="Horizontal" Spacing="8">
-      <TextBlock x:Name="ModeLabel"/>
-      <FontIcon x:Name="ModeChevron" Glyph="&#xE70D;" FontSize="10"/>
-     </StackPanel>
-    </Grid>
+    <StackPanel Orientation="Horizontal" Spacing="8">
+     <TextBlock x:Name="ModeLabel"/>
+     <FontIcon x:Name="ModeChevron" Glyph="&#xE70D;" FontSize="10"/>
+    </StackPanel>
     <Button.Flyout>
      <MenuFlyout Placement="BottomEdgeAlignedRight" ShouldConstrainToRootBounds="True"
        Opening="OpenModeMenu" Closed="CloseModeMenu">
@@ -94,8 +91,6 @@
     <FontIcon Glyph="&#xE713;"/>
     <Button.Flyout>
      <MenuFlyout Placement="BottomEdgeAlignedRight" ShouldConstrainToRootBounds="True" Opening="OpenSettingsMenu">
-      <MenuFlyoutItem x:Name="PinItem" Text="{x:Bind Ui.KeepOnTop}" Click="ToggleMenuPin"/>
-      <MenuFlyoutSeparator x:Name="ActionSeparator"/>
       <MenuFlyoutItem Text="{x:Bind Ui.Appearance}" Click="OpenAppearance"/>
       <MenuFlyoutSubItem Text="{x:Bind Ui.PlaybackControls}">
        <ToggleMenuFlyoutItem x:Name="AllowControlItem" Text="{x:Bind Ui.AllowControls}" Click="ChangeControls"/>
@@ -115,7 +110,7 @@
     </Button.Flyout>
    </Button>
   </Grid>
-  <Grid x:Name="Header" Grid.Row="2" Margin="26,16,26,12" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+  <Grid x:Name="Header" Grid.Row="2" Margin="26,12,26,10" ColumnDefinitions="Auto,*" ColumnSpacing="16">
    <Grid x:Name="Sleeve" Width="68" Height="68" CornerRadius="11">
     <Grid.Shadow><ThemeShadow/></Grid.Shadow>
     <Image x:Name="HeaderLogo" Source="{StaticResource AppLogo}" Stretch="Uniform"/>

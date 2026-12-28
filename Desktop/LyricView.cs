@@ -51,7 +51,7 @@ public sealed partial class MainWindow
     private long startedScroll;
     private double fromOffset, targetOffset, scrollMs;
     private double FontSizeForView => Math.Clamp(style.Size, 24, 42) *
-        (Compact ? .77 : immersive ? Math.Clamp(LyricWidth / 760, 1.15, 1.65) : 1);
+        (immersive ? Math.Clamp(LyricWidth / 760, 1.15, 1.65) : 1);
 
     private static float BlurForDistance(int distance) => distance switch
     {
@@ -327,7 +327,7 @@ public sealed partial class MainWindow
             SetFont(row.Original, lyricFamily);
             SetFont(row.Translation, lyricFamily);
             row.Original.FontSize = FontSizeForView;
-            row.Translation.FontSize = Math.Clamp(style.TranslationSize, 14, 26) * (Compact ? .86 : 1);
+            row.Translation.FontSize = Math.Clamp(style.TranslationSize, 14, 26);
             row.Translation.Visibility = ShowWhen(style.Translate && row.Translation.Text.Length > 0);
             StyleLine(i);
         }

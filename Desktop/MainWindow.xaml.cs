@@ -106,8 +106,9 @@ public sealed partial class MainWindow : Window
         roomName = prefs.RoomName;
         Pin.IsChecked = presenter.IsAlwaysOnTop = prefs.Pinned;
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-        int width = Math.Min(area.Width, Math.Max(340, prefs.Width));
-        int height = Math.Min(area.Height, Math.Max(380, prefs.Height));
+        var min = UpdateWindowMinimum();
+        int width = Math.Clamp(prefs.Width, min.Width, area.Width);
+        int height = Math.Clamp(prefs.Height, min.Height, area.Height);
         AppWindow.MoveAndResize(new RectInt32(area.X + (area.Width - width) / 2,
             area.Y + (area.Height - height) / 2, width, height));
         Closed += async (_, _) =>
