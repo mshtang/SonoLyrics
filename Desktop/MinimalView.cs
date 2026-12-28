@@ -197,7 +197,7 @@ public sealed partial class MainWindow
             ScheduleCue();
             return;
         }
-        if (mode != DisplayMode.Normal || manualRevision != null) return;
+        if (mode != DisplayMode.Normal || manualRevision != null || songTarget != null) return;
         ClosePicker();
         if (browsing) ResumeFollow(this, new());
         motion.Stop();

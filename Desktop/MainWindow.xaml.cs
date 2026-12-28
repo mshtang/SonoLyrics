@@ -260,7 +260,7 @@ public sealed partial class MainWindow : Window
             nextPoll = refresh ? 0 : lastPoll + interval;
             if (notified && connected) nextPoll = Math.Min(nextPoll, lastPoll + 200);
             Tick();
-            if (connected && needsBoundary && !refresh && !notified && pendingCommand == null && snapshot is { } start)
+            if (connected && needsBoundary && !refresh && !notified && pendingSong == null && pendingCommand == null && snapshot is { } start)
             {
                 using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
                 calibrating = request;

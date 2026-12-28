@@ -89,7 +89,7 @@ public sealed partial class MainWindow
         Shortcut(VirtualKey.F11, () => ToggleScreen(this, new()));
         Shortcut(VirtualKey.Escape, () =>
         {
-            if (manualRevision != null) ClosePicker();
+            if (manualRevision != null || songTarget != null) ClosePicker();
             else if (stripSettings != null) stripSettings.Close();
             else if (minimal) ToggleMinimal(this, new());
             else if (fullscreen) ToggleScreen(this, new());
@@ -455,7 +455,7 @@ public sealed partial class MainWindow
         StyleToolbarMenu((MenuFlyout)sender);
         ModeChevron.Glyph = "\uE70E";
         ModeButton.Background = (Brush)Root.Resources["ModeOpenBackground"];
-        MinimalItem.IsEnabled = mode == DisplayMode.Normal && manualRevision == null;
+        MinimalItem.IsEnabled = mode == DisplayMode.Normal && manualRevision == null && songTarget == null;
         NormalItem.Icon = ImmersiveItem.Icon = FullscreenItem.Icon = null;
         var current = fullscreen ? FullscreenItem : immersive ? ImmersiveItem : NormalItem;
         current.Icon = new FontIcon { Glyph = "\uE73E", Foreground = (Brush)Root.Resources["ModeCheckForeground"] };

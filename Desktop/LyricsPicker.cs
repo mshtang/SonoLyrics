@@ -25,7 +25,7 @@ public sealed partial class MainWindow
     private void RefreshPickerLanguage()
     {
         if (Picker.Visibility != Visibility.Visible) return;
-        PickerTitle.Text = choice == null ? Ui.FindLyrics : Ui.ChooseVersion;
+        PickerTitle.Text = songTarget != null ? Ui.FindSong : choice == null ? Ui.FindLyrics : Ui.ChooseVersion;
         PickerAction.Content = choice == null ? Ui.Back : Ui.UseFirst;
         if (pickerHint != null) PickerHint.Text = pickerHint(Ui);
         foreach (var (label, source) in sourceLabels) label.Text = Ui.SourceName(source);
@@ -36,6 +36,11 @@ public sealed partial class MainWindow
     private void UpdatePicker(Track? song)
     {
         Find.IsEnabled = song != null;
+        if (songTarget != null)
+        {
+            if (ControlsVisible && controlState!.RoomId == songTarget.RoomId && controlState.Group == songTarget.Group) return;
+            ClosePicker();
+        }
         if (manualRevision != null)
         {
             if (manualRevision == lyrics.Revision && song != null) return;
@@ -73,6 +78,11 @@ public sealed partial class MainWindow
     {
         search?.Cancel();
         search = null;
+        songTarget = null;
+        pendingSong = null;
+        ShowActions(null);
+        SongCountry.Visibility = Visibility.Collapsed;
+        ForgetButton.Visibility = PickerHeader.Visibility = Visibility.Visible;
         matches = null;
         SourceFilter.Visibility = Visibility.Collapsed;
         pickerHint = null;
@@ -130,6 +140,7 @@ public sealed partial class MainWindow
         search?.Cancel();
         matches = null;
         SourceFilter.Visibility = Visibility.Collapsed;
+        ShowActions(null);
         var query = Keywords.Text.Trim();
         Options.Children.Clear();
         if (query.Length == 0)
@@ -142,11 +153,20 @@ public sealed partial class MainWindow
         SetHint(ui => ui.Searching);
         try
         {
+            if (songTarget != null)
+            {
+                await SearchSongs(request.Token);
+                return;
+            }
             var results = await Task.Run(() => lyrics.SearchAsync(query, request.Token));
             if (request.IsCancellationRequested || results.Revision != manualRevision) return;
             PresentResults(results);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception) when (songTarget != null || request.IsCancellationRequested)
+        {
+            if (!request.IsCancellationRequested) SetHint(ui => ui.SongSearchFailed);
+        }
         finally { if (search == request) search = null; }
     }
 

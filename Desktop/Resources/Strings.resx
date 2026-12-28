@@ -401,4 +401,43 @@
   <data name="AllowControls" xml:space="preserve"><value>Allow Sonos control</value></data>
   <data name="LineSeek" xml:space="preserve"><value>Double-click a lyric to seek</value></data>
   <data name="MediaKeys" xml:space="preserve"><value>Playback shortcuts</value></data>
+  <data name="Storefront" xml:space="preserve">
+    <value>iTunes country or region</value>
+  </data>
+  <data name="SongHint" xml:space="preserve">
+    <value>Search iTunes in your Apple Music account’s region.</value>
+  </data>
+  <data name="SongActions" xml:space="preserve">
+    <value>Hover or tap a song to choose how to play it.</value>
+  </data>
+  <data name="PlayNow" xml:space="preserve">
+    <value>Play now</value>
+  </data>
+  <data name="PlayNext" xml:space="preserve">
+    <value>Play next</value>
+  </data>
+  <data name="PlayLast" xml:space="preserve">
+    <value>Play last</value>
+  </data>
+  <data name="AddingSong" xml:space="preserve">
+    <value>Adding to Sonos…</value>
+  </data>
+  <data name="SongAdded" xml:space="preserve">
+    <value>Added to queue</value>
+  </data>
+  <data name="QueueUnsupported" xml:space="preserve">
+    <value>Switch to a regular Sonos queue first.</value>
+  </data>
+  <data name="QueueAccount" xml:space="preserve">
+    <value>Play an Apple Music song in Sonos first to select an account.</value>
+  </data>
+  <data name="AddedOnly" xml:space="preserve">
+    <value>Added to queue. Could not start playback.</value>
+  </data>
+  <data name="QueueFailed" xml:space="preserve">
+    <value>Could not confirm the change. Check the Sonos queue before retrying.</value>
+  </data>
+  <data name="SongSearchFailed" xml:space="preserve">
+    <value>Could not search iTunes. Try again later.</value>
+  </data>
 </root>

@@ -57,6 +57,15 @@ public sealed partial class SonosSource
         return new(room.Id, PlaybackTarget(group), actions, mode, volume, muted, duration, MediaUri);
     }
 
+    private async Task VerifyGroupAsync(ControlState expected, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var topology = new ZoneGroupState(await players[expected.RoomId].GetZoneGroupStateAsync());
+        var group = topology.Groups.Single(g => g.Contains(expected.RoomId));
+        if (PlaybackTarget(group) != expected.Group) throw new InvalidOperationException();
+        token.ThrowIfCancellationRequested();
+    }
+
     public async Task ExecuteAsync(ControlState expected, ControlAction action, int value, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
@@ -81,10 +90,7 @@ public sealed partial class SonosSource
         if (action is ControlAction.Shuffle or ControlAction.Repeat &&
             (await transport.GetTransportSettings(0).Required()).PlayMode != current.Mode)
             throw new InvalidOperationException();
-        var topology = new ZoneGroupState(await players[current.RoomId].GetZoneGroupStateAsync());
-        var group = topology.Groups.Single(g => g.Contains(current.RoomId));
-        if (PlaybackTarget(group) != expected.Group) throw new InvalidOperationException();
-        token.ThrowIfCancellationRequested();
+        await VerifyGroupAsync(expected, token);
         switch (action)
         {
             case ControlAction.Play: await transport.Play(0, "1").Required(); break;
