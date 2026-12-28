@@ -51,7 +51,7 @@ public sealed partial class LyricsSession
     }
 
     private async Task<Lyrics> ResolveAsync(SearchProvider provider, Track track, Binding? selected,
-        long epoch, CancellationToken token, bool background = false)
+        long epoch, CancellationToken token, Action? onResponse = null, bool background = false)
     {
         var key = MapKey(provider.Name, track);
         var cached = provider.CacheAllowed ? selected ?? Cache.Match(key) : null;
@@ -74,8 +74,12 @@ public sealed partial class LyricsSession
             MatchLog.Step("cached-match-miss");
             return new(Status.Missing, provider.Name);
         }
-        var ranked = await TimedAsync(ct => provider is NetEaseProvider net
-            ? net.RankCachedAsync(track, Cache, epoch, ct) : provider.RankedAsync(track, ct), token);
+        var ranked = await TimedAsync(ct => provider switch
+        {
+            NetEaseProvider net => net.RankCachedAsync(track, Cache, epoch, ct, onResponse),
+            LrcLib lrc => lrc.RankedWithAliasAsync(track, Cache.Title(track.Key)?.Song, ct),
+            _ => provider.RankedAsync(track, ct)
+        }, token);
         if (ranked.Length == 0 && provider.CacheAllowed && provider is not NetEaseProvider)
             Cache.SaveMiss(key, 12, epoch);
         int before = ranked.Length;
@@ -154,6 +158,7 @@ public sealed partial class LyricsSession
     {
         if (Revision != results.Revision || !results.Items.Contains(selected)) return Status.Missing;
         var epoch = Cache.Generation;
+        var selectionEpoch = Cache.SelectionGeneration;
         using var log = new MatchLog(cachePath, selected.Source, playing, "manual-load");
         MatchLog.Step("load-lyrics", new { selected.Id, song = MatchLog.Song(selected.Song) });
         Lyrics result;
@@ -180,12 +185,12 @@ public sealed partial class LyricsSession
             song = playing;
             Current = result = result with { Match = "Manual · " + selected.Id, Recording = selected.Song };
             MatchWarning = null;
-            if (epoch != Cache.Generation || !sources.Any(p => p.CacheAllowed && p.Name == selected.Source))
+            if (!sources.Any(p => p.CacheAllowed && p.Name == selected.Source))
                 return result.Status;
             Cache.Invalidate();
             epoch = Cache.Generation;
         }
-        if (song != null) await Task.Run(() => Remember(song, selected, result, true, null, epoch));
+        if (song != null) await Task.Run(() => Remember(song, selected, result, true, null, epoch, selectionEpoch));
         return result.Status;
     }
 }

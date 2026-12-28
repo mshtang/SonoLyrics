@@ -33,6 +33,34 @@ public sealed class LrcLib : SearchProvider
     public override Task<Candidate[]> SearchAsync(string query, Track? track, CancellationToken token) =>
         track == null ? Request("q=" + Uri.EscapeDataString(query), null, token) : RankedAsync(track, token);
 
+    internal override async Task<Lyrics> ReloadAsync(string id, Track song, CancellationToken token)
+    {
+        if (long.TryParse(id, out var numeric) && numeric > 0)
+        {
+            Requests.Count("lrclib.get");
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"get/{numeric}");
+            request.Headers.UserAgent.ParseAdd($"SonoLyrics/{AppVersion.Current} (Windows desktop)");
+            using var response = await Client.SendAsync(request, token);
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return new(Status.Missing, Name);
+            response.EnsureSuccessStatusCode();
+            var item = await response.Content.ReadFromJsonAsync<SearchResultItem>(token);
+            return item == null ? new(Status.Missing, Name) : Parse(item);
+        }
+        var items = await SearchAsync($"{song.Title} {song.Artist}".Trim(), null, token);
+        var found = items.FirstOrDefault(c => c.Id == id);
+        return found == null ? new(Status.Missing, Name) : await found.Load(token);
+    }
+
+    internal async Task<Candidate[]> RankedWithAliasAsync(Track track, Track? localized, CancellationToken token)
+    {
+        var primary = await RankedAsync(track, token);
+        if (primary.Length > 0 || localized == null || string.IsNullOrWhiteSpace(localized.Title)) return primary;
+        if (Matcher.TitleKey(localized.Title) == Matcher.TitleKey(track.Title) &&
+            Matcher.Key(localized.Artist) == Matcher.Key(track.Artist)) return primary;
+        MatchLog.Step("lrclib-localized-fallback", MatchLog.Song(localized));
+        return await RankedAsync(localized with { DurationMs = track.DurationMs ?? localized.DurationMs }, token);
+    }
+
     internal override async Task<Candidate[]> RankedAsync(Track track, CancellationToken token)
     {
         if (string.IsNullOrWhiteSpace(track.Title)) return [];

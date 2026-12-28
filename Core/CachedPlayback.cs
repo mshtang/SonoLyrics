@@ -7,33 +7,46 @@ public sealed partial class LyricsSession
     private static string Identity(Track track)
     {
         if (!string.IsNullOrWhiteSpace(track.StableId)) return track.Key;
-        static string Normal(string text) => Matcher.Simplify(text.Normalize().Trim()).ToUpperInvariant();
-        return JsonSerializer.Serialize(new { Title = Normal(track.Title), Artist = Normal(track.Artist),
-            Album = Normal(track.Album), track.DurationMs });
+        var title = Matcher.TitleKey(track.Title);
+        var version = Matcher.Version(track.Title);
+        var artist = string.Join(",", Matcher.ArtistKeys(track.Artist).OrderBy(x => x, StringComparer.Ordinal));
+        var album = Matcher.AlbumKey(track.Album);
+        return JsonSerializer.Serialize(new { Title = title, Version = version, Artist = artist, Album = album });
     }
 
-    private static string MapKey(string source, Track track) => "match:1|" + source + "|" + Identity(track);
+    private static string MapKey(string source, Track track) => "match:2|" + source + "|" + Identity(track);
 
     private static bool Compatible(Track current, Binding saved, bool manual)
     {
-        if (!manual && saved.Rules != 1) return false;
+        if (manual) return true;
+        if (saved.Rules != 1) return false;
         var original = saved.Original;
         if (current.DurationMs is int a && original.DurationMs is int b && Math.Abs((long)a - b) > 5000) return false;
         return current.Title.Length == 0 || original.Title.Length == 0 || Matcher.Version(current.Title) == Matcher.Version(original.Title);
     }
 
-    private void Remember(Track original, Candidate hit, Lyrics result, bool manual, int? gap, long epoch)
+    private void Remember(Track original, Candidate hit, Lyrics result, bool manual, int? gap, long epoch, long? selectionEpoch = null)
     {
-        if (result.Source != hit.Source || epoch != Cache.Generation) return;
-        if (string.IsNullOrWhiteSpace(original.StableId) && (string.IsNullOrWhiteSpace(original.Artist)
-            || string.IsNullOrWhiteSpace(original.Title) || original.DurationMs == null && string.IsNullOrWhiteSpace(original.Album))) return;
+        if (result.Source != hit.Source) return;
+        if (!manual && epoch != Cache.Generation) return;
+        long choiceEpoch = selectionEpoch ?? Cache.SelectionGeneration;
+        if (manual && choiceEpoch != Cache.SelectionGeneration) return;
+        bool missingKey = string.IsNullOrWhiteSpace(original.StableId) && (manual
+            ? string.IsNullOrWhiteSpace(original.Title)
+            : string.IsNullOrWhiteSpace(original.Artist) || string.IsNullOrWhiteSpace(original.Title)
+                || original.DurationMs == null && string.IsNullOrWhiteSpace(original.Album));
+        if (missingKey)
+        {
+            MatchLog.Step("manual-unkeyable");
+            return;
+        }
         Binding match = new(hit.Source, hit.Id, original, hit.Song, hit.Score, gap);
         Cache.ActiveBody = match.BodyKey;
-        Cache.SaveBody(match.BodyKey, result, epoch);
-        Cache.SaveMatch(manual ? Identity(original) : MapKey(hit.Source, original), match, manual, epoch);
-        if (manual && epoch == Cache.Generation)
+        if (epoch == Cache.Generation) Cache.SaveBody(match.BodyKey, result, epoch);
+        Cache.SaveMatch(manual ? Identity(original) : MapKey(hit.Source, original), match, manual, manual ? choiceEpoch : epoch);
+        if (manual && choiceEpoch == Cache.SelectionGeneration)
         {
-            if (Cache.Warning != null) MatchWarning = Cache.Warning;
+            if (Cache.Warning != null) lock (gate) MatchWarning = Cache.Warning;
             Cache.Remove(Bucket.Misses, "body|" + match.BodyKey, epoch);
         }
     }

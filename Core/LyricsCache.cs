@@ -33,7 +33,7 @@ internal sealed class LyricsCache
     private readonly object gate = new();
     private readonly Dictionary<string, Item> index = [];
     private readonly Dictionary<string, (Entry Entry, int Size, long Tick)> memory = [];
-    private long tick, generation;
+    private long tick, generation, selectionGeneration;
     private DateTimeOffset? cleaned;
     private volatile string? warning;
     public string? Warning => warning;
@@ -46,6 +46,7 @@ internal sealed class LyricsCache
     private readonly int cluster = 4096;
     private DateTimeOffset Now => clock.GetUtcNow();
     public long Generation => Interlocked.Read(ref generation);
+    public long SelectionGeneration => Interlocked.Read(ref selectionGeneration);
     public string? ActiveBody { get; set; }
     public bool Enabled => Volatile.Read(ref enabled);
 
@@ -83,7 +84,7 @@ internal sealed class LyricsCache
             try
             {
                 using var mutex = new Mutex(false, mutexName);
-                try { if (!mutex.WaitOne(maintenance ? 2000 : 50)) { warning = "缓存正在使用，请稍后重试。"; return; } }
+                try { if (!mutex.WaitOne(maintenance ? 2000 : 250)) { warning = "缓存正在使用，请稍后重试。"; return; } }
                 catch (AbandonedMutexException) { indexed = false; }
                 try
                 {
@@ -201,6 +202,7 @@ internal sealed class LyricsCache
     public void Clear(bool choices = false, bool? enable = null)
     {
         Interlocked.Increment(ref generation);
+        if (choices) Interlocked.Increment(ref selectionGeneration);
         Mutate(() =>
         {
             warning = null;
@@ -259,7 +261,8 @@ internal sealed class LyricsCache
 
     private void Put(Bucket kind, Entry entry, long epoch)
     {
-        if ((!enabled && kind != Bucket.Selections) || epoch != Generation) return;
+        bool choice = kind == Bucket.Selections;
+        if ((!enabled && !choice) || epoch != (choice ? SelectionGeneration : Generation)) return;
         var data = JsonSerializer.SerializeToUtf8Bytes(entry, Json);
         if (data.Length > 1 << 20) return;
         Write(kind, entry.Key, data, epoch, entry);
@@ -298,7 +301,7 @@ internal sealed class LyricsCache
         bool choice = kind == Bucket.Selections;
         Mutate(() =>
         {
-            if (epoch != Generation || (!enabled && !choice)) return;
+            if (epoch != (choice ? SelectionGeneration : Generation) || (!enabled && !choice)) return;
             string path = FileFor(kind, key);
             var size = Size(data.Length);
             if (!choice) Trim(size, 1, path);

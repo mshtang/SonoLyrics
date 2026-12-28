@@ -28,7 +28,7 @@ public class AppleTrackTests
             Track source = new("爱不单行", "Ye Xuanqing", "爱不单行 - Single", 237000);
             Track localized = source with { Artist = "叶炫清" };
             var cache = new LyricsCache(folder.FullName);
-            cache.SaveMiss(NetEaseProvider.QueryKey(source).Replace("query:3:", "query:2:"), 12, 0);
+            cache.SaveMiss(NetEaseProvider.QueryKey(source).Replace("query:4:", "query:3:"), 12, 0);
             cache.SaveMiss(NetEaseProvider.QueryKey(localized), 12, 0);
             List<string> requests = [];
             using var client = new HttpClient(new Stub(uri =>
@@ -240,7 +240,7 @@ public class AppleTrackTests
             Track source = new("都挺好 (Live)", "Sean Tang", "这!就是原创 第九期 (Live)", 279000, "applemusic:1681570090");
             Track local = source with { Artist = "唐汉霄", StableId = null };
             cache.SaveTitle(source.Key, new("cn", local), 0);
-            cache.SaveMiss(NetEaseProvider.QueryKey(local).Replace("query:3:", "query:2:"), 12, 0);
+            cache.SaveMiss(NetEaseProvider.QueryKey(local).Replace("query:4:", "query:3:"), 12, 0);
             List<string> queries = [];
             using var client = new HttpClient(new Stub(uri =>
             {

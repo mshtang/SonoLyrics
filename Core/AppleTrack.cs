@@ -37,21 +37,21 @@ public sealed partial class NetEaseProvider
         RankCachedAsync(track, null, 0, token);
 
     internal static string QueryKey(Track song) =>
-        "query:3:" + Matcher.Simplify($"{song.Title} {song.Artist}".Trim()).ToUpperInvariant() + "|" + song.Album + "|" + song.DurationMs;
+        "query:4:" + Matcher.Simplify($"{song.Title} {song.Artist}".Trim()).ToUpperInvariant() + "|" + song.Album + "|" + song.DurationMs;
 
     private static IEnumerable<string> Queries(Track song)
     {
         yield return $"{song.Title} {song.Artist}".Trim();
-        yield return song.Title.Trim();
-        // Strip a version suffix only for discovery. Ranking always sees the full version.
-        static string BaseName(string name) => Regex.Replace(name,
-            @"\s*[(（](?:live|现场|現場|acoustic|remix|remaster(?:ed)?)[)）]\s*$", "", RegexOptions.IgnoreCase).Trim();
-        string title = BaseName(song.Title), album = BaseName(song.Album);
+        var cleanTitle = Matcher.StripBenignTitle(song.Title);
+        yield return cleanTitle.Length > 0 ? cleanTitle : song.Title.Trim();
+        // Strip benign and version suffixes only for discovery. Ranking always sees the full version.
+        string title = Matcher.BaseQueryTitle(song.Title), album = Matcher.BaseQueryTitle(song.Album);
         if (title.Length > 0 && album.Length > 0 && Matcher.Key(title) != Matcher.AlbumKey(album))
             yield return $"{title} {album}";
     }
 
-    internal async Task<Candidate[]> RankCachedAsync(Track original, LyricsCache? cache, long epoch, CancellationToken token)
+    internal async Task<Candidate[]> RankCachedAsync(Track original, LyricsCache? cache, long epoch, CancellationToken token,
+        Action? onResponse = null)
     {
         long id = 0;
         bool apple = original.StableId?.StartsWith(AppleTrack.Prefix, StringComparison.Ordinal) == true &&
@@ -85,6 +85,7 @@ public sealed partial class NetEaseProvider
                 if (fetched.Contains(query)) continue;
                 MatchLog.Step("search", query);
                 pool.AddRange(await SearchCatalogAsync(query, token));
+                onResponse?.Invoke();
                 fetched.Add(query);
                 // With warm iTunes metadata the original query can still be the only one
                 // that returns the right recording. Try both identities on its results.
@@ -112,7 +113,7 @@ public sealed partial class NetEaseProvider
             try { first = await SearchOnce(original, primaryOnly: true); }
             catch (Exception e) when (apple && e is (HttpRequestException or System.Text.Json.JsonException))
             { MatchLog.Step("search-error", MatchLog.Error(e)); }
-            if (first.Length > 0 && (!apple || first[0].Score >= 88)) return first;
+            if (first.Length > 0 && first[0].Score >= 88) return first;
         }
         var local = known ?? await LocalizedAsync(original, id, cache, epoch, token);
         if (local?.DurationMs is int duration && (original.DurationMs == null || Math.Abs((long)duration - original.DurationMs.Value) <= 5000))
@@ -129,7 +130,7 @@ public sealed partial class NetEaseProvider
         return first.Length > 0 ? first : await SearchOnce(original);
     }
 
-    private static bool Chinese(string text) => Regex.IsMatch(text, @"[\u4e00-\u9fff]");
+    private static bool Chinese(string text) => Matcher.HasHan(text);
 
     private static Track? LocalTrack(Recording item, bool simplify)
     {
@@ -137,15 +138,14 @@ public sealed partial class NetEaseProvider
             string.IsNullOrWhiteSpace(item.ArtistName) || item.TrackTimeMillis <= 0) return null;
         if (!simplify) return new(item.TrackName, item.ArtistName, item.CollectionName ?? "",
             item.TrackTimeMillis, AppleTrack.Prefix + item.TrackId);
-        var title = Regex.Replace(Matcher.Simplify(item.TrackName),
-            @"\s*[(（][^()（）]*《[^()（）]+》(?:插曲|主题曲|片尾曲|片头曲)[)）]$", "");
+        var title = Matcher.StripBenignTitle(item.TrackName);
         return string.IsNullOrWhiteSpace(title) ? null : new Track(title, Matcher.Simplify(item.ArtistName),
             Matcher.Simplify(item.CollectionName ?? ""), item.TrackTimeMillis, AppleTrack.Prefix + item.TrackId);
     }
 
     private static Track? SelectRecording(Track original, Recording[] items, bool simplify)
     {
-        var title = Matcher.Key(original.Title);
+        var title = Matcher.TitleKey(original.Title);
         var artist = Matcher.Key(original.Artist);
         var album = Matcher.AlbumKey(original.Album);
         var version = Matcher.Version(original.Title);
@@ -154,7 +154,7 @@ public sealed partial class NetEaseProvider
         {
             if (item == null || LocalTrack(item, simplify) is not { } song || Matcher.Version(song.Title) != version) continue;
             int delta = Math.Abs(original.DurationMs!.Value - song.DurationMs!.Value);
-            bool sameTitle = title == Matcher.Key(song.Title), sameArtist = artist == Matcher.Key(song.Artist);
+            bool sameTitle = title == Matcher.TitleKey(song.Title), sameArtist = artist == Matcher.Key(song.Artist);
             bool sameAlbum = album.Length > 0 && album == Matcher.AlbumKey(song.Album);
             if (delta > 5000 || Chinese(original.Title) && !sameTitle || Chinese(original.Artist) && !sameArtist) continue;
             // A fully translated hit has no shared text. Require a unique close recording.
@@ -182,8 +182,9 @@ public sealed partial class NetEaseProvider
             _ => search ? ["hk", "tw", "cn"] : ["cn", "hk", "tw"]
         };
         var key = display == null ? original.Key : DisplayKey(original, display.Value);
+        var searchTitle = Matcher.StripBenignTitle(original.Title);
         var path = search
-            ? "search?term=" + Uri.EscapeDataString($"{original.Title} {original.Artist}".Trim()) + "&entity=song&limit=20"
+            ? "search?term=" + Uri.EscapeDataString($"{searchTitle} {original.Artist}".Trim()) + "&entity=song&limit=20"
             : $"lookup?id={id}";
         foreach (var country in regions)
         {
@@ -212,8 +213,10 @@ public sealed partial class NetEaseProvider
             MatchLog.Step("itunes-results", new { count = items.Length, candidate = target == null ? null : MatchLog.Song(target) });
             if (target == null || (display is { } language
                 ? !OriginalCredits.UsesScript(target, language, japaneseCatalog: true)
-                : !Chinese(target.Title + target.Artist) ||
-                    search && QueryKey(target with { DurationMs = original.DurationMs }) == QueryKey(original)))
+                : search && Chinese(original.Title) && !Chinese(original.Artist)
+                    ? !Chinese(target.Artist)
+                    : !Chinese(target.Title + target.Artist) ||
+                        search && QueryKey(target with { DurationMs = original.DurationMs }) == QueryKey(original)))
             {
                 if (search || items.Length == 0 || target != null) cache?.SaveMiss(miss, search ? 12 : 168, epoch);
                 continue;

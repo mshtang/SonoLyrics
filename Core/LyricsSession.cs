@@ -87,10 +87,11 @@ public sealed partial class LyricsSession(IEnumerable<IProvider> providers, stri
         {
             token.ThrowIfCancellationRequested();
             using var log = new MatchLog(cachePath, provider.Name, track);
+            bool responded = false;
             try
             {
                 var result = provider is SearchProvider catalog
-                    ? await ResolveAsync(catalog, track, selected?.Source == catalog.Name ? selected : null, epoch, token)
+                    ? await ResolveAsync(catalog, track, selected?.Source == catalog.Name ? selected : null, epoch, token, () => responded = true)
                     : await SimpleAsync(provider, track, epoch, token);
                 token.ThrowIfCancellationRequested();
                 if (result.Status != Status.Unavailable) outages.TryRemove(provider.Name, out _);
@@ -110,7 +111,8 @@ public sealed partial class LyricsSession(IEnumerable<IProvider> providers, stri
             {
                 token.ThrowIfCancellationRequested();
                 log.Fail("exception", error);
-                outages[provider.Name] = DateTimeOffset.UtcNow.AddMinutes(1);
+                if (!responded || error is not OperationCanceledException)
+                    outages[provider.Name] = DateTimeOffset.UtcNow.AddMinutes(1);
                 failed = true;
             }
         }
