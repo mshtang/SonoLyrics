@@ -82,6 +82,7 @@ public sealed partial class MainWindow
         var origin = AppWindow.Position;
         var size = AppWindow.Size;
         // Move to the strip monitor before measuring against the tool window's own DPI.
+        ((OverlappedPresenter)window.AppWindow.Presenter).IsAlwaysOnTop = presenter.IsAlwaysOnTop;
         window.AppWindow.Move(origin);
         window.ShowAtStrip(area, origin, size);
     }

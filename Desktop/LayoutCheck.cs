@@ -437,6 +437,10 @@ public sealed partial class MainWindow
         presenter.IsAlwaysOnTop = false;
         ToggleMinimal(this, new());
         await Task.Delay(500);
+        if (((Microsoft.UI.Windowing.OverlappedPresenter)AppWindow.Presenter).IsAlwaysOnTop)
+            throw new InvalidOperationException("Unpinned strip was forced topmost");
+        if (foregroundHook != 0 || captureHook != 0)
+            throw new InvalidOperationException("Taskbar hook installed while unpinned");
         CheckStripBorders();
         await Capture("minimal");
         ShowStripSettings(this, new());
@@ -567,6 +571,33 @@ public sealed partial class MainWindow
         presenter.Restore();
         await Task.Delay(400);
         presenter.IsAlwaysOnTop = true;
+        var savedStrip = stripBounds;
+        var checkDisplay = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(AppWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Primary);
+        var outer = checkDisplay.OuterBounds;
+        var work = checkDisplay.WorkArea;
+        int stripH = Pixels(MinStripHeight);
+        int stripW = Pixels(360);
+        int targetX = outer.X + (outer.Width - stripW) / 2;
+        int targetY = outer.Y + (outer.Height - stripH) / 2;
+        bool testTaskbarBounds = false;
+        if (work.Y + work.Height < outer.Y + outer.Height) { targetY = outer.Y + outer.Height - stripH; testTaskbarBounds = true; }
+        else if (work.Y > outer.Y) { targetY = outer.Y; testTaskbarBounds = true; }
+        else if (work.X > outer.X) { targetX = outer.X; testTaskbarBounds = true; }
+        else if (work.X + work.Width < outer.X + outer.Width) { targetX = outer.X + outer.Width - stripW; testTaskbarBounds = true; }
+        stripBounds = new(targetX, targetY, 360, MinStripHeight);
+        ToggleMinimal(this, new());
+        await Task.Delay(400);
+        if (!((Microsoft.UI.Windowing.OverlappedPresenter)AppWindow.Presenter).IsAlwaysOnTop)
+            throw new InvalidOperationException("Pinned strip was not topmost");
+        if (foregroundHook == 0 || captureHook == 0)
+            throw new InvalidOperationException("Taskbar hook missing while pinned");
+        if (testTaskbarBounds && (AppWindow.Position.X != targetX || AppWindow.Position.Y != targetY))
+            throw new InvalidOperationException($"Strip was clamped off taskbar: expected {targetX},{targetY}, got {AppWindow.Position.X},{AppWindow.Position.Y}");
+        ToggleMinimal(this, new());
+        await Task.Delay(400);
+        if (foregroundHook != 0 || captureHook != 0)
+            throw new InvalidOperationException("Taskbar hook leaked after leaving minimal mode");
+        stripBounds = savedStrip;
     }
 
     private async Task CheckInterlude()

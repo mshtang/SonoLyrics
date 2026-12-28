@@ -85,6 +85,86 @@ public sealed partial class MainWindow
     [DllImport("user32.dll")]
     private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
 
+    private delegate void WinEventProc(nint hook, uint eventType, nint hwnd, int idObject, int idChild,
+        uint eventThread, uint eventTime);
+
+    [DllImport("user32.dll")]
+    private static extern nint SetWinEventHook(uint eventMin, uint eventMax, nint module,
+        WinEventProc proc, uint processId, uint threadId, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern bool UnhookWinEvent(nint hook);
+
+    [DllImport("user32.dll")]
+    private static extern nint GetAncestor(nint hwnd, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern nint GetWindow(nint hwnd, uint cmd);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(nint hwnd, char[] className, int maxCount);
+
+    private WinEventProc? taskbarHookProc;
+    private nint foregroundHook, captureHook;
+
+    private static bool IsTaskbarWindow(nint hwnd)
+    {
+        if (hwnd == 0) return false;
+        var buffer = new char[64];
+        int length = GetClassName(hwnd, buffer, buffer.Length);
+        return length > 0 && buffer.AsSpan(0, length) is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd";
+    }
+
+    private static bool Overlaps(WindowRect a, WindowRect b) =>
+        a.Left < b.Right && a.Right > b.Left && a.Top < b.Bottom && a.Bottom > b.Top;
+
+    private void UpdateStripTaskbarHook(bool enabled)
+    {
+        if (enabled && minimal && presenter.IsAlwaysOnTop && !lifetime.IsCancellationRequested)
+        {
+            const uint WINEVENT_SKIPOWNPROCESS = 0x0002;
+            taskbarHookProc ??= OnTaskbarWinEvent;
+            if (foregroundHook == 0)
+                foregroundHook = SetWinEventHook(0x0003, 0x0003, 0, taskbarHookProc, 0, 0, WINEVENT_SKIPOWNPROCESS);
+            if (captureHook == 0)
+                captureHook = SetWinEventHook(0x0008, 0x0009, 0, taskbarHookProc, 0, 0, WINEVENT_SKIPOWNPROCESS);
+            return;
+        }
+        if (foregroundHook != 0) { UnhookWinEvent(foregroundHook); foregroundHook = 0; }
+        if (captureHook != 0) { UnhookWinEvent(captureHook); captureHook = 0; }
+    }
+
+    private void OnTaskbarWinEvent(nint hook, uint eventType, nint hwnd, int idObject, int idChild,
+        uint eventThread, uint eventTime)
+    {
+        if (hwnd == 0 || !minimal || !presenter.IsAlwaysOnTop || lifetime.IsCancellationRequested) return;
+        nint root = GetAncestor(hwnd, 2); // GA_ROOT
+        if (IsTaskbarWindow(root == 0 ? hwnd : root))
+            DispatcherQueue.TryEnqueue(EnsureStripAboveTaskbar);
+    }
+
+    private void EnsureStripAboveTaskbar()
+    {
+        if (!minimal || !presenter.IsAlwaysOnTop || lifetime.IsCancellationRequested) return;
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        if (!GetWindowRect(hwnd, out var stripRect)) return;
+        bool obscured = false;
+        int steps = 0;
+        for (nint cur = GetWindow(hwnd, 3); cur != 0 && steps++ < 256; cur = GetWindow(cur, 3)) // GW_HWNDPREV
+        {
+            if (IsTaskbarWindow(cur) && GetWindowRect(cur, out var barRect) && Overlaps(stripRect, barRect))
+            {
+                obscured = true;
+                break;
+            }
+        }
+        if (!obscured) return;
+        const uint flags = 0x0013; // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
+        SetWindowPos(hwnd, -1, 0, 0, 0, 0, flags); // HWND_TOPMOST
+        if (stripSettings != null)
+            SetWindowPos(WinRT.Interop.WindowNative.GetWindowHandle(stripSettings), -1, 0, 0, 0, 0, flags);
+    }
+
     private void SetStripBorder(bool hidden)
     {
         var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
@@ -183,6 +263,7 @@ public sealed partial class MainWindow
             syllable = -1;
             if (highlighted >= 0) rows[highlighted].Original.TextHighlighters.Clear();
             RememberStrip();
+            UpdateStripTaskbarHook(false);
             SetStripBorder(false);
             AppWindow.SetPresenter(presenter);
             if (AppWindowTitleBar.IsCustomizationSupported())
@@ -208,7 +289,13 @@ public sealed partial class MainWindow
         syllable = -1;
         UpdateInterlude(null);
         mode = DisplayMode.Minimal;
-        var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+        var display = stripBounds == null
+            ? DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary)
+            : DisplayArea.GetFromRect(new(stripBounds.X, stripBounds.Y,
+                Math.Max(1, Pixels(stripBounds.Width)), Math.Max(1, Pixels(stripBounds.Height))),
+                DisplayAreaFallback.Primary);
+        var area = display.WorkArea;
+        var bounds = stripBounds == null ? area : display.OuterBounds;
         int width = Math.Min((int)(area.Width * .9), Pixels(Math.Max(stripBounds?.Width ?? 760, 360)));
         int height = Math.Min(area.Height, Pixels(Math.Clamp(stripBounds?.Height ?? 80, MinStripHeight, 160)));
         int x = stripBounds?.X ?? area.X + (area.Width - width) / 2;
@@ -223,12 +310,15 @@ public sealed partial class MainWindow
         floating.IsMaximizable = floating.IsMinimizable = false;
         floating.IsResizable = true;
         floating.SetBorderAndTitleBar(true, false);
-        floating.IsAlwaysOnTop = true;
+        floating.IsAlwaysOnTop = presenter.IsAlwaysOnTop;
         AppWindow.SetPresenter(floating);
-        AppWindow.MoveAndResize(new(Math.Clamp(x, area.X, area.X + area.Width - width),
-            Math.Clamp(y, area.Y, area.Y + area.Height - height), width, height));
+        int maxX = Math.Max(bounds.X, bounds.X + bounds.Width - width);
+        int maxY = Math.Max(bounds.Y, bounds.Y + bounds.Height - height);
+        AppWindow.MoveAndResize(new(Math.Clamp(x, bounds.X, maxX), Math.Clamp(y, bounds.Y, maxY), width, height));
         SetStripBorder(true);
         SetStripBackdrop(true);
+        UpdateStripTaskbarHook(presenter.IsAlwaysOnTop);
+        if (presenter.IsAlwaysOnTop) EnsureStripAboveTaskbar();
         ApplyStripOpacity();
         ModeChanged();
         ScheduleCue();
