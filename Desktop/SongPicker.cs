@@ -11,8 +11,11 @@ public sealed partial class MainWindow
 {
     private ControlState? songTarget;
     private Grid? visibleActions;
-    private record SongCommand(ControlState Target, CatalogSong Song, QueueAction Action);
+    private PlaybackSource? displayedSource;
+    private record SongCommand(ControlState Target, CatalogSong Song, QueueAction Action,
+        string? RadioUri, Transport? State);
     private SongCommand? pendingSong;
+    private (SongCommand Command, ContentDialog Dialog)? radioPrompt;
 
     private void SearchSongClick(object sender, RoutedEventArgs e)
     {
@@ -55,6 +58,7 @@ public sealed partial class MainWindow
         if (visibleActions == actions) return;
         if (visibleActions != null) visibleActions.Visibility = Visibility.Collapsed;
         visibleActions = actions;
+        displayedSource = null;
         if (actions != null)
         {
             RefreshSongActions();
@@ -65,16 +69,24 @@ public sealed partial class MainWindow
     private void RefreshSongActions()
     {
         if (visibleActions is not { } actions) return;
-        var radio = controlState?.IsRadio == true;
-        Grid.SetColumnSpan((Button)actions.Children[0], radio ? actions.ColumnDefinitions.Count : 1);
-        for (int i = 1; i < actions.Children.Count; i++)
-            actions.Children[i].Visibility = radio ? Visibility.Collapsed : Visibility.Visible;
+        var source = controlState?.Source ?? PlaybackSource.Unknown;
+        if (displayedSource == source) return;
+        displayedSource = source;
+        var queue = source == PlaybackSource.Queue;
+        foreach (var button in actions.Children.OfType<Button>())
+        {
+            var now = button.Tag is QueueAction.Now;
+            button.Visibility = ShowWhen(now || queue);
+            button.IsEnabled = queue || (now && source == PlaybackSource.Radio);
+            Grid.SetColumnSpan(button, now && !queue ? actions.ColumnDefinitions.Count : 1);
+        }
     }
 
     private void PresentSongs(CatalogSong[] songs)
     {
         OptionsScroll.ChangeView(null, 0, null, true);
-        SetHint(ui => songs.Length == 0 ? ui.NoResults : ui.SongActions);
+        if (songs.Length == 0) SetHint(ui => ui.NoResults);
+        else SetHint(SongActionHint);
         foreach (var song in songs)
         {
             var row = new Grid();
@@ -98,11 +110,13 @@ public sealed partial class MainWindow
                 var button = new Button
                 {
                     Content = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center },
-                    Padding = new(2), MinHeight = 40, HorizontalAlignment = HorizontalAlignment.Stretch,
+                    Tag = action, Padding = new(2), MinHeight = 40, HorizontalAlignment = HorizontalAlignment.Stretch,
                     VerticalAlignment = VerticalAlignment.Stretch
                 };
                 AutomationProperties.SetName(button, $"{label} · {song.TrackName}");
-                button.Click += (_, _) => RequestSong(song, action);
+#if !LAYOUT_CHECK
+                button.Click += async (_, _) => await RequestSong(song, action);
+#endif
                 Grid.SetColumn(button, actions.ColumnDefinitions.Count);
                 actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new(1, GridUnitType.Star) });
                 actions.Children.Add(button);
@@ -124,22 +138,85 @@ public sealed partial class MainWindow
         }
     }
 
-    private void RequestSong(CatalogSong song, QueueAction action)
+    private string SongActionHint(LocalizationService ui) => controlState?.Source switch
     {
-#if !LAYOUT_CHECK
-        if (songTarget == null || !ControlsVisible || pendingSong != null || !SearchSubmit.IsEnabled) return;
-        pendingSong = new(songTarget, song, action);
+        PlaybackSource.Queue or PlaybackSource.Radio => ui.SongActions,
+        _ => ui.QueueUnsupported
+    };
+
+    private bool SongRequestCurrent(SongCommand command)
+    {
+        if (lifetime.IsCancellationRequested || !ReferenceEquals(songTarget, command.Target) ||
+            !ControlsVisible || controlState!.RoomId != command.Target.RoomId ||
+            controlState.Group != command.Target.Group) return false;
+        if (command.RadioUri == null) return controlState.Source == PlaybackSource.Queue;
+        return command.Action == QueueAction.Now && controlState.Source == PlaybackSource.Radio &&
+            controlState.SourceUri == command.RadioUri && snapshot?.State == command.State;
+    }
+
+    private void DismissRadioPrompt()
+    {
+        if (radioPrompt is not { } prompt) return;
+        radioPrompt = null;
+        prompt.Dialog.Hide();
+    }
+
+    private async Task RequestSong(CatalogSong song, QueueAction action)
+    {
+        if (songTarget == null || !ControlsVisible || radioPrompt != null ||
+            pendingSong != null || !SearchSubmit.IsEnabled) return;
+        var command = new SongCommand(songTarget, song, action,
+            controlState!.Source == PlaybackSource.Radio ? controlState.SourceUri : null, snapshot?.State);
+        if (!SongRequestCurrent(command)) return;
         ShowActions(null);
+        if (command.RadioUri != null)
+        {
+            try
+            {
+                if (!await ConfirmRadio(command)) return;
+            }
+            catch (Exception)
+            {
+                if (SongRequestCurrent(command)) SetHint(ui => ui.QueueFailed);
+                return;
+            }
+        }
+        SubmitSong(command);
+    }
+
+    private void SubmitSong(SongCommand command)
+    {
+        // A poll may still own the read slot when the dialog completes.
+        if (!SongRequestCurrent(command)) return;
+        pendingSong = command;
         SetHint(ui => ui.AddingSong);
         calibrating?.Cancel();
         DispatchCommand();
-#endif
+    }
+
+    private async Task<bool> ConfirmRadio(SongCommand command)
+    {
+        var dialog = new ContentDialog
+        {
+            Title = Ui.RadioTitle, XamlRoot = Root.XamlRoot, RequestedTheme = ElementTheme.Dark,
+            Content = Ui.RadioMessage(command.Song.TrackName, command.Song.ArtistName, command.Target.Grouped),
+            PrimaryButtonText = Ui.RadioPlay, CloseButtonText = Ui.Cancel,
+            DefaultButton = ContentDialogButton.Close
+        };
+        radioPrompt = (command, dialog);
+        try
+        {
+            var result = await dialog.ShowAsync();
+            return result == ContentDialogResult.Primary && radioPrompt?.Dialog == dialog;
+        }
+        finally
+        {
+            if (radioPrompt?.Dialog == dialog) radioPrompt = null;
+        }
     }
 
     private async Task QueueSong(SongCommand command)
     {
-        if (!ControlsVisible || command.Target.RoomId != controlState!.RoomId ||
-            command.Target.Group != controlState.Group) return;
         Keywords.IsEnabled = SearchSubmit.IsEnabled = SongCountry.IsEnabled = false;
         Options.IsHitTestVisible = false;
         busy = true;
@@ -147,7 +224,8 @@ public sealed partial class MainWindow
         writing = request;
         try
         {
-            var result = await Task.Run(() => sonos.QueueAsync(command.Target, command.Song, command.Action, request.Token));
+            var result = await Task.Run(() => sonos.QueueAsync(command.Target, command.Song, command.Action,
+                request.Token, command.RadioUri));
             if (!ReferenceEquals(songTarget, command.Target)) return;
             SetHint(ui => result switch
             {

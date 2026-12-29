@@ -90,6 +90,7 @@ public sealed partial class MainWindow
         await Capture("synced");
         await ShowAppearanceAsync();
         CheckLyricFont();
+        controlState = controlState with { Source = PlaybackSource.Queue };
         SearchSongClick(this, new());
         Keywords.Text = "海边";
         PresentSongs(Enumerable.Range(1, 20).Select(i =>
@@ -101,17 +102,57 @@ public sealed partial class MainWindow
             firstActions.ActualWidth <= 0 || firstActions.ActualHeight < 40 ||
             ForgetButton.Visibility != Visibility.Collapsed || SongCountry.ActualWidth <= 0)
             throw new InvalidOperationException("Song search actions");
-        controlState = controlState with { IsRadio = true };
+        controlState = controlState with { Source = PlaybackSource.Radio, SourceUri = "x-sonosapi-radio:one" };
         UpdatePicker(null);
         await Capture("song-search-radio");
         if (firstActions.Children[0].ActualSize.X < firstActions.ActualWidth - 6 ||
             firstActions.Children.Skip(1).Any(button => button.Visibility != Visibility.Collapsed))
             throw new InvalidOperationException("Radio should only offer full-width Play Now");
-        controlState = controlState with { IsRadio = false };
+        var radioSong = new CatalogSong(1, "海边的信", "示例歌手", null, null);
+        var requestSong = RequestSong(radioSong, QueueAction.Now);
+        if (radioPrompt is not { } prompt || busy || writing != null || pendingSong != null)
+            throw new InvalidOperationException("Radio confirmation must leave polling available");
+        await Capture("radio-confirm", prompt.Dialog);
+        await RequestSong(radioSong, QueueAction.Now).WaitAsync(TimeSpan.FromSeconds(2));
+        if (radioPrompt?.Dialog != prompt.Dialog)
+            throw new InvalidOperationException("Duplicate radio confirmation");
+        controlState = controlState with { SourceUri = "x-sonosapi-radio:two" };
+        UpdatePicker(null);
+        await requestSong.WaitAsync(TimeSpan.FromSeconds(3));
+        if (radioPrompt != null || pendingSong != null || busy || writing != null)
+            throw new InvalidOperationException("Changing station must dismiss confirmation");
+
+        // Simulate confirmation while a poll is running, then a stop on the same station.
+        var confirmed = prompt.Command with { RadioUri = controlState.SourceUri };
+        busy = true;
+        SubmitSong(confirmed);
+        if (pendingSong != confirmed || writing != null)
+            throw new InvalidOperationException("Confirmed song must wait for the active poll");
+        var playing = snapshot;
+        snapshot = snapshot with { State = Transport.Idle };
+        busy = false;
+        if (SongRequestCurrent(confirmed)) throw new InvalidOperationException("Stale consent after stop");
+        DispatchCommand();
+        if (pendingSong != null || busy || writing != null || PickerHint.Text != Ui.QueueUnsupported)
+            throw new InvalidOperationException("Dispatcher must reject stale confirmation");
+        snapshot = playing;
+        ShowActions(firstActions);
+        controlState = controlState with { Source = PlaybackSource.Unknown };
+        UpdatePicker(null);
+        if (firstActions.Children.OfType<Microsoft.UI.Xaml.Controls.Button>().Any(b => b.IsEnabled))
+            throw new InvalidOperationException("Unknown source must not allow playback");
+        controlState = controlState with { Source = PlaybackSource.Queue };
         UpdatePicker(null);
         if (firstActions.Children.Any(button => button.Visibility != Visibility.Visible))
             throw new InvalidOperationException("Queue actions did not return after radio");
+        controlState = controlState with { Source = PlaybackSource.Radio };
+        var closingRequest = RequestSong(radioSong, QueueAction.Now);
+        await Task.Delay(400);
+        if (radioPrompt == null) throw new InvalidOperationException("Missing radio prompt before picker close");
         ClosePicker();
+        await closingRequest.WaitAsync(TimeSpan.FromSeconds(3));
+        if (radioPrompt != null || pendingSong != null) throw new InvalidOperationException("Orphaned prompt");
+        controlState = controlState with { Source = PlaybackSource.Queue, SourceUri = null };
         if (ForgetButton.Visibility != Visibility.Visible || Options.Children.Count != 0)
             throw new InvalidOperationException("Song picker cleanup");
         ShowSeekPreview(SeekArea.ActualWidth / 2, 192000);
@@ -404,7 +445,7 @@ public sealed partial class MainWindow
         State.Text = Message.Text = Ui.Reconnecting;
         await Capture("offline");
         await CheckCueTimer();
-        Close();
+        BeginShutdown();
     }
 
     private async Task<byte[]> BackgroundFrame()

@@ -8,6 +8,12 @@ if (!(Test-Path vendor/openphonos)) {
     if ($LASTEXITCODE) { throw 'Checkout failed' }
 }
 if ((git -C vendor/openphonos rev-parse HEAD) -ne $revision) { throw 'Unexpected OpenPhonos revision' }
+$patch = Join-Path $PSScriptRoot 'OpenPhonos-unsubscribe.patch'
+git -C vendor/openphonos apply --reverse --check --quiet $patch
+if ($LASTEXITCODE) {
+    git -C vendor/openphonos apply $patch
+    if ($LASTEXITCODE) { throw 'Could not apply OpenPhonos unsubscribe fix' }
+}
 dotnet build SonoLyrics.slnx -c Release
 if ($LASTEXITCODE) { throw 'Build failed' }
 dotnet test Tests -c Release --no-build

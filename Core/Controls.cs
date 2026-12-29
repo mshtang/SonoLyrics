@@ -16,11 +16,14 @@ public sealed record PlaybackGroup
     }
 }
 
+public enum PlaybackSource { Unknown, Queue, Radio, Other }
+
 public record ControlState(string RoomId, PlaybackGroup Group, string Actions, string? Mode,
     int? Volume, bool? Muted, int? DurationMs, string? Uri)
 {
     public bool Grouped => RoomId != Group.Coordinator || Group.Grouped;
-    public bool IsRadio { get; init; }
+    public PlaybackSource Source { get; init; }
+    public string? SourceUri { get; init; }
 
     public string Target(ControlAction action) =>
         action is ControlAction.Volume or ControlAction.Mute ? RoomId : Group.Coordinator;

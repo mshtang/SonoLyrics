@@ -28,10 +28,18 @@ public sealed partial class SonosSource
     private static PlaybackGroup PlaybackTarget(ZoneGroupState.ZoneGroupData group) =>
         new(group.Coordinator, group.Members.Where(m => m.Invisible != "1").Select(m => m.Uuid));
 
-    internal static bool IsRadioSource(string? uri) =>
-        uri?.StartsWith("x-sonosapi-radio:", StringComparison.OrdinalIgnoreCase) == true ||
-        uri?.StartsWith("x-sonosapi-stream:", StringComparison.OrdinalIgnoreCase) == true ||
-        uri?.StartsWith("x-rincon-mp3radio:", StringComparison.OrdinalIgnoreCase) == true;
+    internal static PlaybackSource ClassifySource(string? uri, string coordinator)
+    {
+        if (string.IsNullOrWhiteSpace(uri)) return PlaybackSource.Unknown;
+        if (uri.Equals($"x-rincon-queue:{coordinator}#0", StringComparison.OrdinalIgnoreCase))
+            return PlaybackSource.Queue;
+        return uri.Split(':', 2)[0].ToLowerInvariant() switch
+        {
+            "x-sonosapi-radio" or "x-sonosapi-stream" or "x-rincon-mp3radio" or
+                "hls-radio" or "x-sonosapi-hls" when uri.Contains(':') => PlaybackSource.Radio,
+            _ => PlaybackSource.Other
+        };
+    }
 
     private async Task<ControlState> ReadControlsAsync(Room room, ZoneGroupState.ZoneGroupData group,
         Player leader, RenderingControl1? renderer, int? duration)
@@ -46,7 +54,7 @@ public sealed partial class SonosSource
             var transport = leader.AVTransport;
             actions = (await transport.GetCurrentTransportActions(0).Required()).Actions ?? "";
             source = (await transport.GetMediaInfo(0).Required()).CurrentURI;
-            if (duration > 0 && source?.StartsWith("x-rincon-queue:") == true)
+            if (duration > 0 && ClassifySource(source, leader.UniqueName) == PlaybackSource.Queue)
                 mode = (await transport.GetTransportSettings(0).Required()).PlayMode;
         }
         catch (Exception) { /* Keep only capabilities confirmed by the device. */ }
@@ -62,7 +70,7 @@ public sealed partial class SonosSource
         }
         catch (Exception) { /* Rendering support is independent of transport. */ }
         return new(room.Id, PlaybackTarget(group), actions, mode, volume, muted, duration, MediaUri)
-            { IsRadio = IsRadioSource(source) };
+            { Source = ClassifySource(source, leader.UniqueName), SourceUri = source };
     }
 
     private async Task VerifyGroupAsync(ControlState expected, CancellationToken token)

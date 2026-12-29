@@ -43,12 +43,13 @@ public sealed partial class MainWindow
     // Normal and immersive share a presenter whose limits are in physical pixels.
     private SizeInt32 UpdateWindowMinimum()
     {
-        double scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96d;
+        var dpi = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
+        double scale = dpi == 0 ? 1d : dpi / 96d;
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
         int width = Math.Min(area.Width, (int)Math.Ceiling(400 * scale));
         int height = Math.Min(area.Height, (int)Math.Ceiling(500 * scale));
-        presenter.PreferredMinimumWidth = width;
-        presenter.PreferredMinimumHeight = height;
+        if (presenter.PreferredMinimumWidth != width) presenter.PreferredMinimumWidth = width;
+        if (presenter.PreferredMinimumHeight != height) presenter.PreferredMinimumHeight = height;
         return new(width, height);
     }
 
@@ -71,6 +72,7 @@ public sealed partial class MainWindow
         Sleeve.Translation = new(0, 0, 16);
         AppWindow.Changed += (_, e) =>
         {
+            if (e.DidPositionChange) EnsureWindowMinimum();
             if (e.DidSizeChange && !minimal && !fullscreen && presenter.State == OverlappedPresenterState.Restored)
                 restoredSize = AppWindow.Size;
         };

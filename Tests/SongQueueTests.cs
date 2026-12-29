@@ -9,11 +9,14 @@ public class SongQueueTests
     [InlineData("x-sonosapi-radio:station", true)]
     [InlineData("x-sonosapi-stream:station", true)]
     [InlineData("x-rincon-mp3radio://station", true)]
+    [InlineData("hls-radio://station", true)]
+    [InlineData("X-SONOSAPI-HLS:station", true)]
+    [InlineData("x-sonosapi-hls-static:song", false)]
     [InlineData("x-rincon-queue:room#0", false)]
     [InlineData("x-rincon-stream:room", false)]
     [InlineData(null, false)]
     public void DetectRadioSource(string? uri, bool radio) =>
-        Assert.Equal(radio, SonosSource.IsRadioSource(uri));
+        Assert.Equal(radio, SonosSource.ClassifySource(uri, "room") == PlaybackSource.Radio);
 
     private class Catalog : HttpMessageHandler
     {

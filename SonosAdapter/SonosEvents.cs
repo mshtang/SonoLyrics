@@ -4,7 +4,7 @@ namespace SonoLyrics;
 
 // Subscription requests can take seconds or fail behind a firewall. Keep them
 // off the read path and serialize replacement/cleanup separately from polling.
-internal sealed class SonosEvents(Action changed) : IAsyncDisposable
+internal class SonosEvents(Action changed) : IAsyncDisposable
 {
     private sealed class Binding(Service transport, Service topology, Service? rendering)
     {
@@ -20,14 +20,25 @@ internal sealed class SonosEvents(Action changed) : IAsyncDisposable
     private Task pending = Task.CompletedTask;
     private long retryAt;
     private bool closed;
+    private string? selectedRoom;
 
     public bool Ready => current?.Ready == true;
 
-    public void Watch(Service transport, Service topology, Service? rendering)
+    public void SelectRoom(string id)
     {
         lock (gate)
         {
-            if (closed) return;
+            selectedRoom = id;
+            if (current != null) Replace(null);
+        }
+    }
+
+    public void Watch(string room, Service transport, Service topology, Service? rendering, CancellationToken token)
+    {
+        lock (gate)
+        {
+            token.ThrowIfCancellationRequested();
+            if (closed || (selectedRoom != null && selectedRoom != room)) return;
             var old = current;
             if (old?.Transport == transport && old.Topology == topology && old.Rendering == rendering &&
                 (old.Ready || !pending.IsCompleted || Environment.TickCount64 < retryAt)) return;
@@ -51,24 +62,27 @@ internal sealed class SonosEvents(Action changed) : IAsyncDisposable
             await prior;
             if (old != null)
             {
-                await Unsubscribe(old.Transport);
-                await Unsubscribe(old.Topology);
-                if (old.Rendering != null) await Unsubscribe(old.Rendering);
+                await Task.WhenAll(Unsubscribe(old.Transport), Unsubscribe(old.Topology),
+                    old.Rendering == null ? Task.CompletedTask : Unsubscribe(old.Rendering));
             }
             if (next == null || next != current) return;
             try
             {
-                await next.Transport.SubscribeAsync(Listener.MinimumTimeout, "SonoLyricsAV", Notify);
-                if (next == current && next.Transport.IsSubscribed)
-                    await next.Topology.SubscribeAsync(Listener.MinimumTimeout, "SonoLyricsZone", Notify);
-                if (next == current && next.Rendering != null)
-                    await next.Rendering.SubscribeAsync(Listener.MinimumTimeout, "SonoLyricsVolume", Notify);
+                if (!await Subscribe(next.Transport, "SonoLyricsAV") || next != current) return;
+                if (!await Subscribe(next.Topology, "SonoLyricsZone") || next != current) return;
+                if (next.Rendering != null) await Subscribe(next.Rendering, "SonoLyricsVolume");
             }
             catch (Exception) { /* Keep polling until all requested callbacks arrive. */ }
         });
     }
 
-    private async Task Unsubscribe(Service service)
+    protected virtual async Task<bool> Subscribe(Service service, string name)
+    {
+        await service.SubscribeAsync(Listener.MinimumTimeout, name, Notify);
+        return service.IsSubscribed;
+    }
+
+    protected virtual async Task Unsubscribe(Service service)
     {
         try { await service.UnsubscribeAsync(Notify); }
         catch (Exception) { /* Device may already be unreachable. */ }

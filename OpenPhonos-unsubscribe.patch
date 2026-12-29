@@ -1,0 +1,12 @@
+diff --git a/src/UPnP/Service.cs b/src/UPnP/Service.cs
+index b8742ac..57d7d6e 100644
+--- a/src/UPnP/Service.cs
++++ b/src/UPnP/Service.cs
+@@ -400,5 +400,6 @@ namespace OpenPhonos.UPnP
+                 if (cleanuplistener)
+                 {
+-                    await DisconnectSubscribeAsync();
++                    if (!string.IsNullOrEmpty(eventListener.Sid))
++                        await DisconnectSubscribeAsync();
+
+                     eventListener?.Unwanted();

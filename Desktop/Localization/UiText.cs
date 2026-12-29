@@ -35,6 +35,10 @@ internal sealed partial class LocalizationService
     public string SongHint => Get(nameof(SongHint));
     public string SongActions => Get(nameof(SongActions));
     public string PlayNow => Get(nameof(PlayNow));
+    public string RadioTitle => Get(nameof(RadioTitle));
+    public string RadioPlay => Get(nameof(RadioPlay));
+    public string RadioMessage(string title, string artist, bool grouped) =>
+        Format(grouped ? "RadioGroupMessage" : nameof(RadioMessage), title, artist);
     public string PlayNext => Get(nameof(PlayNext));
     public string PlayLast => Get(nameof(PlayLast));
     public string AddingSong => Get(nameof(AddingSong));

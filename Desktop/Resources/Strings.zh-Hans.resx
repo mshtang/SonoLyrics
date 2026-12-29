@@ -416,6 +416,18 @@
   <data name="SongActions" xml:space="preserve">
     <value>鼠标悬停或轻触歌曲，选择播放方式。</value>
   </data>
+  <data name="RadioTitle" xml:space="preserve">
+    <value>停止电台并播放这首歌？</value>
+  </data>
+  <data name="RadioPlay" xml:space="preserve">
+    <value>停止电台并播放</value>
+  </data>
+  <data name="RadioMessage" xml:space="preserve">
+    <value>播放{1}的《{0}》将停止电台并切换到 Sonos 队列。队列中已有的歌曲会保留。</value>
+  </data>
+  <data name="RadioGroupMessage" xml:space="preserve">
+    <value>播放{1}的《{0}》将停止群组中所有房间的电台并切换到 Sonos 队列。队列中已有的歌曲会保留。</value>
+  </data>
   <data name="PlayNow" xml:space="preserve">
     <value>立即播放</value>
   </data>
@@ -432,7 +444,7 @@
     <value>已加入队列</value>
   </data>
   <data name="QueueUnsupported" xml:space="preserve">
-    <value>请先切换到普通 Sonos 播放队列。</value>
+    <value>播放来源已变更或暂不可用，请检查 Sonos 后重试。</value>
   </data>
   <data name="QueueAccount" xml:space="preserve">
     <value>请先在 Sonos 播放一首 Apple Music 歌曲以确定账号。</value>

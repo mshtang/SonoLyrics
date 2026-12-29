@@ -13,6 +13,7 @@ public sealed partial class SonosSource : IPlaybackSource, IPlaybackController, 
     }
     public bool EventsReady => events?.Ready == true;
     public void ResetEvents() => events?.Reset();
+    public void SelectEventRoom(string id) => events?.SelectRoom(id);
     public ValueTask DisposeAsync() => events?.DisposeAsync() ?? ValueTask.CompletedTask;
     private readonly Dictionary<string, Player> players = [];
     private Room[] rooms = [];
@@ -72,8 +73,8 @@ public sealed partial class SonosSource : IPlaybackSource, IPlaybackController, 
             rooms = rooms.Select(r => r.Id == room.Id ? room : r).ToArray();
             var transport = leader.AVTransport;
             var renderer = ReadControls ? await RendererAsync(players[room.Id]) : null;
-            events?.Watch(transport, leader.ZoneGroupTopology, renderer);
             token.ThrowIfCancellationRequested();
+            events?.Watch(room.Id, transport, leader.ZoneGroupTopology, renderer, token);
             var state = await transport.GetTransportInfo(0);
             state.ThrowIfFailed();
             token.ThrowIfCancellationRequested();

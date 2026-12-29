@@ -416,6 +416,18 @@
   <data name="SongActions" xml:space="preserve">
     <value>Hover or tap a song to choose how to play it.</value>
   </data>
+  <data name="RadioTitle" xml:space="preserve">
+    <value>Stop radio and play this song?</value>
+  </data>
+  <data name="RadioPlay" xml:space="preserve">
+    <value>Stop radio and play</value>
+  </data>
+  <data name="RadioMessage" xml:space="preserve">
+    <value>Playing “{0}” by {1} will stop the radio and switch to the Sonos queue. Existing songs will stay in the queue.</value>
+  </data>
+  <data name="RadioGroupMessage" xml:space="preserve">
+    <value>Playing “{0}” by {1} will stop the radio in all grouped rooms and switch to the Sonos queue. Existing songs will stay in the queue.</value>
+  </data>
   <data name="PlayNow" xml:space="preserve">
     <value>Play now</value>
   </data>
@@ -432,7 +444,7 @@
     <value>Added to queue</value>
   </data>
   <data name="QueueUnsupported" xml:space="preserve">
-    <value>Switch to a regular Sonos queue first.</value>
+    <value>The playback source changed or is unavailable. Check Sonos and try again.</value>
   </data>
   <data name="QueueAccount" xml:space="preserve">
     <value>Play an Apple Music song in Sonos first to select an account.</value>

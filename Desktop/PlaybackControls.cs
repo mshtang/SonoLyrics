@@ -224,8 +224,12 @@ public sealed partial class MainWindow
         if (pendingSong is { } song)
         {
             pendingSong = null;
-            await QueueSong(song);
-            return;
+            if (SongRequestCurrent(song))
+            {
+                await QueueSong(song);
+                return;
+            }
+            if (ReferenceEquals(songTarget, song.Target)) SetHint(ui => ui.QueueUnsupported);
         }
         if (pendingCommand is not { } cmd) return;
         if (!ControlsVisible || controlState!.RoomId != cmd.Target.RoomId)

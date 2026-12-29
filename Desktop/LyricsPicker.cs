@@ -38,9 +38,11 @@ public sealed partial class MainWindow
         Find.IsEnabled = song != null;
         if (songTarget != null)
         {
+            if (radioPrompt is { } prompt && !SongRequestCurrent(prompt.Command)) DismissRadioPrompt();
             if (ControlsVisible && controlState!.RoomId == songTarget.RoomId && controlState.Group == songTarget.Group)
             {
                 RefreshSongActions();
+                if (pickerHint == SongActionHint) PickerHint.Text = SongActionHint(Ui);
                 return;
             }
             ClosePicker();
@@ -83,6 +85,7 @@ public sealed partial class MainWindow
         search?.Cancel();
         search = null;
         songTarget = null;
+        DismissRadioPrompt();
         pendingSong = null;
         ShowActions(null);
         SongCountry.Visibility = Visibility.Collapsed;

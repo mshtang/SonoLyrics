@@ -85,6 +85,12 @@ public sealed partial class MainWindow : Window
         presenter = (OverlappedPresenter)AppWindow.Presenter;
         InitializeView();
         cueTimer.Tick += (_, _) => ScheduleCue();
+        AppWindow.Closing += (_, args) =>
+        {
+            if (shutdownComplete) return;
+            args.Cancel = true;
+            BeginShutdown();
+        };
 #if LAYOUT_CHECK
         Root.Loaded += async (_, _) =>
         {
@@ -112,18 +118,6 @@ public sealed partial class MainWindow : Window
         int height = Math.Clamp(prefs.Height, min.Height, area.Height);
         AppWindow.MoveAndResize(new RectInt32(area.X + (area.Width - width) / 2,
             area.Y + (area.Height - height) / 2, width, height));
-        Closed += async (_, _) =>
-        {
-            timer.Stop();
-            cueTimer.Stop();
-            motion.Stop();
-            ClosePicker();
-            lifetime.Cancel();
-            UpdateKeepAwake();
-            _ = lyrics.ChangeAsync(null);
-            Save();
-            await sonos.DisposeAsync();
-        };
         timer.Tick += (_, _) => Tick();
         Root.Loaded += async (_, _) =>
         {
@@ -132,6 +126,30 @@ public sealed partial class MainWindow : Window
             if (!lifetime.IsCancellationRequested) { timer.Start(); Tick(); }
         };
 #endif
+    }
+
+    private bool shutdownComplete;
+
+    private async void BeginShutdown()
+    {
+        if (lifetime.IsCancellationRequested) return;
+        lifetime.Cancel();
+        timer.Stop();
+        cueTimer.Stop();
+        motion.Stop();
+        ClosePicker();
+        UpdateKeepAwake();
+        _ = lyrics.ChangeAsync(null);
+#if !LAYOUT_CHECK
+        Save();
+#endif
+        Root.IsHitTestVisible = false;
+        var cleanup = sonos.DisposeAsync().AsTask();
+        // Let the cancellable Closing event return before closing the window ourselves.
+        await Task.Yield();
+        await Task.WhenAny(cleanup, Task.Delay(TimeSpan.FromSeconds(3)));
+        shutdownComplete = true;
+        Close();
     }
 
     private string RoomPlaceholder() => playback.Selected == null ? Ui.ChooseRoom : (roomName ?? Ui.LastRoom) + Ui.Offline;
@@ -212,6 +230,7 @@ public sealed partial class MainWindow : Window
         calibrating?.Cancel();
         ResetControls();
         playback.Select(room.Id);
+        sonos.SelectEventRoom(room.Id);
         roomName = room.Name;
         UpdateRoomLabel();
         Save();

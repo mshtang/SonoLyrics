@@ -345,7 +345,7 @@ public sealed partial class MainWindow
         OpenSearch(sender, args);
     }
 
-    private void CloseApp(object sender, RoutedEventArgs args) => Close();
+    private void CloseApp(object sender, RoutedEventArgs args) => BeginShutdown();
 
     private void RestoreStrip(object sender, DoubleTappedRoutedEventArgs e)
     {
