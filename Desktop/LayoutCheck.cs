@@ -41,12 +41,6 @@ public sealed partial class MainWindow
         if (NormalItem.Text != "Normal" || Follow.Content as string != "Back to current line")
             throw new InvalidOperationException("English menu");
         SetLanguage(Environment.GetEnvironmentVariable("LAYOUT_LANGUAGE") ?? "en");
-        AllowControlItem.IsChecked = false;
-        ChangeControls(AllowControlItem, new());
-        if (sonos.ReadControls || LineSeekItem.IsEnabled || MediaKeysItem.IsEnabled ||
-            ControlBar.Visibility != Visibility.Collapsed) throw new InvalidOperationException("Read-only controls");
-        AllowControlItem.IsChecked = true;
-        ChangeControls(AllowControlItem, new());
         AppWindow.Resize(new(Pixels(510), Pixels(680)));
         Pin.IsChecked = presenter.IsAlwaysOnTop = true;
         RoomLabel.Text = "示例房间";
@@ -70,8 +64,7 @@ public sealed partial class MainWindow
         if (new[] { PlayButton, PrevButton, NextButton, StripPlay, StripPrev, StripNext }
                 .Any(button => Microsoft.UI.Xaml.Controls.ToolTipService.GetToolTip(button) != null))
             throw new InvalidOperationException("Transport tooltips should be removed");
-        string expectedModesTip = string.Join(" · ", [Ui.Shuffle, Ui.RepeatAll, $"{Ui.Volume} 32"]);
-        if (!Equals(Microsoft.UI.Xaml.Controls.ToolTipService.GetToolTip(ModesButton), expectedModesTip))
+        if (!Equals(Microsoft.UI.Xaml.Controls.ToolTipService.GetToolTip(ModesButton), $"{Ui.Volume} 32"))
             throw new InvalidOperationException("Unexpected modes tooltip");
         controlState = controlState with { Group = new("1", ["1"]), Mode = "NORMAL" };
         RenderControls();

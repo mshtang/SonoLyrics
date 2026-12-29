@@ -321,7 +321,7 @@
     <value>保存并重试</value>
   </data>
   <data name="SourceHint" xml:space="preserve">
-    <value>&#10;未命中或服务出错时自动切换。关闭 Apple Music 并保存会删除已保存的令牌。</value>
+    <value>&#10;未命中或服务出错时自动切换。</value>
   </data>
   <data name="InvalidToken" xml:space="preserve">
     <value>请在此设备输入有效的 Media User Token，或关闭 Apple Music。</value>
@@ -398,10 +398,6 @@
   <data name="RepeatAll" xml:space="preserve"><value>列表循环</value></data>
   <data name="RepeatOne" xml:space="preserve"><value>单曲循环</value></data>
   <data name="PlayModes" xml:space="preserve"><value>播放模式</value></data>
-  <data name="PlaybackControls" xml:space="preserve"><value>播放控制</value></data>
-  <data name="AllowControls" xml:space="preserve"><value>允许控制 Sonos</value></data>
-  <data name="LineSeek" xml:space="preserve"><value>双击歌词跳转</value></data>
-  <data name="MediaKeys" xml:space="preserve"><value>播放快捷键</value></data>
   <data name="TrySearching" xml:space="preserve">
     <value>试试搜索</value>
   </data>
@@ -409,7 +405,7 @@
     <value>歌曲搜索地区</value>
   </data>
   <data name="SongHint" xml:space="preserve">
-    <value>请选择 Apple Music 账号所在地区，输入关键词搜索 iTunes。</value>
+    <value>当前搜索 iTunes ({0}) 曲库，可在设置中切换地区。</value>
   </data>
   <data name="SongActions" xml:space="preserve">
     <value>鼠标悬停或轻触歌曲，选择播放方式。</value>

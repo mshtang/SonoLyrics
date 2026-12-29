@@ -130,11 +130,6 @@
     <Button.Flyout>
      <MenuFlyout Placement="BottomEdgeAlignedRight" ShouldConstrainToRootBounds="True" Opening="OpenSettingsMenu">
       <MenuFlyoutItem Text="{x:Bind Ui.Appearance}" Click="OpenAppearance"/>
-      <MenuFlyoutSubItem Text="{x:Bind Ui.PlaybackControls}">
-       <ToggleMenuFlyoutItem x:Name="AllowControlItem" Text="{x:Bind Ui.AllowControls}" Click="ChangeControls"/>
-       <ToggleMenuFlyoutItem x:Name="LineSeekItem" Text="{x:Bind Ui.LineSeek}" Click="ChangeControls"/>
-       <ToggleMenuFlyoutItem x:Name="MediaKeysItem" Text="{x:Bind Ui.MediaKeys}" Click="ChangeControls"/>
-      </MenuFlyoutSubItem>
       <MenuFlyoutItem Text="{x:Bind Ui.Sources}" Click="OpenSources"/>
       <MenuFlyoutSubItem x:Name="LanguageMenu" Text="{x:Bind Ui.Language}">
        <MenuFlyoutItem Text="{x:Bind Ui.SystemDefault}" Tag="system" Click="ChangeLanguage"/>
@@ -518,10 +513,11 @@
               Click="PickerActionClick" Visibility="Collapsed"/>
      </Grid>
      <Grid Grid.Row="1" x:Name="SearchBar" ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,0,0,8">
-      <TextBox x:Name="Keywords" Height="36" VerticalContentAlignment="Center"
+      <TextBox x:Name="Keywords"
                PlaceholderText="{x:Bind Ui.Keywords}" MaxLength="200" KeyDown="SearchKey"
                AutomationProperties.Name="{x:Bind Ui.Query}"/>
       <Button x:Name="SearchSubmit" Grid.Column="1" Style="{StaticResource Tool}"
+              Height="Auto" MinHeight="32" VerticalAlignment="Stretch"
               Padding="14,0" Background="{StaticResource SubtleSurfaceBackground}"
               Content="{x:Bind Ui.Search}" Click="SubmitSearch">
        <Button.Resources>

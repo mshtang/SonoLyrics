@@ -271,7 +271,7 @@ public sealed partial class MainWindow
                 var row = new Row(group, content, original, translation, softHost);
                 group.DoubleTapped += (_, e) =>
                 {
-                    if (minimal || !lineSeek || displayed != value || value.Status != Status.Synced ||
+                    if (minimal || displayed != value || value.Status != Status.Synced ||
                         controlState?.Can(ControlAction.Seek) != true) return;
                     Send(ControlAction.Seek, line.StartMs / 1000);
                     e.Handled = true;

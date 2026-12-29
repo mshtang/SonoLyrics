@@ -12,37 +12,15 @@ public sealed partial class MainWindow
     private record Command(ControlState Target, ControlAction Action, int Value);
     private Command? pendingCommand;
     private ControlState? controlState;
-    private bool ControlsVisible => sonos.ReadControls && controlState != null;
+    private bool ControlsVisible => controlState != null;
     private CancellationTokenSource? writing;
     private bool updatingLevel, draggingLevel;
     private long failedUntil, lastVolumeWrite;
     private readonly DispatcherTimer levelTimer = new();
 
-    private void ChangeControls(object sender, RoutedEventArgs e)
+    private void InitializeControls()
     {
-        mediaKeys = MediaKeysItem.IsChecked;
-        lineSeek = LineSeekItem.IsChecked;
-        if (sonos.ReadControls != AllowControlItem.IsChecked)
-        {
-            ResetControls();
-            sonos.ReadControls = LineSeekItem.IsEnabled = MediaKeysItem.IsEnabled = AllowControlItem.IsChecked;
-            RenderControls();
-            UpdateChrome();
-#if !LAYOUT_CHECK
-            OnPlaybackEvent();
-#endif
-        }
-#if !LAYOUT_CHECK
-        Save();
-#endif
-    }
-
-    private void InitializeControls(Preferences prefs)
-    {
-        sonos.ReadControls = AllowControlItem.IsChecked = prefs.AllowControls;
-        LineSeekItem.IsEnabled = MediaKeysItem.IsEnabled = prefs.AllowControls;
-        lineSeek = LineSeekItem.IsChecked = prefs.LineSeek;
-        mediaKeys = MediaKeysItem.IsChecked = prefs.MediaKeys;
+        sonos.ReadControls = true;
         InitializeMediaKeys();
         Footer.PointerEntered += (_, e) => overControls = e.Pointer.PointerDeviceType == PointerDeviceType.Mouse;
         Footer.PointerExited += (_, _) =>

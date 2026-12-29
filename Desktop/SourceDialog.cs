@@ -18,7 +18,7 @@ public sealed partial class MainWindow
     private bool useSonosCredits;
     private SourceSettings sources = new();
     private string? appleToken;
-    private bool rememberToken;
+    private string? protectedToken;
     private bool sourceWarning;
 
     private async Task LoadSources()
@@ -33,8 +33,8 @@ public sealed partial class MainWindow
                 useSonosCredits = saved?.UseSonosCredits ?? false;
                 if (saved?.ProtectedToken is { } blob)
                 {
+                    protectedToken = blob;
                     appleToken = await Unprotect(blob);
-                    rememberToken = true;
                 }
             }
         }
@@ -70,22 +70,24 @@ public sealed partial class MainWindow
                 .Prepend($"{Ui.SystemDefault} ({SystemSongRegion})").ToArray(),
             SelectedIndex = Array.IndexOf(SongRegions, songRegion) + 1
         };
-        var apple = new CheckBox { Content = "Apple Music", IsChecked = sources.Apple };
+        Source[] visibleSources = [Source.NetEase, Source.LrcLib];
+        string[] names = [Ui.NetEase, "LRCLIB"];
         var netease = new CheckBox { Content = Ui.NetEase, IsChecked = sources.NetEase };
-        var input = new PasswordBox
+        int initialFirst = Array.IndexOf(visibleSources, sources.First);
+        var first = new ComboBox
         {
-            PlaceholderText = appleToken == null ? Ui.MediaUserToken : Ui.KeepToken,
-            PasswordRevealMode = PasswordRevealMode.Hidden, MaxLength = 8192
+            Header = Ui.Preferred, ItemsSource = names,
+            SelectedIndex = initialFirst >= 0 ? initialFirst : (sources.NetEase ? 0 : 1),
+            HorizontalAlignment = HorizontalAlignment.Stretch
         };
-        var save = new CheckBox { Content = Ui.SaveToken, IsChecked = rememberToken };
-        string[] names = ["Apple Music", Ui.NetEase, "LRCLIB"];
-        var first = new ComboBox { Header = Ui.Preferred, ItemsSource = names,
-            SelectedIndex = Enum.IsDefined(sources.First) ? (int)sources.First : 2,
-            HorizontalAlignment = HorizontalAlignment.Stretch };
         var hint = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13 };
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = sourceWarning ? Ui.SourceWarning : "" };
         var original = new CheckBox { Content = Ui.OriginalCredits, IsChecked = !useSonosCredits };
-        var panel = new StackPanel { Spacing = 6, Children = { region, first, apple, input, save, netease, hint, original, error } };
+        var panel = new StackPanel
+        {
+            Width = DialogContentWidth, Spacing = 6,
+            Children = { region, first, netease, hint, original, error }
+        };
         var dialog = new ContentDialog
         {
             Title = Ui.Sources, XamlRoot = Root.XamlRoot, RequestedTheme = ElementTheme.Dark,
@@ -94,25 +96,16 @@ public sealed partial class MainWindow
         };
         void Update()
         {
-            bool enabled = apple.IsChecked == true;
-            input.Visibility = save.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
-            if (first.SelectedIndex < 0 || first.SelectedIndex == 0 && !enabled || first.SelectedIndex == 1 && netease.IsChecked != true)
-                first.SelectedIndex = enabled ? 0 : netease.IsChecked == true ? 1 : 2;
-            var order = names.Where((_, i) =>
-                i == 2 || i == 0 && enabled || i == 1 && netease.IsChecked == true)
+            if (first.SelectedIndex < 0 || first.SelectedIndex == 0 && netease.IsChecked != true)
+                first.SelectedIndex = netease.IsChecked == true ? 0 : 1;
+            var order = names.Where((_, i) => i == 1 || netease.IsChecked == true)
                 .OrderByDescending(name => name == names[first.SelectedIndex]);
             hint.Text = string.Join(" → ", order) + Ui.SourceHint;
         }
-        apple.Click += (_, _) =>
-        {
-            if (apple.IsChecked == true) first.SelectedIndex = 0;
-            Update();
-        };
         netease.Click += (_, _) => Update();
         first.SelectionChanged += (_, _) =>
         {
-            if (first.SelectedIndex == 0) apple.IsChecked = true;
-            if (first.SelectedIndex == 1) netease.IsChecked = true;
+            if (first.SelectedIndex == 0) netease.IsChecked = true;
             Update();
         };
         Update();
@@ -121,28 +114,15 @@ public sealed partial class MainWindow
             var deferral = e.GetDeferral();
             try
             {
-                bool enabled = apple.IsChecked == true;
-                string? token = enabled ? (input.Password.Length == 0 ? appleToken : input.Password.Trim()) : null;
-                if (enabled && !AppleMusicProvider.ValidToken(token))
-                {
-                    error.Text = Ui.InvalidToken;
-                    e.Cancel = true;
-                    return;
-                }
-                var options = new SourceSettings(enabled, netease.IsChecked == true, (Source)first.SelectedIndex);
-                string? encrypted = null;
-                if (token != null && save.IsChecked == true)
-                {
-                    encrypted = await Protect(token);
-                }
-                var stored = new SavedSources(options with { Apple = encrypted != null }, encrypted, original.IsChecked != true,
+                var options = new SourceSettings(sources.Apple, netease.IsChecked == true,
+                    visibleSources[first.SelectedIndex]);
+                var stored = new SavedSources(options with { Apple = protectedToken != null && sources.Apple },
+                    protectedToken, original.IsChecked != true,
                     region.SelectedIndex > 0 ? SongRegions[region.SelectedIndex - 1] : null);
                 await File.WriteAllTextAsync(SourcesFile, JsonSerializer.Serialize(stored));
                 songRegion = stored.SongRegion;
                 useSonosCredits = stored.UseSonosCredits;
                 sources = options;
-                appleToken = token;
-                rememberToken = encrypted != null;
                 sourceWarning = false;
                 playback.ConfigureSources(sources.Create(appleToken));
             }
@@ -160,7 +140,6 @@ public sealed partial class MainWindow
             dialog.Hide();
         };
 #endif
-        try { await dialog.ShowAsync(); }
-        finally { input.Password = ""; }
+        await dialog.ShowAsync();
     }
 }

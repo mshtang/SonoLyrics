@@ -34,7 +34,7 @@ public sealed partial class MainWindow
         PickerAction.Content = Ui.Back;
         Keywords.Text = "";
         Keywords.Focus(FocusState.Programmatic);
-        SetHint(ui => ui.SongHint);
+        SetHint(ui => ui.SongHint(songRegion ?? SystemSongRegion));
         Options.Children.Clear();
         OptionsScroll.Visibility = Visibility.Collapsed;
         UpdateChrome();

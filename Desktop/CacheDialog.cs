@@ -19,7 +19,7 @@ public sealed partial class MainWindow
         var all = new Button { Content = Ui.DeleteAll };
         var confirm = new CheckBox { Content = Ui.DeleteChoices, Visibility = Visibility.Collapsed };
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        var panel = new StackPanel { Spacing = 10, Children = { enabled, usage, size, details, hint, clear, confirm, all, status } };
+        var panel = new StackPanel { Width = DialogContentWidth, Spacing = 10, Children = { enabled, usage, size, details, hint, clear, confirm, all, status } };
         var dialog = new ContentDialog
         {
             Title = Ui.Cache, XamlRoot = Root.XamlRoot, RequestedTheme = ElementTheme.Dark,

@@ -321,7 +321,7 @@
     <value>Save &amp; retry</value>
   </data>
   <data name="SourceHint" xml:space="preserve">
-    <value>&#10;Tries the next source on failure or no match. Turning off Apple Music and saving deletes the stored token.</value>
+    <value>&#10;Tries the next source on failure or no match.</value>
   </data>
   <data name="InvalidToken" xml:space="preserve">
     <value>Enter a valid Media User Token on this device or turn off Apple Music.</value>
@@ -398,10 +398,6 @@
   <data name="RepeatAll" xml:space="preserve"><value>Repeat all</value></data>
   <data name="RepeatOne" xml:space="preserve"><value>Repeat one</value></data>
   <data name="PlayModes" xml:space="preserve"><value>Playback modes</value></data>
-  <data name="PlaybackControls" xml:space="preserve"><value>Playback controls</value></data>
-  <data name="AllowControls" xml:space="preserve"><value>Allow Sonos control</value></data>
-  <data name="LineSeek" xml:space="preserve"><value>Double-click a lyric to seek</value></data>
-  <data name="MediaKeys" xml:space="preserve"><value>Playback shortcuts</value></data>
   <data name="TrySearching" xml:space="preserve">
     <value>Try searching with</value>
   </data>
@@ -409,7 +405,7 @@
     <value>Song search region</value>
   </data>
   <data name="SongHint" xml:space="preserve">
-    <value>Search iTunes in your Apple Music account’s region.</value>
+    <value>Searching titles from iTunes ({0}). Change the region in Settings.</value>
   </data>
   <data name="SongActions" xml:space="preserve">
     <value>Hover or tap a song to choose how to play it.</value>

@@ -10,7 +10,6 @@ namespace SonoLyrics;
 
 public sealed partial class MainWindow
 {
-    private bool mediaKeys = true;
     private readonly SolidColorBrush modeTileTransparent = new(Windows.UI.Color.FromArgb(0, 0, 0, 0));
     private readonly SolidColorBrush mutedModeBrush = new(Windows.UI.Color.FromArgb(135, 255, 255, 255));
 
@@ -109,8 +108,10 @@ public sealed partial class MainWindow
         }
         if (state.Muted == true) parts.Add(Ui.Mute);
         else if (volume != null) parts.Add($"{Ui.Volume} {volume}");
-        string tooltip = parts.Count > 0 ? string.Join(" · ", parts) : Ui.PlayModes;
-        string help = state.Grouped ? string.Join(" · ", parts.Append(Ui.GroupScope)) : tooltip;
+        string tooltip = state.Muted == true ? Ui.Mute : volume != null ? $"{Ui.Volume} {volume}" : Ui.PlayModes;
+        string help = parts.Count > 0 || state.Grouped
+            ? string.Join(" · ", state.Grouped ? parts.Append(Ui.GroupScope) : parts)
+            : Ui.PlayModes;
         AutomationProperties.SetName(ModesButton, Ui.PlayModes);
         AutomationProperties.SetHelpText(ModesButton, help);
         if (!Equals(ToolTipService.GetToolTip(ModesButton), tooltip)) ToolTipService.SetToolTip(ModesButton, tooltip);
@@ -124,7 +125,7 @@ public sealed partial class MainWindow
                 Modifiers = ctrl ? VirtualKeyModifiers.Control : VirtualKeyModifiers.None };
             shortcut.Invoked += (_, e) =>
             {
-                if (!mediaKeys || !ControlsVisible || !windowActive || Picker.Visibility == Visibility.Visible ||
+                if (!ControlsVisible || !windowActive || Picker.Visibility == Visibility.Visible ||
                     VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot).Count != 0) return;
                 var focused = FocusManager.GetFocusedElement(Root.XamlRoot);
                 if (focused is TextBox or Slider or ComboBox or RichEditBox ||

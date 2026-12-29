@@ -540,10 +540,12 @@ public sealed partial class MainWindow
 
     private async void OpenAbout(object sender, RoutedEventArgs args) => await ShowAboutAsync();
 
+    private double DialogContentWidth => Math.Clamp(Root.ActualWidth - 80, 272, 422);
+
     private async Task ShowAboutAsync()
     {
         const string repo = "https://github.com/mshtang/SonoLyrics";
-        var panel = new StackPanel { Spacing = 8 };
+        var panel = new StackPanel { Width = DialogContentWidth, Spacing = 8 };
         panel.Children.Add(new TextBlock { Text = Ui.Version(AppVersion.Current), Opacity = .8 });
         if (lastFlowDevice != null)
             panel.Children.Add(new TextBlock { Text = Ui.Renderer(lastFlowDevice), TextWrapping = TextWrapping.Wrap });
@@ -580,20 +582,35 @@ public sealed partial class MainWindow
         var preview = new TextBlock
         {
             Text = rows.Count > 0 ? rows[Math.Max(0, highlighted)].Original.Text : Ui.FontSample,
-            FontSize = 22, FontWeight = Microsoft.UI.Text.FontWeights.Bold,
-            TextTrimming = TextTrimming.CharacterEllipsis
+            FontWeight = Microsoft.UI.Text.FontWeights.Bold,
+            TextWrapping = TextWrapping.NoWrap,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var previewBox = new Border
+        {
+            Height = 64,
+            Margin = new Thickness(0, 6, 0, 0),
+            Child = preview
         };
         string? SelectedFont() => font.SelectedIndex > 0 ? (string)font.SelectedItem : null;
         void PreviewFont() => SetFont(preview, SelectedFont() is string name ? new FontFamily(name) : null);
         font.SelectionChanged += (_, _) => PreviewFont();
-        PreviewFont();
         var size = new Slider { Header = Ui.LineSize, Minimum = 24, Maximum = 42, Value = style.Size };
+        void PreviewSize() => preview.FontSize = size.Value;
+        size.ValueChanged += (_, _) => PreviewSize();
+        PreviewFont();
+        PreviewSize();
         var translate = new CheckBox { Content = Ui.Translations, IsChecked = style.Translate };
         var secondary = new Slider { Header = Ui.TranslationSize, Minimum = 14, Maximum = 26, Value = style.TranslationSize };
         var colors = new CheckBox { Content = Ui.Colors, IsChecked = style.Colors };
         var karaoke = new CheckBox { Content = Ui.Karaoke, IsChecked = style.Karaoke };
         var soften = new CheckBox { Content = Ui.Soften, IsChecked = style.Soften };
-        var panel = new StackPanel { Spacing = 6, Children = { font, preview, size, translate, secondary, karaoke, colors, soften } };
+        var panel = new StackPanel
+        {
+            Width = DialogContentWidth, Spacing = 6,
+            Children = { font, size, translate, secondary, karaoke, colors, soften, previewBox }
+        };
         var dialog = new ContentDialog
         {
             Title = Ui.Appearance, XamlRoot = Root.XamlRoot, RequestedTheme = ElementTheme.Dark,
@@ -607,6 +624,9 @@ public sealed partial class MainWindow
             font.SelectedIndex = 1;
             if (preview.FontFamily.Source != fonts[0])
                 throw new InvalidOperationException("Lyrics font preview");
+            size.Value = 42;
+            if (preview.FontSize != 42 || previewBox.Height != 64)
+                throw new InvalidOperationException("Lyrics size preview");
             dialog.Hide();
         };
 #endif

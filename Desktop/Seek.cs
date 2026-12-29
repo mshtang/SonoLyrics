@@ -6,7 +6,7 @@ namespace SonoLyrics;
 
 public sealed partial class MainWindow
 {
-    private bool lineSeek = true, seekSent;
+    private bool seekSent;
     private ControlState? seekTarget;
     private uint seekPointer;
     private int seekSeconds;
