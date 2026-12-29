@@ -4,7 +4,7 @@
 
 **[下载 Windows x64 版本](https://github.com/mshtang/SonoLyrics/releases/latest)** · [快速开始](快速开始.md) · [版本记录](https://github.com/mshtang/SonoLyrics/releases) · [构建状态](https://github.com/mshtang/SonoLyrics/actions/workflows/release.yml)
 
-**[试用 v4.1.0-preview](https://github.com/mshtang/SonoLyrics/releases/tag/v4.1.0-preview)** · 在播放控制栏搜索 Apple Music 歌曲并加入普通 Sonos 队列。暂不支持电台点歌。
+**[试用 v4.1.0-preview.2](https://github.com/mshtang/SonoLyrics/releases/tag/v4.1.0-preview.2)** · 收听电台时也可点播 Apple Music 歌曲，确认后切换到 Sonos 队列。支持预览和保存歌词字体。
 
 | 普通模式 | 沉浸模式 |
 | --- | --- |
