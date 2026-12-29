@@ -325,7 +325,10 @@ public sealed partial class MainWindow : Window
         {
             var value = await lyrics.OriginalCreditsAsync(song, result, request.Token);
             if (!request.IsCancellationRequested && snapshot?.Track == song && ReferenceEquals(result, lyrics.Current))
+            {
                 credits = value;
+                ShowLocalizedHint(song, value);
+            }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception e) when (e is IOException or HttpRequestException or JsonException or ArgumentException)

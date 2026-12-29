@@ -39,6 +39,8 @@ public sealed class MatchingTests : IDisposable
                 "顽强", "理想混蛋Bestards", "顽强", 272142, 93)]
     [InlineData("顽强", "Bestards", "Push On - Single", 272000,
                 "顽强", "理想混蛋Bestards", "顽强", 272142, 83)]
+    [InlineData("Love", "John Smith", "Greatest Hits", 200000,
+                "Love", "John Smith约翰", "Greatest Hits", 200000, 93)]
     // Word-boundary prefix artist match with exact title, album and <=1s delta
     [InlineData("小缺點", "Kimberley", "小缺點 - Single", 251000,
                 "小缺點", "Kimberley Chen", "小缺點", 251000, 88)]
@@ -83,6 +85,13 @@ public sealed class MatchingTests : IDisposable
     // Wrong-artist covers
     [InlineData("What Remains of Us", "vimef & Thaehan", "When the Sky Forgot the Sun - EP", 158000,
                 "What Remains of Us", "youroldpop", "The Way We Were", 204759)]
+    // Mixed-language artist names must not split multi-word Latin aliases or fake ensemble size
+    [InlineData("Love", "John Smith约翰", "Greatest Hits", 200000,
+                "Love", "John Williams威廉", "Greatest Hits", 200000)]
+    [InlineData("Song", "DJ Snake蛇", "Album", 200000,
+                "Song", "DJ Shadow影", "Album", 200000)]
+    [InlineData("好歌献给你 (Live)", "Aflou阿弗娄", "声生不息 第1期", 317000,
+                "好歌献给你 (Live)", "理想混蛋Bestards", "声生不息 第1期", 317000)]
     public void RejectsUnsafeCandidates(
         string tTitle, string tArtist, string tAlbum, int tMs,
         string hTitle, string hArtist, string hAlbum, int hMs)
@@ -225,5 +234,65 @@ public sealed class MatchingTests : IDisposable
         public override string Name => "backup";
         public override Task<Candidate[]> SearchAsync(string query, Track? track, CancellationToken token) =>
             Task.FromResult<Candidate[]>([new(Name, "b1", track!, _ => Task.FromResult(new Lyrics(Status.Plain, Name, Text: "ok")))]);
+    }
+
+    [Fact]
+    public async Task ManualSelectionEnforcesDurationCompatibility()
+    {
+        var catalog = new CountingCatalog();
+        var session = new LyricsSession([catalog], folder.FullName);
+        var shortCut = new Track("Track", "Artist", "Album", 210000);
+        await session.ChangeAsync(shortCut);
+        var results = await session.SearchAsync("Track", default);
+        Assert.Equal(Status.Synced, await session.ApplyAsync(results, results.Items[1], default));
+
+        var restarted = new LyricsSession([catalog], folder.FullName);
+        await restarted.ChangeAsync(shortCut with { DurationMs = 285000 });
+        Assert.Equal("auto", restarted.Current?.Lines?[0].Text);
+
+        await restarted.ChangeAsync(shortCut with { DurationMs = 211500 });
+        Assert.Equal("manual", restarted.Current?.Lines?[0].Text);
+    }
+
+    private sealed class DurationMissProvider : SearchProvider
+    {
+        public override bool CacheAllowed => true;
+        public override string Name => "fixture";
+        public int Searches;
+        public override Task<Candidate[]> SearchAsync(string query, Track? track, CancellationToken token)
+        {
+            Searches++;
+            if (track?.DurationMs == 240000)
+                return Task.FromResult<Candidate[]>([new(Name, "240", track, _ => Task.FromResult(new Lyrics(Status.Plain, Name, Text: "ok")))]);
+            return Task.FromResult<Candidate[]>([]);
+        }
+    }
+
+    [Fact]
+    public async Task NegativeMatchCacheIncludesDuration()
+    {
+        var provider = new DurationMissProvider();
+        var session = new LyricsSession([provider], folder.FullName);
+        await session.ChangeAsync(new("Same", "Artist", "Album", 210000));
+        Assert.Equal(Status.Missing, session.Current?.Status);
+        await session.ChangeAsync(new("Same", "Artist", "Album", 240000));
+        Assert.Equal("ok", session.Current?.Text);
+        Assert.Equal(2, provider.Searches);
+    }
+
+    [Fact]
+    public async Task ClearingChoicesDuringConfirmedCandidateLoadPreventsResaving()
+    {
+        var catalog = new CountingCatalog { Pause = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+        var session = new LyricsSession([catalog], folder.FullName);
+        var task = session.ChangeAsync(new("Song", "Artist", "Album", 200000));
+        using var limit = new CancellationTokenSource(3000);
+        while (session.Pending == null) await Task.Delay(10, limit.Token);
+        Assert.True(session.Pending.Select(session.Pending.Options[1]));
+        while (catalog.Loads == 0) await Task.Delay(10, limit.Token);
+        await session.ClearCacheAsync(includeChoices: true);
+        catalog.Pause.SetResult();
+        await task;
+        Assert.Equal(0, (await session.CacheInfoAsync()).Choices);
     }
 }

@@ -9,7 +9,12 @@ namespace SonoLyrics;
 public sealed partial class MainWindow
 {
     private static readonly string SourcesFile = Path.Combine(Folder, "sources.json");
-    private record SavedSources(SourceSettings Options, string? ProtectedToken, bool UseSonosCredits = false);
+    private record SavedSources(SourceSettings Options, string? ProtectedToken, bool UseSonosCredits = false,
+        string? SongRegion = null);
+    private static readonly string[] SongRegions = ["US", "CN", "HK", "TW", "DE", "GB", "JP", "KR", "CA", "AU", "SG"];
+    private static string SystemSongRegion =>
+        System.Globalization.RegionInfo.CurrentRegion.TwoLetterISORegionName is { Length: 2 } code ? code : "US";
+    private string? songRegion;
     private bool useSonosCredits;
     private SourceSettings sources = new();
     private string? appleToken;
@@ -24,6 +29,7 @@ public sealed partial class MainWindow
             {
                 var saved = JsonSerializer.Deserialize<SavedSources>(await File.ReadAllTextAsync(SourcesFile));
                 sources = saved?.Options ?? new();
+                songRegion = SongRegions.Contains(saved?.SongRegion) ? saved!.SongRegion : null;
                 useSonosCredits = saved?.UseSonosCredits ?? false;
                 if (saved?.ProtectedToken is { } blob)
                 {
@@ -57,6 +63,13 @@ public sealed partial class MainWindow
 
     private async Task ShowSourcesAsync()
     {
+        var region = new ComboBox
+        {
+            Header = Ui.Storefront, HorizontalAlignment = HorizontalAlignment.Stretch,
+            ItemsSource = SongRegions.Select(code => new System.Globalization.RegionInfo(code).DisplayName)
+                .Prepend($"{Ui.SystemDefault} ({SystemSongRegion})").ToArray(),
+            SelectedIndex = Array.IndexOf(SongRegions, songRegion) + 1
+        };
         var apple = new CheckBox { Content = "Apple Music", IsChecked = sources.Apple };
         var netease = new CheckBox { Content = Ui.NetEase, IsChecked = sources.NetEase };
         var input = new PasswordBox
@@ -72,7 +85,7 @@ public sealed partial class MainWindow
         var hint = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13 };
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = sourceWarning ? Ui.SourceWarning : "" };
         var original = new CheckBox { Content = Ui.OriginalCredits, IsChecked = !useSonosCredits };
-        var panel = new StackPanel { Spacing = 6, Children = { first, apple, input, save, netease, hint, original, error } };
+        var panel = new StackPanel { Spacing = 6, Children = { region, first, apple, input, save, netease, hint, original, error } };
         var dialog = new ContentDialog
         {
             Title = Ui.Sources, XamlRoot = Root.XamlRoot, RequestedTheme = ElementTheme.Dark,
@@ -122,8 +135,10 @@ public sealed partial class MainWindow
                 {
                     encrypted = await Protect(token);
                 }
-                var stored = new SavedSources(options with { Apple = encrypted != null }, encrypted, original.IsChecked != true);
+                var stored = new SavedSources(options with { Apple = encrypted != null }, encrypted, original.IsChecked != true,
+                    region.SelectedIndex > 0 ? SongRegions[region.SelectedIndex - 1] : null);
                 await File.WriteAllTextAsync(SourcesFile, JsonSerializer.Serialize(stored));
+                songRegion = stored.SongRegion;
                 useSonosCredits = stored.UseSonosCredits;
                 sources = options;
                 appleToken = token;

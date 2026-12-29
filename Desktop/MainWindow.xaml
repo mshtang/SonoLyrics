@@ -9,6 +9,31 @@
    <SolidColorBrush x:Key="ModeCheckForeground" Color="#A1F2DA"/>
    <SolidColorBrush x:Key="ToolbarMenuBackground" Color="#E123282C"/>
    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#E123282C"/>
+   <DataTemplate x:Key="QueueNow">
+    <Viewbox Width="18" Height="18">
+     <Canvas Width="24" Height="24">
+      <Path Stroke="White" StrokeThickness="1.7" StrokeLineJoin="Round" Data="M5,3.8 L20,12 5,20.2 Z"/>
+     </Canvas>
+    </Viewbox>
+   </DataTemplate>
+   <DataTemplate x:Key="QueueNext">
+    <Viewbox Width="18" Height="18">
+     <Canvas Width="24" Height="24">
+      <Path Stroke="White" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+            Data="M9,5 H23 M1,12 H23 M1,19 H23"/>
+      <Ellipse Width="6.8" Height="6.8" Canvas.Left="0.15" Canvas.Top="1.6" Fill="#FF8FA3"/>
+     </Canvas>
+    </Viewbox>
+   </DataTemplate>
+   <DataTemplate x:Key="QueueLast">
+    <Viewbox Width="18" Height="18">
+     <Canvas Width="24" Height="24">
+      <Path Stroke="White" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+            Data="M1,5 H23 M1,12 H23 M1,19 H15"/>
+      <Path Fill="#FFCF70" Data="M17,19 L23.85,14.8 23.85,23.2 Z"/>
+     </Canvas>
+    </Viewbox>
+   </DataTemplate>
    <Style x:Key="Tool" TargetType="ButtonBase">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderThickness" Value="0"/>
@@ -156,6 +181,28 @@
     <TextBlock x:Name="EmptySong" FontSize="21" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"/>
     <TextBlock x:Name="EmptyArtist" Opacity=".75" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"/>
     <TextBlock x:Name="Message" Text="{x:Bind Ui.Connecting}" Foreground="#B6DBD6" TextWrapping="Wrap" TextAlignment="Center" FontSize="15"/>
+    <Button x:Name="EmptyFind" Click="OpenSearch" Visibility="Collapsed"
+            HorizontalAlignment="Center" Margin="0,4,0,0" Padding="14,6"
+            CornerRadius="18" Background="#A1F2DA" Foreground="#0D1F1C" BorderThickness="0"
+            AutomationProperties.Name="{x:Bind Ui.FindLyrics}">
+     <Button.Resources>
+      <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#BAF7E5"/>
+      <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#8BE2C8"/>
+      <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#0D1F1C"/>
+      <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#0D1F1C"/>
+     </Button.Resources>
+     <StackPanel Orientation="Horizontal" Spacing="7">
+      <Viewbox Width="16" Height="16">
+       <Canvas Width="24" Height="24">
+        <Path Stroke="#0D1F1C" StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+              Data="M3.5,6.5 H16 M3.5,11.2 H11.5 M3.5,15.9 H9.5"/>
+        <Ellipse Width="7.2" Height="7.2" Canvas.Left="12.2" Canvas.Top="11.2" Stroke="#0D1F1C" StrokeThickness="1.9"/>
+        <Path Stroke="#0D1F1C" StrokeThickness="1.9" StrokeStartLineCap="Round" Data="M18.5,17.5 L21,20"/>
+       </Canvas>
+      </Viewbox>
+      <TextBlock Text="{x:Bind Ui.FindLyrics}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+     </StackPanel>
+    </Button>
    </StackPanel>
    <StackPanel x:Name="Interlude" Orientation="Horizontal" Spacing="8" Padding="0,6,0,0"
                HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,16"
@@ -190,14 +237,29 @@
    <TextBlock Grid.Row="1" Grid.Column="2" x:Name="Duration" FontSize="12" Opacity=".8" HorizontalAlignment="Right"/>
    <Grid x:Name="ControlBar" Grid.Row="2" Grid.ColumnSpan="3" Visibility="Collapsed">
     <Button x:Name="ModesButton" HorizontalAlignment="Left" Style="{StaticResource Tool}" Width="36" Height="36" Padding="0">
-     <Grid Width="18" Height="18">
-      <FontIcon x:Name="ModesShuffleGlyph" Glyph="&#xE8B1;" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-      <Canvas Width="18" Height="18" IsHitTestVisible="False">
-       <Rectangle x:Name="ModesRepeatRect" Canvas.Left="6.50" Canvas.Top="6.30" Width="5.0" Height="5.0" RadiusX="1.0" RadiusY="1.0"
-                  Stroke="#FFCF70" StrokeThickness="1" Visibility="Collapsed"/>
-       <Ellipse x:Name="ModesOneDot" Width="4.0" Height="4.0" Canvas.Left="3.05" Canvas.Top="4.50" Fill="#FF8FA3" Visibility="Collapsed"/>
+     <Canvas Width="18" Height="18" IsHitTestVisible="False">
+      <Canvas.Resources>
+       <Style x:Key="ShuffleStroke" TargetType="Path">
+        <Setter Property="StrokeThickness" Value="1.05"/>
+        <Setter Property="StrokeStartLineCap" Value="Round"/>
+        <Setter Property="StrokeEndLineCap" Value="Round"/>
+        <Setter Property="StrokeLineJoin" Value="Round"/>
+       </Style>
+      </Canvas.Resources>
+      <Path x:Name="ModesArrows" Style="{StaticResource ShuffleStroke}"
+            Data="M9,9 C11.275,7.25 13.55,5.5 16.5,5.5 M10.32,10.02 C12.04,11.46 13.66,12.5 16.5,12.5
+                  M14.4,3.5 L16.5,5.5 14.4,7.5 M14.4,10.5 L16.5,12.5 14.4,14.5"/>
+      <Path x:Name="ModesOpen" Style="{StaticResource ShuffleStroke}"
+            Data="M1.5,5.5 C4.4,5.5 6.05,6.67 7.72,8.02 M1.5,12.5 C4.45,12.5 6.725,10.75 9,9"/>
+      <Canvas x:Name="ModesRepeatAll" Visibility="Collapsed">
+       <Path x:Name="ModesClosed" Style="{StaticResource ShuffleStroke}"
+             Data="M4.25,5.5 C5.6,5.5 6.35,6.91 7.72,8.02 M4.25,12.5 C5.95,12.5 6.725,10.75 9,9"/>
+       <!-- A 1 DIP arc, tapering into the arrow strokes at the same outer edge as the open icon. -->
+       <Path Fill="#FFCF70" Data="M4.25,4.975 C2.44,4.975 .975,6.78 .975,9 S2.44,13.025 4.25,13.025
+                                  L4.25,11.975 C2.9942,11.975 1.975,10.64 1.975,9 S2.9942,6.025 4.25,6.025 Z"/>
       </Canvas>
-     </Grid>
+      <Ellipse x:Name="ModesOneDot" Width="6" Height="6" Canvas.Left=".975" Canvas.Top="2.5" Fill="#FF8FA3" Visibility="Collapsed"/>
+     </Canvas>
      <Button.Flyout>
       <Flyout x:Name="ModesFlyout" Placement="TopEdgeAlignedLeft" ShouldConstrainToRootBounds="True"
               Opening="OpenModesFlyout" Closed="CloseModesFlyout">
@@ -270,20 +332,32 @@
     </StackPanel>
     <Button x:Name="SearchSongButton" HorizontalAlignment="Right" Style="{StaticResource Tool}" Width="36" Height="36" Padding="0" Click="SearchSongClick"
             ToolTipService.ToolTip="{x:Bind Ui.FindSong}" AutomationProperties.Name="{x:Bind Ui.FindSong}">
-     <FontIcon Glyph="&#xE721;" FontSize="16"/>
+     <Viewbox Width="18" Height="18">
+      <Canvas Width="24" Height="24">
+       <Path Stroke="{Binding Foreground, ElementName=SearchSongButton}" StrokeThickness="1.75"
+             StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+             Data="M10.5,16.8 V6.2 L18.5,4.5 V10.2"/>
+       <Ellipse Width="5.4" Height="5.4" Canvas.Left="5.1" Canvas.Top="14.1"
+                Stroke="{Binding Foreground, ElementName=SearchSongButton}" StrokeThickness="1.75"/>
+       <Path Stroke="#A1F2DA" StrokeThickness="1.9" StrokeStartLineCap="Round"
+             Data="M18,14.2 V20.2 M15,17.2 H21"/>
+      </Canvas>
+     </Viewbox>
     </Button>
    </Grid>
   </Grid>
-  <Button x:Name="Find" Grid.Row="3" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+  <Button x:Name="Find" Grid.Row="3" HorizontalAlignment="Left" VerticalAlignment="Bottom"
           Style="{StaticResource Tool}" Width="36" Height="36" Padding="0" Click="OpenSearch" IsEnabled="False"
           ToolTipService.ToolTip="{x:Bind Ui.FindLyrics}" AutomationProperties.Name="{x:Bind Ui.FindLyrics}">
    <Button.OpacityTransition><ScalarTransition Duration="0:0:0.18"/></Button.OpacityTransition>
-   <Viewbox Width="16" Height="16">
+   <Viewbox Width="18" Height="18">
     <Canvas Width="24" Height="24">
-     <Path Stroke="{Binding Foreground, ElementName=Find}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-           Data="M 5,4 L 19,4 A 2.5,2.5 0 0 1 21.5,6.5 L 21.5,14.5 A 2.5,2.5 0 0 1 19,17 L 10.5,17 L 6,20.5 L 6,17 L 5,17 A 2.5,2.5 0 0 1 2.5,14.5 L 2.5,6.5 A 2.5,2.5 0 0 1 5,4 Z"/>
-     <Path Fill="{Binding Foreground, ElementName=Find}"
-           Data="M 8.2,8.4 A 1.35,1.35 0 1 1 10.9,8.4 C 10.9,10.2 10.2,11.6 8.8,12.5 L 8.2,11.7 C 9.0,11.1 9.4,10.4 9.5,9.7 A 1.35,1.35 0 0 1 8.2,8.4 Z M 13.1,8.4 A 1.35,1.35 0 1 1 15.8,8.4 C 15.8,10.2 15.1,11.6 13.7,12.5 L 13.1,11.7 C 13.9,11.1 14.3,10.4 14.4,9.7 A 1.35,1.35 0 0 1 13.1,8.4 Z"/>
+     <Path Stroke="{Binding Foreground, ElementName=Find}" StrokeThickness="1.8"
+           StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+           Data="M3.5,6.5 H16 M3.5,11.2 H11.5 M3.5,15.9 H9.5"/>
+     <Ellipse Width="7.2" Height="7.2" Canvas.Left="12.2" Canvas.Top="11.2"
+              Stroke="#A1F2DA" StrokeThickness="1.8"/>
+     <Path Stroke="#A1F2DA" StrokeThickness="1.8" StrokeStartLineCap="Round" Data="M18.5,17.5 L21,20"/>
     </Canvas>
    </Viewbox>
   </Button>
@@ -333,7 +407,17 @@
     <Button x:Name="StripSearch" Click="SearchFromStrip" Padding="4,1" Background="Transparent"
             BorderThickness="0" Foreground="#8EF4FF" AutomationProperties.Name="{x:Bind Ui.FindLyrics}">
      <StackPanel Orientation="Horizontal" Spacing="5">
-      <FontIcon Glyph="&#xE721;" FontSize="14"/>
+      <Viewbox Width="15" Height="15">
+       <Canvas Width="24" Height="24">
+        <Path Stroke="{Binding Foreground, ElementName=StripSearch}" StrokeThickness="1.9"
+              StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+              Data="M3.5,6.5 H16 M3.5,11.2 H11.5 M3.5,15.9 H9.5"/>
+        <Ellipse Width="7.2" Height="7.2" Canvas.Left="12.2" Canvas.Top="11.2"
+                 Stroke="{Binding Foreground, ElementName=StripSearch}" StrokeThickness="1.9"/>
+        <Path Stroke="{Binding Foreground, ElementName=StripSearch}" StrokeThickness="1.9"
+              StrokeStartLineCap="Round" Data="M18.5,17.5 L21,20"/>
+       </Canvas>
+      </Viewbox>
       <TextBlock x:Name="SearchLabel" Text="{x:Bind Ui.SearchShort}"/>
      </StackPanel>
     </Button>
@@ -353,7 +437,16 @@
 
     <Button x:Name="StripSearchAction" Style="{StaticResource StripButton}" Click="SearchFromStrip" Visibility="Collapsed"
             ToolTipService.ToolTip="{x:Bind Ui.FindLyrics}" AutomationProperties.Name="{x:Bind Ui.FindLyrics}">
-     <FontIcon Glyph="&#xE721;" FontSize="14"/>
+     <Viewbox Width="16" Height="16">
+      <Canvas Width="24" Height="24">
+       <Path Stroke="{Binding Foreground, ElementName=StripSearchAction}" StrokeThickness="1.8"
+             StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+             Data="M3.5,6.5 H16 M3.5,11.2 H11.5 M3.5,15.9 H9.5"/>
+       <Ellipse Width="7.2" Height="7.2" Canvas.Left="12.2" Canvas.Top="11.2"
+                Stroke="#A1F2DA" StrokeThickness="1.8"/>
+       <Path Stroke="#A1F2DA" StrokeThickness="1.8" StrokeStartLineCap="Round" Data="M18.5,17.5 L21,20"/>
+      </Canvas>
+     </Viewbox>
     </Button>
     <Button x:Name="StripSettings" Style="{StaticResource StripButton}" Click="ShowStripSettings" ToolTipService.ToolTip="{x:Bind Ui.StripSettings}" AutomationProperties.Name="{x:Bind Ui.StripSettings}">
      <FontIcon Glyph="&#xE9E9;" FontSize="14"/>
@@ -373,34 +466,59 @@
    <Button.OpacityTransition><ScalarTransition Duration="0:0:0.15"/></Button.OpacityTransition>
    <FontIcon Glyph="&#xE73F;" FontSize="16"/>
   </Button>
-  <Grid Grid.Row="2" Grid.RowSpan="3" x:Name="Picker" Visibility="Collapsed" Background="#F9121F29" Margin="10" CornerRadius="16"
-        Padding="16,16" RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="8">
-   <Grid ColumnDefinitions="*,Auto">
-    <TextBlock x:Name="PickerTitle" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
-    <Button Grid.Column="1" x:Name="PickerAction" Click="PickerActionClick"/>
+  <Grid Grid.Row="2" Grid.RowSpan="3" x:Name="Picker" Visibility="Collapsed">
+   <Border x:Name="PickerScrim" Background="#88070A0E" Tapped="DismissPickerScrim" Opacity="0"/>
+   <Grid x:Name="PickerSheet" VerticalAlignment="Bottom" Background="#EB131920"
+         BorderBrush="#22FFFFFF" BorderThickness="0,1,0,0" CornerRadius="20,20,0,0">
+    <Grid.RenderTransform><TranslateTransform x:Name="PickerShift"/></Grid.RenderTransform>
+    <Grid x:Name="PickerBackdrop" CornerRadius="20,20,0,0" IsHitTestVisible="False" Visibility="Collapsed"/>
+    <Grid x:Name="PickerSurface" Padding="16,14,16,16" RowDefinitions="Auto,Auto,Auto,Auto,*">
+     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,0,0,8">
+      <TextBlock x:Name="PickerTitle" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+      <Button Grid.Column="1" x:Name="ForgetButton" Style="{StaticResource Tool}"
+              Content="{x:Bind Ui.Forget}" FontSize="13" Height="32" MinWidth="0" Padding="10,0"
+              Foreground="#B6DBD6" Click="ForgetMatch" ToolTipService.ToolTip="{x:Bind Ui.ForgetTip}"
+              Visibility="Collapsed"/>
+      <Button Grid.Column="1" x:Name="PickerAction" Style="{StaticResource Tool}"
+              Click="PickerActionClick" Visibility="Collapsed"/>
+     </Grid>
+     <Grid Grid.Row="1" x:Name="SearchBar" ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,0,0,8">
+      <TextBox x:Name="Keywords" PlaceholderText="{x:Bind Ui.Keywords}" MaxLength="200" KeyDown="SearchKey"
+               AutomationProperties.Name="{x:Bind Ui.Query}"/>
+      <Button x:Name="SearchSubmit" Grid.Column="1" Content="{x:Bind Ui.Search}" Click="SubmitSearch"/>
+     </Grid>
+     <Border x:Name="PickerHeader" Grid.Row="2" BorderBrush="#24FFFFFF" BorderThickness="0,0,0,1"
+             Padding="0,2,0,9" Margin="0,0,0,8">
+      <StackPanel Spacing="6">
+       <StackPanel x:Name="NowPlayingSection" BorderBrush="#8EF4D5" BorderThickness="3,0,0,0" Padding="10,0,0,0" Spacing="2">
+        <TextBlock Text="{x:Bind Ui.NowPlaying}" Foreground="#8EF4D5" FontSize="12"/>
+        <Border x:Name="PickerTrack" Padding="0,0,12,0"/>
+       </StackPanel>
+       <Button x:Name="LocalizedHint" Click="UseLocalizedHint" Visibility="Collapsed" Padding="10,6"
+               HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Background="#400A1421" CornerRadius="8">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+         <StackPanel>
+          <TextBlock Text="{x:Bind Ui.TrySearching}" Foreground="#8EF4D5" FontSize="12"/>
+          <TextBlock x:Name="HintTitle" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+          <TextBlock x:Name="HintCredits" FontSize="13" Opacity=".85" TextTrimming="CharacterEllipsis"/>
+         </StackPanel>
+         <TextBlock Grid.Column="1" x:Name="HintDuration" FontSize="13" Opacity=".85"
+                    VerticalAlignment="Center" Visibility="Collapsed"/>
+         <FontIcon Grid.Column="2" Glyph="&#xE74A;" FontSize="15" VerticalAlignment="Center"/>
+        </Grid>
+       </Button>
+      </StackPanel>
+     </Border>
+     <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,0,0,8">
+      <TextBlock x:Name="PickerHint" Foreground="#A5CBC7" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="13"/>
+      <ComboBox Grid.Column="1" x:Name="SourceFilter" Visibility="Collapsed" SelectionChanged="FilterChanged"
+                MaxWidth="135" AutomationProperties.Name="{x:Bind Ui.Filter}"/>
+     </Grid>
+     <ScrollViewer Grid.Row="4" x:Name="OptionsScroll" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel x:Name="Options" Spacing="6"/>
+     </ScrollViewer>
+    </Grid>
    </Grid>
-   <Grid Grid.Row="1" x:Name="SearchBar" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-    <TextBox x:Name="Keywords" PlaceholderText="{x:Bind Ui.Keywords}" MaxLength="200" KeyDown="SearchKey"
-             AutomationProperties.Name="{x:Bind Ui.Query}"/>
-    <Button x:Name="SearchSubmit" Grid.Column="1" Content="{x:Bind Ui.Search}" Click="SubmitSearch"/>
-    <ComboBox Grid.Column="2" x:Name="SongCountry" Visibility="Collapsed" MinWidth="76"
-              AutomationProperties.Name="{x:Bind Ui.Storefront}"/>
-    <Button Grid.Column="2" x:Name="ForgetButton" Content="{x:Bind Ui.Forget}" Click="ForgetMatch" ToolTipService.ToolTip="{x:Bind Ui.ForgetTip}"/>
-   </Grid>
-   <Border x:Name="PickerHeader" Grid.Row="2" BorderBrush="#33FFFFFF" BorderThickness="0,0,0,1" Padding="0,6,0,9">
-    <StackPanel BorderBrush="#8EF4D5" BorderThickness="3,0,0,0" Padding="10,0,13,0" Spacing="2">
-     <TextBlock Text="{x:Bind Ui.NowPlaying}" Foreground="#8EF4D5" FontSize="12"/>
-     <Border x:Name="PickerTrack"/>
-    </StackPanel>
-   </Border>
-   <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="6">
-    <TextBlock x:Name="PickerHint" Foreground="#A5CBC7" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="13"/>
-    <ComboBox Grid.Column="1" x:Name="SourceFilter" Visibility="Collapsed" SelectionChanged="FilterChanged"
-              MaxWidth="135" AutomationProperties.Name="{x:Bind Ui.Filter}"/>
-   </Grid>
-   <ScrollViewer Grid.Row="4" x:Name="OptionsScroll" HorizontalScrollBarVisibility="Disabled">
-    <StackPanel x:Name="Options" Spacing="6"/>
-   </ScrollViewer>
   </Grid>
  </Grid>
 </Window>

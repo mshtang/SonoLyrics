@@ -32,7 +32,7 @@
     <value>Find lyrics</value>
   </data>
   <data name="FindSong" xml:space="preserve">
-    <value>Search song</value>
+    <value>Queue song</value>
   </data>
   <data name="DisplayMode" xml:space="preserve">
     <value>View mode</value>
@@ -56,7 +56,7 @@
     <value>Appearance &amp; lyrics</value>
   </data>
   <data name="Sources" xml:space="preserve">
-    <value>Lyric sources</value>
+    <value>Lyrics &amp; song search</value>
   </data>
   <data name="Cache" xml:space="preserve">
     <value>Cache</value>
@@ -407,8 +407,11 @@
   <data name="AllowControls" xml:space="preserve"><value>Allow Sonos control</value></data>
   <data name="LineSeek" xml:space="preserve"><value>Double-click a lyric to seek</value></data>
   <data name="MediaKeys" xml:space="preserve"><value>Playback shortcuts</value></data>
+  <data name="TrySearching" xml:space="preserve">
+    <value>Try searching with</value>
+  </data>
   <data name="Storefront" xml:space="preserve">
-    <value>iTunes country or region</value>
+    <value>Song search region</value>
   </data>
   <data name="SongHint" xml:space="preserve">
     <value>Search iTunes in your Apple Music account’s region.</value>

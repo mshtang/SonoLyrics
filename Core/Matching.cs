@@ -152,7 +152,7 @@ internal static class Matcher
             bool hasHan = HasHan(raw);
             bool hasLatin = raw.Any(c => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z');
             if (!hasHan || !hasLatin) continue;
-            foreach (Match part in Regex.Matches(raw, @"[A-Za-z0-9]+|[\u3400-\u9fff]+"))
+            foreach (Match part in Regex.Matches(raw, @"[A-Za-z0-9]+(?:[\s.'’-]+[A-Za-z0-9]+)*|[\u3400-\u9fff]+"))
             {
                 var token = Key(part.Value);
                 if (token.Length >= 2) result.Add(token);
@@ -227,7 +227,7 @@ internal static class Matcher
         if (delta > 5000) return 0;
         int common = a.Intersect(b).Count();
         bool exact = common > 0 && a.SetEquals(b);
-        bool ensemble = a.Count >= 2 && b.Count >= 2 && episode && delta <= 1500;
+        bool ensemble = rawA.Length >= 2 && rawB.Length >= 2 && episode && delta <= 1500;
         bool prefix = common == 0 && !ensemble && sameAlbum && delta <= 1000 && PrefixArtistMatch(rawA, rawB);
         bool crossScriptAlbum = common == 0 && !ensemble && !prefix && sameAlbum && delta <= 1000
             && rawA.Length == 1 && rawB.Length == 1

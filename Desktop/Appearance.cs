@@ -125,7 +125,7 @@ public sealed partial class MainWindow
         Shortcut(VirtualKey.F11, () => ToggleScreen(this, new()));
         Shortcut(VirtualKey.Escape, () =>
         {
-            if (manualRevision != null || songTarget != null) ClosePicker();
+            if (manualRevision != null || songTarget != null) DismissPicker();
             else if (stripSettings != null) stripSettings.Close();
             else if (minimal) ToggleMinimal(this, new());
             else if (fullscreen) ToggleScreen(this, new());
@@ -376,7 +376,7 @@ public sealed partial class MainWindow
         Stage.Visibility = ShowWhen(!minimal && !solo);
         bool showLogo = Cover.Source == null;
         HeaderLogo.Visibility = LargeLogo.Visibility = ScreenLogo.Visibility = ShowWhen(showLogo);
-        LargeSleeve.Width = LargeSleeve.Height = Math.Clamp(Root.ActualHeight * (showLogo ? .25 : .3), 70, 260);
+        LargeSleeve.Width = LargeSleeve.Height = Math.Clamp(Root.ActualHeight * (showLogo || ShowInlineFind ? .25 : .3), 70, 260);
         if (fullscreen)
         {
             ScreenArtist.Text = Artist.Text;
@@ -405,6 +405,7 @@ public sealed partial class MainWindow
     private void ResizeView()
     {
         UpdateChrome();
+        if (Picker.Visibility == Visibility.Visible) UpdatePickerLayout();
         if (minimal) { UpdateTiming(clock.Position(Environment.TickCount64)); return; }
         Lines.Spacing = fullscreen ? Math.Max(24, Root.ActualHeight * .03) : 25;
         double inset = fullscreen ? Root.ActualWidth * .0375 :

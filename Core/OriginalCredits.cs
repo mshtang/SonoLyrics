@@ -106,6 +106,13 @@ public sealed partial class NetEaseProvider
 
 public sealed partial class LyricsSession
 {
+    // Manual searches can have cached localized metadata even when no lyrics matched.
+    public OriginalCredits? CachedSearchCredits(Track song)
+    {
+        if (Cache.Title(song.Key)?.Song is not { } local) return null;
+        return OriginalCredits.From(song, local, LyricLanguage.Chinese);
+    }
+
     public Task<OriginalCredits?> OriginalCreditsAsync(Track song, Lyrics lyrics, CancellationToken token)
     {
         long epoch;

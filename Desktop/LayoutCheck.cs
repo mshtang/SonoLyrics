@@ -100,14 +100,20 @@ public sealed partial class MainWindow
         await Capture("song-search");
         if (Options.Children.Count != 20 || firstActions.Children.Count != 3 ||
             firstActions.ActualWidth <= 0 || firstActions.ActualHeight < 40 ||
-            ForgetButton.Visibility != Visibility.Collapsed || SongCountry.ActualWidth <= 0)
+            ForgetButton.Visibility != Visibility.Collapsed || firstActions.ActualWidth != 112)
             throw new InvalidOperationException("Song search actions");
+        var songSearchSize = AppWindow.Size;
+        AppWindow.Resize(UpdateWindowMinimum());
+        await Task.Delay(350);
+        await Capture("song-narrow");
+        AppWindow.Resize(songSearchSize);
+        await Task.Delay(350);
         controlState = controlState with { Source = PlaybackSource.Radio, SourceUri = "x-sonosapi-radio:one" };
         UpdatePicker(null);
         await Capture("song-search-radio");
         if (firstActions.Children[0].ActualSize.X < firstActions.ActualWidth - 6 ||
             firstActions.Children.Skip(1).Any(button => button.Visibility != Visibility.Collapsed))
-            throw new InvalidOperationException("Radio should only offer full-width Play Now");
+            throw new InvalidOperationException("Radio should only offer Play Now");
         var radioSong = new CatalogSong(1, "海边的信", "示例歌手", null, null);
         var requestSong = RequestSong(radioSong, QueueAction.Now);
         if (radioPrompt is not { } prompt || busy || writing != null || pendingSong != null)
@@ -162,8 +168,16 @@ public sealed partial class MainWindow
         ClearSeek();
         controlState = controlState with { Mode = "SHUFFLE_REPEAT_ONE", Actions = "Pause,Previous,X_DLNA_SeekTime" };
         RenderControls();
-        if (ModesRepeatRect.Visibility != Visibility.Collapsed || ModesOneDot.Visibility != Visibility.Visible || NextButton.IsEnabled)
-            throw new InvalidOperationException("Repeat-one combined icon or disabled next button");
+        void CheckModesIcon(bool shuffle, int repeat)
+        {
+            var ink = shuffle ? active : mutedModeBrush;
+            if (ModesOpen.Visibility != ShowWhen(repeat != 1) || ModesRepeatAll.Visibility != ShowWhen(repeat == 1) ||
+                ModesOneDot.Visibility != ShowWhen(repeat == 2) || ModesOneDot.Width != 6 || ModesOneDot.Height != 6 ||
+                ModesArrows.Stroke != ink || ModesOpen.Stroke != ink || ModesClosed.Stroke != ink)
+                throw new InvalidOperationException($"Unexpected modes icon for shuffle={shuffle}, repeat={repeat}");
+        }
+        CheckModesIcon(true, 2);
+        if (NextButton.IsEnabled) throw new InvalidOperationException("Next should be disabled");
         ModesFlyout.ShowAt(ModesButton);
         await Task.Delay(500);
         var flyoutPopup = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot)
@@ -177,22 +191,24 @@ public sealed partial class MainWindow
         await Capture("modes-repeat-one");
         controlState = controlState with { Mode = "SHUFFLE_NOREPEAT", Actions = "Pause,Next,Previous,X_DLNA_SeekTime" };
         RenderControls();
-        if (ModesRepeatRect.Visibility != Visibility.Collapsed || ModesOneDot.Visibility != Visibility.Collapsed)
-            throw new InvalidOperationException("Shuffle-only state should have no repeat decoration");
+        CheckModesIcon(true, 0);
         await Capture("modes-shuffle-only");
         controlState = controlState with { Mode = "REPEAT_ALL", Actions = "Pause,Next,Previous,X_DLNA_SeekTime" };
         RenderControls();
-        if (ModesRepeatRect.Visibility != Visibility.Visible || ModesOneDot.Visibility != Visibility.Collapsed)
-            throw new InvalidOperationException("Repeat-all combined icon");
+        CheckModesIcon(false, 1);
         await Capture("modes-repeat-all");
         controlState = controlState with { Mode = "REPEAT_ONE", Actions = "Pause,Next,Previous,X_DLNA_SeekTime" };
         RenderControls();
+        CheckModesIcon(false, 2);
         await Capture("modes-repeat-one-off");
-        controlState = controlState with { Mode = "SHUFFLE_REPEAT_ALL", Actions = "Pause,Next,Previous,X_DLNA_SeekTime" };
+        controlState = controlState with { Mode = "SHUFFLE", Actions = "Pause,Next,Previous,X_DLNA_SeekTime" };
         RenderControls();
+        CheckModesIcon(true, 1);
         await Capture("modes-repeat-all-on");
         controlState = controlState with { Mode = "NORMAL", Actions = "Pause,Next,Previous,X_DLNA_SeekTime" };
         RenderControls();
+        CheckModesIcon(false, 0);
+        await Capture("modes-normal");
         await CheckInterlude();
         await CheckToolbar();
         var initialSize = AppWindow.Size;
@@ -376,6 +392,10 @@ public sealed partial class MainWindow
         OpenSearch(this, new());
         PresentResults(new SearchResults(0, [candidates[0] with { Song = longSong }, candidates[1]], false));
         await Capture("search-narrow");
+        ShowLocalizedHint(longSong, new("  海边的信\r\n (现场版)", "\t林雨\u200B ", "海岸音乐会"));
+        UseLocalizedHint(this, new());
+        if (Keywords.Text != "海边的信 (现场版) 林雨") throw new InvalidOperationException("Localized query whitespace");
+        await Capture("localized-narrow");
         if (OptionsScroll.ActualHeight <= 0 || OptionsScroll.ScrollableHeight <= 0)
             throw new InvalidOperationException("Narrow search results cannot scroll");
         var trackY = PickerTrack.TransformToVisual(Root).TransformPoint(default).Y;
@@ -425,6 +445,9 @@ public sealed partial class MainWindow
         await Capture("missing");
         if (Message.TransformToVisual(Stage).TransformPoint(new(0, Message.ActualHeight)).Y > Stage.ActualHeight)
             throw new InvalidOperationException("Missing lyrics message clipped");
+        if (EmptyFind.Visibility != Visibility.Visible || Find.Visibility == Visibility.Visible ||
+            EmptyFind.TransformToVisual(Stage).TransformPoint(new(0, EmptyFind.ActualHeight)).Y > Stage.ActualHeight)
+            throw new InvalidOperationException("Inline Find lyrics CTA missing or clipped");
         ToggleScreen(this, new());
         await Task.Delay(450);
         await Capture("fullscreen-missing");

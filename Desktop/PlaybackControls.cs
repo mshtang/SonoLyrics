@@ -117,12 +117,16 @@ public sealed partial class MainWindow
         LayoutFind(visible);
     }
 
+    private bool ShowInlineFind => mode == DisplayMode.Normal && Empty.Visibility == Visibility.Visible &&
+        displayed?.Status == Status.Missing && snapshot?.Track != null;
+
     private void LayoutFind(bool? controlsVisible = null)
     {
         bool overlay = immersive && ControlsVisible;
         bool visible = controlsVisible ?? Footer.IsHitTestVisible;
         if (minimal)
         {
+            EmptyFind.Visibility = Visibility.Collapsed;
             Find.Visibility = Visibility.Collapsed;
             Find.IsHitTestVisible = Find.IsTabStop = false;
             return;
@@ -132,6 +136,7 @@ public sealed partial class MainWindow
         Follow.BorderThickness = ExitFocus.BorderThickness;
         if (immersive)
         {
+            EmptyFind.Visibility = Visibility.Collapsed;
             Find.Visibility = ShowWhen(overlay);
             Find.Background = ExitFocus.Background;
             Find.BorderBrush = ExitFocus.BorderBrush;
@@ -139,26 +144,31 @@ public sealed partial class MainWindow
             double barHeight = Footer.ActualHeight > 0 ? Footer.ActualHeight : 88;
             if (fullscreen)
             {
+                Find.HorizontalAlignment = HorizontalAlignment.Right;
                 Find.Margin = new(0, 0, Math.Max(20, Root.ActualWidth * .0375), 16);
                 Follow.Margin = new(12);
             }
             else
             {
-                Find.Margin = new(0, 0, 12, 12 + barHeight + 8);
+                Find.HorizontalAlignment = HorizontalAlignment.Left;
+                Find.Margin = new(12, 0, 0, 12 + barHeight + 8);
                 Follow.Margin = new(12, 0, 12, overlay ? 12 + barHeight + 8 : 12);
             }
-            Find.Opacity = visible ? 1 : 0;
+            Find.Opacity = visible ? (Find.IsEnabled ? 1 : .45) : 0;
             Find.IsHitTestVisible = Find.IsTabStop = overlay && visible;
         }
         else
         {
-            Find.Visibility = Visibility.Visible;
+            bool inlineFind = ShowInlineFind;
+            EmptyFind.Visibility = ShowWhen(inlineFind);
+            Find.Visibility = ShowWhen(!inlineFind);
+            Find.HorizontalAlignment = HorizontalAlignment.Left;
             Find.Background = modeTileTransparent;
             Find.BorderThickness = new(0);
-            Find.Margin = new(0, 0, 26, Footer.Visibility == Visibility.Visible ? 6 : 12);
+            Find.Margin = new(26, 0, 0, Footer.Visibility == Visibility.Visible ? 6 : 12);
             Follow.Margin = new(12);
-            Find.Opacity = 1;
-            Find.IsHitTestVisible = Find.IsTabStop = true;
+            Find.Opacity = Find.IsEnabled ? 1 : .45;
+            Find.IsHitTestVisible = Find.IsTabStop = !inlineFind;
         }
     }
 

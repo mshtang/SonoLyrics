@@ -54,6 +54,7 @@ public sealed partial class LyricsSession
         long epoch, CancellationToken token, Action? onResponse = null, bool background = false)
     {
         var key = MapKey(provider.Name, track);
+        var missKey = MissKey(provider.Name, track);
         var cached = provider.CacheAllowed ? selected ?? Cache.Match(key) : null;
         string? exclude = null;
         if (cached != null && cached.Source == provider.Name && Compatible(track, cached, selected != null))
@@ -69,7 +70,7 @@ public sealed partial class LyricsSession
             exclude = cached.Id;
             Cache.Remove(Bucket.Matches, key, epoch);
         }
-        if (provider.CacheAllowed && Cache.Miss(key))
+        if (provider.CacheAllowed && Cache.Miss(missKey))
         {
             MatchLog.Step("cached-match-miss");
             return new(Status.Missing, provider.Name);
@@ -81,13 +82,14 @@ public sealed partial class LyricsSession
             _ => provider.RankedAsync(track, ct)
         }, token);
         if (ranked.Length == 0 && provider.CacheAllowed && provider is not NetEaseProvider)
-            Cache.SaveMiss(key, 12, epoch);
+            Cache.SaveMiss(missKey, 12, epoch);
         int before = ranked.Length;
         ranked = ranked.Where(c => c.Id != exclude && (!provider.CacheAllowed || !Cache.Miss("body|" + c.Source + "|" + c.Id))).ToArray();
         if (before != ranked.Length) MatchLog.Step("excluded-missing-lyrics", before - ranked.Length);
         if (ranked.Length == 0) return new(Status.Missing, provider.Name);
         var best = ranked[0];
         bool confirmed = false;
+        long? selectionEpoch = null;
         int? gap = ranked.Length > 1 ? best.Score - ranked[1].Score : null;
         var close = ranked.TakeWhile(c => best.Score - c.Score <= Matcher.CloseGap).ToArray();
         if (background && (close.Length > 1 || best.Score < 88)) return new(Status.Missing, provider.Name);
@@ -103,6 +105,7 @@ public sealed partial class LyricsSession
             {
                 best = await choice.WaitAsync(token);
                 confirmed = choice.Confirmed;
+                if (confirmed) selectionEpoch = Cache.SelectionGeneration;
             }
             finally
             {
@@ -118,7 +121,7 @@ public sealed partial class LyricsSession
         {
             if (result.Status == Status.Missing) Cache.SaveMiss("body|" + best.Source + "|" + best.Id, 24, epoch);
             if (Valid(result) && (confirmed || best.Score >= 88 && close.Length == 1))
-                Remember(track, best, result, confirmed, gap, epoch);
+                Remember(track, best, result, confirmed, gap, epoch, selectionEpoch);
         }
         return result;
     }

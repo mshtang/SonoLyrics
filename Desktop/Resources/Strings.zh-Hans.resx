@@ -32,7 +32,7 @@
     <value>手动搜索歌词</value>
   </data>
   <data name="FindSong" xml:space="preserve">
-    <value>搜索歌曲</value>
+    <value>搜索点歌</value>
   </data>
   <data name="DisplayMode" xml:space="preserve">
     <value>显示模式</value>
@@ -56,7 +56,7 @@
     <value>外观与歌词</value>
   </data>
   <data name="Sources" xml:space="preserve">
-    <value>歌词来源</value>
+    <value>歌词与歌曲搜索</value>
   </data>
   <data name="Cache" xml:space="preserve">
     <value>缓存管理</value>
@@ -407,8 +407,11 @@
   <data name="AllowControls" xml:space="preserve"><value>允许控制 Sonos</value></data>
   <data name="LineSeek" xml:space="preserve"><value>双击歌词跳转</value></data>
   <data name="MediaKeys" xml:space="preserve"><value>播放快捷键</value></data>
+  <data name="TrySearching" xml:space="preserve">
+    <value>试试搜索</value>
+  </data>
   <data name="Storefront" xml:space="preserve">
-    <value>iTunes 国家或地区</value>
+    <value>歌曲搜索地区</value>
   </data>
   <data name="SongHint" xml:space="preserve">
     <value>请选择 Apple Music 账号所在地区，输入关键词搜索 iTunes。</value>

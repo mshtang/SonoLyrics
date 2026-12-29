@@ -69,9 +69,9 @@ public sealed partial class MainWindow
         bool shuffleOn = supported && state.Shuffled;
         int loop = supported ? state.Loop : 0;
 
-        // Native WinUI shuffle glyph decorated with an amber center rectangle (Repeat All) or coral dot (Repeat One).
-        ModesShuffleGlyph.Foreground = shuffleOn ? active : mutedModeBrush;
-        ModesRepeatRect.Visibility = ShowWhen(loop == 1);
+        ModesArrows.Stroke = ModesOpen.Stroke = ModesClosed.Stroke = shuffleOn ? active : mutedModeBrush;
+        ModesOpen.Visibility = ShowWhen(loop != 1);
+        ModesRepeatAll.Visibility = ShowWhen(loop == 1);
         ModesOneDot.Visibility = ShowWhen(loop == 2);
 
         StyleModeTile(RepeatOffButton, supported, loop == 0);

@@ -3,7 +3,10 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using System.Globalization;
+using Microsoft.UI.Xaml.Media.Imaging;
+using System.Runtime.InteropServices.WindowsRuntime;
+using Windows.Graphics.Imaging;
+using Windows.Storage.Streams;
 
 namespace SonoLyrics;
 
@@ -11,6 +14,8 @@ public sealed partial class MainWindow
 {
     private ControlState? songTarget;
     private Grid? visibleActions;
+    private readonly Dictionary<Grid, (Border Scrim, TextBlock? Duration)> songOverlays = [];
+    private CancellationTokenSource? songArtLoad;
     private PlaybackSource? displayedSource;
     private record SongCommand(ControlState Target, CatalogSong Song, QueueAction Action,
         string? RadioUri, Transport? State);
@@ -19,24 +24,11 @@ public sealed partial class MainWindow
 
     private void SearchSongClick(object sender, RoutedEventArgs e)
     {
-        if (!ControlsVisible || Picker.Visibility == Visibility.Visible) return;
+        if (!ControlsVisible || (Picker.Visibility == Visibility.Visible && !pickerClosing)) return;
         songTarget = controlState! with { };
-        if (SongCountry.ItemsSource == null)
-        {
-            var country = RegionInfo.CurrentRegion.TwoLetterISORegionName;
-            SongCountry.ItemsSource = new[] { country, "US", "CN", "HK", "TW", "DE", "GB", "JP", "KR", "CA", "AU", "SG" }
-                .Where(s => s.Length == 2).Distinct().ToArray();
-            SongCountry.SelectedIndex = 0;
-            SongCountry.SelectionChanged += (_, _) =>
-            {
-                if (songTarget == null) return;
-                search?.Cancel();
-                ShowActions(null);
-                Options.Children.Clear();
-                SetHint(ui => ui.SongHint);
-            };
-        }
-        Picker.Visibility = SearchBar.Visibility = SongCountry.Visibility = Visibility.Visible;
+        OpenPicker();
+        SearchBar.Visibility = Visibility.Visible;
+        PickerAction.Visibility = Visibility.Collapsed;
         ForgetButton.Visibility = PickerHeader.Visibility = Visibility.Collapsed;
         PickerTitle.Text = Ui.FindSong;
         PickerAction.Content = Ui.Back;
@@ -48,7 +40,7 @@ public sealed partial class MainWindow
 
     private async Task SearchSongs(CancellationToken token)
     {
-        var songs = await SongSearch.SearchAsync(Keywords.Text, (string)SongCountry.SelectedItem, token);
+        var songs = await SongSearch.SearchAsync(Keywords.Text, songRegion ?? SystemSongRegion, token);
         token.ThrowIfCancellationRequested();
         PresentSongs(songs);
     }
@@ -56,13 +48,30 @@ public sealed partial class MainWindow
     private void ShowActions(Grid? actions)
     {
         if (visibleActions == actions) return;
-        if (visibleActions != null) visibleActions.Visibility = Visibility.Collapsed;
+        if (visibleActions != null)
+        {
+            visibleActions.Opacity = 0;
+            visibleActions.IsHitTestVisible = false;
+            foreach (var button in visibleActions.Children.OfType<Button>()) button.IsTabStop = false;
+            if (songOverlays.TryGetValue(visibleActions, out var oldOverlay))
+            {
+                oldOverlay.Scrim.Opacity = 0;
+                if (oldOverlay.Duration != null) oldOverlay.Duration.Opacity = 1;
+            }
+        }
         visibleActions = actions;
         displayedSource = null;
         if (actions != null)
         {
             RefreshSongActions();
-            actions.Visibility = Visibility.Visible;
+            actions.Opacity = 1;
+            actions.IsHitTestVisible = true;
+            foreach (var button in actions.Children.OfType<Button>()) button.IsTabStop = true;
+            if (songOverlays.TryGetValue(actions, out var overlay))
+            {
+                overlay.Scrim.Opacity = 1;
+                if (overlay.Duration != null) overlay.Duration.Opacity = 0;
+            }
         }
     }
 
@@ -78,47 +87,106 @@ public sealed partial class MainWindow
             var now = button.Tag is QueueAction.Now;
             button.Visibility = ShowWhen(now || queue);
             button.IsEnabled = queue || (now && source == PlaybackSource.Radio);
-            Grid.SetColumnSpan(button, now && !queue ? actions.ColumnDefinitions.Count : 1);
         }
+        if (songOverlays.TryGetValue(actions, out var overlay))
+            overlay.Scrim.Width = queue ? 176 : 104;
     }
 
     private void PresentSongs(CatalogSong[] songs)
     {
+        songArtLoad?.Cancel();
+        var artLoad = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        songArtLoad = artLoad;
+        songOverlays.Clear();
         OptionsScroll.ChangeView(null, 0, null, true);
         if (songs.Length == 0) SetHint(ui => ui.NoResults);
         else SetHint(SongActionHint);
         foreach (var song in songs)
         {
-            var row = new Grid();
+            var row = new Grid
+            {
+                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(15, 255, 255, 255)),
+                CornerRadius = new(8)
+            };
+            var sleeve = new Grid
+            {
+                Width = 44, Height = 44, CornerRadius = new(7),
+                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(20, 255, 255, 255)),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            sleeve.Children.Add(new FontIcon
+            {
+                Glyph = "\uE8D6", FontSize = 16, Opacity = 0.45,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            var art = new Image
+            {
+                Stretch = Stretch.UniformToFill, Opacity = 0,
+                OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(180) }
+            };
+            sleeve.Children.Add(art);
+            var trackDetails = TrackDetails(song.Details, compact: false);
+            var duration = (trackDetails.Children[0] as Grid)?.Children.OfType<TextBlock>().LastOrDefault();
+            var content = new Grid { ColumnSpacing = 10 };
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new(1, GridUnitType.Star) });
+            content.Children.Add(sleeve);
+            Grid.SetColumn(trackDetails, 1);
+            trackDetails.VerticalAlignment = VerticalAlignment.Center;
+            content.Children.Add(trackDetails);
             var details = new Button
             {
-                Content = TrackDetails(song.Details), Padding = new(12, 5, 12, 19), MinHeight = 76,
+                Content = content, Padding = new(10, 8, 10, 8), MinHeight = 62,
+                Style = (Style)Root.Resources["Tool"], Height = double.NaN,
                 VerticalContentAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch
             };
+            var scrimBrush = new LinearGradientBrush
+            {
+                StartPoint = new Windows.Foundation.Point(0, 0.5),
+                EndPoint = new Windows.Foundation.Point(1, 0.5)
+            };
+            scrimBrush.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(0, 12, 16, 22), Offset = 0 });
+            scrimBrush.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(185, 12, 16, 22), Offset = 0.42 });
+            scrimBrush.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(225, 12, 16, 22), Offset = 1 });
+            var scrim = new Border
+            {
+                Width = 176, HorizontalAlignment = HorizontalAlignment.Right,
+                CornerRadius = new(0, 8, 8, 0), Background = scrimBrush,
+                IsHitTestVisible = false, Opacity = 0,
+                OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(140) }
+            };
             var actions = new Grid
             {
-                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 25, 45, 54)),
-                VerticalAlignment = VerticalAlignment.Bottom,
-                CornerRadius = new(6), Padding = new(2), ColumnSpacing = 4,
-                Visibility = Visibility.Collapsed
+                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(215, 13, 18, 25)),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 8, 0),
+                CornerRadius = new(10), Padding = new(2), MinHeight = 40,
+                Opacity = 0, IsHitTestVisible = false,
+                OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(140) }
             };
+            Canvas.SetZIndex(scrim, 1);
+            Canvas.SetZIndex(actions, 2);
             row.Children.Add(details);
             row.Children.Add(actions);
+            row.Children.Add(scrim);
+            songOverlays[actions] = (scrim, duration);
             void AddAction(string label, QueueAction action)
             {
                 var button = new Button
                 {
-                    Content = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center },
-                    Tag = action, Padding = new(2), MinHeight = 40, HorizontalAlignment = HorizontalAlignment.Stretch,
-                    VerticalAlignment = VerticalAlignment.Stretch
+                    Content = label, ContentTemplate = (DataTemplate)Root.Resources[$"Queue{action}"],
+                    Tag = action, Style = (Style)Root.Resources["Tool"], Padding = new(0), Width = 36,
+                    IsTabStop = false
                 };
+                ToolTipService.SetToolTip(button, label);
                 AutomationProperties.SetName(button, $"{label} · {song.TrackName}");
 #if !LAYOUT_CHECK
                 button.Click += async (_, _) => await RequestSong(song, action);
 #endif
                 Grid.SetColumn(button, actions.ColumnDefinitions.Count);
-                actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new(1, GridUnitType.Star) });
+                actions.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 actions.Children.Add(button);
             }
             AddAction(Ui.PlayNow, QueueAction.Now);
@@ -135,7 +203,30 @@ public sealed partial class MainWindow
                 if (e.Pointer.PointerDeviceType == PointerDeviceType.Mouse && visibleActions == actions) ShowActions(null);
             };
             Options.Children.Add(row);
+            if (song.ArtworkUri is { } uri) _ = LoadSongArtwork(art, uri, artLoad.Token);
         }
+    }
+
+    private async Task LoadSongArtwork(Image target, Uri uri, CancellationToken token)
+    {
+        try
+        {
+            using var response = await Images.GetAsync(uri, token);
+            if (!response.IsSuccessStatusCode) return;
+            var bytes = await response.Content.ReadAsByteArrayAsync(token);
+            using var stream = new InMemoryRandomAccessStream();
+            await stream.WriteAsync(bytes.AsBuffer());
+            stream.Seek(0);
+            var decoder = await BitmapDecoder.CreateAsync(stream);
+            if ((ulong)decoder.PixelWidth * decoder.PixelHeight > 4000000) return;
+            stream.Seek(0);
+            var image = new BitmapImage { DecodePixelWidth = 96 };
+            await image.SetSourceAsync(stream);
+            if (token.IsCancellationRequested) return;
+            target.Source = image;
+            target.Opacity = 1;
+        }
+        catch (Exception) { /* Thumbnails are optional; keep placeholder icon. */ }
     }
 
     private string SongActionHint(LocalizationService ui) => controlState?.Source switch
@@ -217,7 +308,7 @@ public sealed partial class MainWindow
 
     private async Task QueueSong(SongCommand command)
     {
-        Keywords.IsEnabled = SearchSubmit.IsEnabled = SongCountry.IsEnabled = false;
+        Keywords.IsEnabled = SearchSubmit.IsEnabled = false;
         Options.IsHitTestVisible = false;
         busy = true;
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
@@ -241,7 +332,7 @@ public sealed partial class MainWindow
         }
         finally
         {
-            Keywords.IsEnabled = SearchSubmit.IsEnabled = SongCountry.IsEnabled = true;
+            Keywords.IsEnabled = SearchSubmit.IsEnabled = true;
             Options.IsHitTestVisible = true;
             writing = null;
             busy = false;

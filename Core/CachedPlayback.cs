@@ -16,10 +16,11 @@ public sealed partial class LyricsSession
 
     private static string MapKey(string source, Track track) => "match:2|" + source + "|" + Identity(track);
 
+    private static string MissKey(string source, Track track) => "miss:2|" + source + "|" + Identity(track) + "|" + track.DurationMs;
+
     private static bool Compatible(Track current, Binding saved, bool manual)
     {
-        if (manual) return true;
-        if (saved.Rules != 1) return false;
+        if (!manual && saved.Rules != 1) return false;
         var original = saved.Original;
         if (current.DurationMs is int a && original.DurationMs is int b && Math.Abs((long)a - b) > 5000) return false;
         return current.Title.Length == 0 || original.Title.Length == 0 || Matcher.Version(current.Title) == Matcher.Version(original.Title);
@@ -136,7 +137,7 @@ public sealed partial class LyricsSession
                     var key = MapKey(name, track);
                     ForgetMiss(Cache.Match(key));
                     Cache.Remove(Bucket.Matches, key);
-                    Cache.Remove(Bucket.Misses, key);
+                    Cache.Remove(Bucket.Misses, MissKey(name, track));
                 }
                 foreach (var region in new[] { "cn", "hk", "tw", "jp", "kr" })
                     Cache.Remove(Bucket.Misses, track.Key + "|" + region);

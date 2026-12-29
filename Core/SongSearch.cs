@@ -3,9 +3,16 @@ using System.Net.Http.Json;
 namespace SonoLyrics;
 
 public sealed record CatalogSong(long TrackId, string TrackName, string ArtistName,
-    string? CollectionName, int? TrackTimeMillis, string Kind = "song", bool? IsStreamable = null)
+    string? CollectionName, int? TrackTimeMillis, string Kind = "song", bool? IsStreamable = null,
+    string? ArtworkUrl100 = null)
 {
     public Track Details => new(TrackName, ArtistName, CollectionName ?? "", TrackTimeMillis);
+
+    public Uri? ArtworkUri =>
+        Uri.TryCreate(ArtworkUrl100, UriKind.Absolute, out var uri) &&
+        uri.Scheme == "https" && uri.IsDefaultPort && uri.UserInfo.Length == 0 &&
+        uri.Host.EndsWith(".mzstatic.com", StringComparison.OrdinalIgnoreCase)
+            ? uri : null;
 }
 
 public static class SongSearch
