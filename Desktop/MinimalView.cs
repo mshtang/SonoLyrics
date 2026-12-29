@@ -485,8 +485,8 @@ public sealed partial class MainWindow
         if (showCover) StripSleeve.Width = StripSleeve.Height = coverSize;
         MiniCanvas.Margin = new(left, 0, 18, 0);
         MiniClip.Rect = new(0, 0, width, height);
-        StripTransport.Margin = new(8, Math.Min(8, (height - 28) / 2), 0, 0);
-        StripActions.Margin = new(0, Math.Min(8, (height - 28) / 2), 8, 0);
+        StripTransport.Margin = new(8, Math.Min(8, (height - 32) / 2), 0, 0);
+        StripActions.Margin = new(0, Math.Min(8, (height - 32) / 2), 8, 0);
         if (changed)
         {
             syllable = -1;

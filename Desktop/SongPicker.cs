@@ -14,7 +14,7 @@ public sealed partial class MainWindow
 {
     private ControlState? songTarget;
     private Grid? visibleActions;
-    private readonly Dictionary<Grid, (Border Scrim, TextBlock? Duration)> songOverlays = [];
+    private readonly Dictionary<Grid, TextBlock> songDurations = [];
     private CancellationTokenSource? songArtLoad;
     private PlaybackSource? displayedSource;
     private record SongCommand(ControlState Target, CatalogSong Song, QueueAction Action,
@@ -52,28 +52,24 @@ public sealed partial class MainWindow
         if (visibleActions == actions) return;
         if (visibleActions != null)
         {
-            visibleActions.Opacity = 0;
-            visibleActions.IsHitTestVisible = false;
+            visibleActions.Visibility = Visibility.Collapsed;
             foreach (var button in visibleActions.Children.OfType<Button>()) button.IsTabStop = false;
-            if (songOverlays.TryGetValue(visibleActions, out var oldOverlay))
-            {
-                oldOverlay.Scrim.Opacity = 0;
-                if (oldOverlay.Duration != null) oldOverlay.Duration.Opacity = 1;
-            }
+            if (songDurations.TryGetValue(visibleActions, out var oldDuration))
+                oldDuration.Visibility = Visibility.Visible;
+            if (visibleActions.Parent is Grid oldRow)
+                oldRow.Background = (Brush)Root.Resources["RowCardBackground"];
         }
         visibleActions = actions;
         displayedSource = null;
         if (actions != null)
         {
             RefreshSongActions();
-            actions.Opacity = 1;
-            actions.IsHitTestVisible = true;
+            actions.Visibility = Visibility.Visible;
             foreach (var button in actions.Children.OfType<Button>()) button.IsTabStop = true;
-            if (songOverlays.TryGetValue(actions, out var overlay))
-            {
-                overlay.Scrim.Opacity = 1;
-                if (overlay.Duration != null) overlay.Duration.Opacity = 0;
-            }
+            if (songDurations.TryGetValue(actions, out var duration))
+                duration.Visibility = Visibility.Collapsed;
+            if (actions.Parent is Grid activeRow)
+                activeRow.Background = (Brush)Root.Resources["SubtleSurfaceBackground"];
         }
     }
 
@@ -90,16 +86,15 @@ public sealed partial class MainWindow
             button.Visibility = ShowWhen(now || queue);
             button.IsEnabled = queue || (now && source == PlaybackSource.Radio);
         }
-        if (songOverlays.TryGetValue(actions, out var overlay))
-            overlay.Scrim.Width = queue ? 176 : 104;
     }
 
     private void PresentSongs(CatalogSong[] songs)
     {
+        double oldHeight = Picker.Visibility == Visibility.Visible && !pickerClosing ? PickerSheet.ActualHeight : 0;
         songArtLoad?.Cancel();
         var artLoad = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         songArtLoad = artLoad;
-        songOverlays.Clear();
+        songDurations.Clear();
         OptionsScroll.Visibility = ShowWhen(songs.Length > 0);
         OptionsScroll.ChangeView(null, 0, null, true);
         if (songs.Length == 0) SetHint(ui => ui.NoResults);
@@ -129,8 +124,16 @@ public sealed partial class MainWindow
                 OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(180) }
             };
             sleeve.Children.Add(art);
-            var trackDetails = TrackDetails(song.Details, compact: false);
-            var duration = (trackDetails.Children[0] as Grid)?.Children.OfType<TextBlock>().LastOrDefault();
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var trackDetails = TrackDetails(song.Details, compact: false, showDuration: false, showToolTip: false);
+            var duration = new TextBlock
+            {
+                Text = Format(song.Details.DurationMs),
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new(8, 0, 14, 0)
+            };
             var content = new Grid { ColumnSpacing = 10 };
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = new(1, GridUnitType.Star) });
@@ -140,41 +143,26 @@ public sealed partial class MainWindow
             content.Children.Add(trackDetails);
             var details = new Button
             {
-                Content = content, Padding = new(10, 8, 10, 8), MinHeight = 62,
+                Content = content, Padding = new(10, 8, 8, 8), MinHeight = 62,
                 Style = (Style)Root.Resources["Tool"], Height = double.NaN,
                 VerticalContentAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch
             };
-            var scrimBrush = new LinearGradientBrush
-            {
-                StartPoint = new Windows.Foundation.Point(0, 0.5),
-                EndPoint = new Windows.Foundation.Point(1, 0.5)
-            };
-            scrimBrush.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(0, 12, 16, 22), Offset = 0 });
-            scrimBrush.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(185, 12, 16, 22), Offset = 0.42 });
-            scrimBrush.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(225, 12, 16, 22), Offset = 1 });
-            var scrim = new Border
-            {
-                Width = 176, HorizontalAlignment = HorizontalAlignment.Right,
-                CornerRadius = new(0, 8, 8, 0), Background = scrimBrush,
-                IsHitTestVisible = false, Opacity = 0,
-                OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(140) }
-            };
+            details.Resources["ButtonBackgroundPointerOver"] = modeTileTransparent;
+            details.Resources["ButtonBackgroundPressed"] = modeTileTransparent;
             var actions = new Grid
             {
-                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(215, 13, 18, 25)),
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 8, 0),
-                CornerRadius = new(10), Padding = new(2), MinHeight = 40,
-                Opacity = 0, IsHitTestVisible = false,
-                OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(140) }
+                Padding = new(2), MinHeight = 40, Visibility = Visibility.Collapsed
             };
-            Canvas.SetZIndex(scrim, 1);
-            Canvas.SetZIndex(actions, 2);
+            Grid.SetColumn(actions, 1);
+            Grid.SetColumn(duration, 1);
             row.Children.Add(details);
             row.Children.Add(actions);
-            row.Children.Add(scrim);
-            songOverlays[actions] = (scrim, duration);
+            row.Children.Add(duration);
+            songDurations[actions] = duration;
+            duration.Tapped += (_, e) => { e.Handled = true; ShowActions(visibleActions == actions ? null : actions); };
             void AddAction(string label, QueueAction action)
             {
                 var button = new Button
@@ -183,7 +171,6 @@ public sealed partial class MainWindow
                     Tag = action, Style = (Style)Root.Resources["Tool"], Padding = new(0), Width = 36,
                     IsTabStop = false
                 };
-                ToolTipService.SetToolTip(button, label);
                 AutomationProperties.SetName(button, $"{label} · {song.TrackName}");
 #if !LAYOUT_CHECK
                 button.Click += async (_, _) => await RequestSong(song, action);
@@ -208,6 +195,9 @@ public sealed partial class MainWindow
             Options.Children.Add(row);
             if (song.ArtworkUri is { } uri) _ = LoadSongArtwork(art, uri, artLoad.Token);
         }
+        AnimatePickerHeightChange(oldHeight, fadeOptions: true);
+        OptionsScroll.UpdateLayout();
+        Options.Padding = new(0, 0, OptionsScroll.ScrollableHeight > 0 ? 12 : 0, 0);
     }
 
     private async Task LoadSongArtwork(Image target, Uri uri, CancellationToken token)

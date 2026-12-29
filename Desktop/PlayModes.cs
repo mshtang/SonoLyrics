@@ -11,7 +11,6 @@ namespace SonoLyrics;
 public sealed partial class MainWindow
 {
     private bool mediaKeys = true;
-    private readonly SolidColorBrush modeTileActiveBg = new(Windows.UI.Color.FromArgb(42, 144, 249, 216));
     private readonly SolidColorBrush modeTileTransparent = new(Windows.UI.Color.FromArgb(0, 0, 0, 0));
     private readonly SolidColorBrush mutedModeBrush = new(Windows.UI.Color.FromArgb(135, 255, 255, 255));
 
@@ -57,10 +56,25 @@ public sealed partial class MainWindow
 
     private void StyleModeTile(Button button, bool supported, bool selected)
     {
+        bool on = supported && selected;
         button.IsEnabled = supported;
-        button.Background = supported && selected ? modeTileActiveBg : modeTileTransparent;
-        button.Foreground = supported && selected ? active : white;
+        button.Background = on ? (Brush)Root.Resources["MintTileBackground"] : modeTileTransparent;
+        button.Foreground = on ? active : white;
         button.Opacity = !supported ? .35 : selected ? 1 : .82;
+        if (on)
+        {
+            button.Resources["ButtonBackgroundPointerOver"] = Root.Resources["MintTileBackgroundPointerOver"];
+            button.Resources["ButtonBackgroundPressed"] = Root.Resources["MintTileBackgroundPressed"];
+            button.Resources["ButtonForegroundPointerOver"] = active;
+            button.Resources["ButtonForegroundPressed"] = active;
+        }
+        else
+        {
+            button.Resources.Remove("ButtonBackgroundPointerOver");
+            button.Resources.Remove("ButtonBackgroundPressed");
+            button.Resources.Remove("ButtonForegroundPointerOver");
+            button.Resources.Remove("ButtonForegroundPressed");
+        }
     }
 
     private void RenderPlayModes(ControlState state)

@@ -90,7 +90,7 @@ public sealed partial class MainWindow
         Footer.VerticalAlignment = VerticalAlignment.Bottom;
         Footer.Padding = overlay ? new(14, 6, 14, 12) : new(26, 6, 26, 14);
         Footer.CornerRadius = new(8);
-        Footer.Background = overlay && !fullscreen ? ExitFocus.Background : null;
+        Footer.Background = overlay && !fullscreen ? (Microsoft.UI.Xaml.Media.Brush)Root.Resources["OverlaySurfaceBackground"] : null;
         if (fullscreen && overlay)
         {
             bool solo = Empty.Visibility == Visibility.Visible;
@@ -127,20 +127,21 @@ public sealed partial class MainWindow
         if (minimal)
         {
             EmptyFind.Visibility = Visibility.Collapsed;
+            EmptyFind.Opacity = 0;
+            EmptyFind.IsHitTestVisible = EmptyFind.IsTabStop = false;
             Find.Visibility = Visibility.Collapsed;
             Find.IsHitTestVisible = Find.IsTabStop = false;
             return;
         }
-        Follow.Background = ExitFocus.Background;
-        Follow.BorderBrush = ExitFocus.BorderBrush;
-        Follow.BorderThickness = ExitFocus.BorderThickness;
         if (immersive)
         {
             EmptyFind.Visibility = Visibility.Collapsed;
+            EmptyFind.Opacity = 0;
+            EmptyFind.IsHitTestVisible = EmptyFind.IsTabStop = false;
             Find.Visibility = ShowWhen(overlay);
-            Find.Background = ExitFocus.Background;
-            Find.BorderBrush = ExitFocus.BorderBrush;
-            Find.BorderThickness = ExitFocus.BorderThickness;
+            Find.Background = (Microsoft.UI.Xaml.Media.Brush)Root.Resources["OverlaySurfaceBackground"];
+            Find.Resources["ButtonBackgroundPointerOver"] = Root.Resources["OverlaySurfaceBackgroundPointerOver"];
+            Find.Resources["ButtonBackgroundPressed"] = Root.Resources["OverlaySurfaceBackgroundPressed"];
             double barHeight = Footer.ActualHeight > 0 ? Footer.ActualHeight : 88;
             if (fullscreen)
             {
@@ -160,11 +161,14 @@ public sealed partial class MainWindow
         else
         {
             bool inlineFind = ShowInlineFind;
-            EmptyFind.Visibility = ShowWhen(inlineFind);
+            EmptyFind.Visibility = Visibility.Visible;
+            EmptyFind.Opacity = inlineFind ? 1 : 0;
+            EmptyFind.IsHitTestVisible = EmptyFind.IsTabStop = inlineFind;
             Find.Visibility = ShowWhen(!inlineFind);
             Find.HorizontalAlignment = HorizontalAlignment.Left;
             Find.Background = modeTileTransparent;
-            Find.BorderThickness = new(0);
+            Find.Resources.Remove("ButtonBackgroundPointerOver");
+            Find.Resources.Remove("ButtonBackgroundPressed");
             Find.Margin = new(26, 0, 0, Footer.Visibility == Visibility.Visible ? 6 : 12);
             Follow.Margin = new(12);
             Find.Opacity = Find.IsEnabled ? 1 : .45;

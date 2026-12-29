@@ -67,6 +67,24 @@ public sealed partial class MainWindow
         ShowChoice(pending, song);
     }
 
+    private void UpdatePickerBackdrop()
+    {
+        if (Picker.Visibility != Visibility.Visible) return;
+        PickerBackdrop.Children.Clear();
+        var album = style.Colors ? palette : null;
+        if (album != null)
+        {
+            PickerBackdrop.Children.Add(new Border { Background = album, CornerRadius = new(20, 20, 0, 0) });
+            PickerBackdrop.Children.Add(new Border { Background = new SolidColorBrush(Windows.UI.Color.FromArgb(170, 6, 9, 18)), CornerRadius = new(20, 20, 0, 0) });
+        }
+        else
+        {
+            PickerBackdrop.Children.Add(new Border { Background = Backdrop.Background, CornerRadius = new(20, 20, 0, 0) });
+        }
+        PickerBackdrop.Visibility = Visibility.Visible;
+        PickerSheet.Background = modeTileTransparent;
+    }
+
     private void OpenPicker()
     {
         bool wasShown = Picker.Visibility == Visibility.Visible && !pickerClosing;
@@ -74,23 +92,10 @@ public sealed partial class MainWindow
         pickerClosing = false;
         pickerStoryboard?.Stop();
         pickerStoryboard = null;
-        PickerBackdrop.Children.Clear();
-        var album = style.Colors ? palette : null;
-        if (album != null)
-        {
-            PickerBackdrop.Children.Add(new Border { Background = album, CornerRadius = new(20, 20, 0, 0) });
-            PickerBackdrop.Children.Add(new Border { Background = new SolidColorBrush(Windows.UI.Color.FromArgb(218, 10, 14, 22)), CornerRadius = new(20, 20, 0, 0) });
-            PickerBackdrop.Visibility = Visibility.Visible;
-            PickerSheet.Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0, 0, 0, 0));
-        }
-        else
-        {
-            PickerBackdrop.Visibility = Visibility.Collapsed;
-            PickerSheet.Background = new SolidColorBrush(Windows.UI.Color.FromArgb(236, 19, 25, 32));
-        }
         UpdatePickerLayout();
         Picker.IsHitTestVisible = true;
         Picker.Visibility = Visibility.Visible;
+        UpdatePickerBackdrop();
         if (!wasShown) AnimatePickerOpen();
     }
 
@@ -164,8 +169,70 @@ public sealed partial class MainWindow
     private void UpdatePickerLayout()
     {
         if (Root.ActualHeight <= 0) return;
-        double reserve = mode == DisplayMode.Normal ? 148 : 48;
-        PickerSheet.MaxHeight = Math.Max(180, Root.ActualHeight - reserve);
+        double topCap = Root.ActualHeight * (mode == DisplayMode.Normal ? 0.65 : 0.70);
+        double minReserve = mode == DisplayMode.Normal ? 180 : 100;
+        PickerSheet.MaxHeight = Math.Max(180, Math.Min(topCap, Root.ActualHeight - minReserve));
+    }
+
+    private void AnimatePickerHeightChange(double oldHeight, bool fadeOptions = false)
+    {
+        if (Picker.Visibility != Visibility.Visible || pickerClosing || oldHeight <= 0) return;
+        double currentShift = PickerShift.Y;
+        double currentScrim = PickerScrim.Opacity;
+        PickerSheet.UpdateLayout();
+        double delta = PickerSheet.ActualHeight - oldHeight;
+        if (delta <= 1)
+        {
+            if (fadeOptions && OptionsScroll.Visibility == Visibility.Visible) OptionsScroll.Opacity = 1;
+            return;
+        }
+        pickerStoryboard?.Stop();
+        int version = ++pickerTransitionVersion;
+        double startShift = currentShift + delta;
+        PickerShift.Y = startShift;
+        PickerScrim.Opacity = currentScrim;
+        var board = new Storyboard();
+        var slide = new DoubleAnimation
+        {
+            From = startShift, To = 0, Duration = TimeSpan.FromMilliseconds(260),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        Storyboard.SetTarget(slide, PickerShift);
+        Storyboard.SetTargetProperty(slide, "Y");
+        board.Children.Add(slide);
+        if (currentScrim < 1)
+        {
+            var scrimFade = new DoubleAnimation
+            {
+                From = currentScrim, To = 1, Duration = TimeSpan.FromMilliseconds(220),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            Storyboard.SetTarget(scrimFade, PickerScrim);
+            Storyboard.SetTargetProperty(scrimFade, "Opacity");
+            board.Children.Add(scrimFade);
+        }
+        if (fadeOptions && OptionsScroll.Visibility == Visibility.Visible)
+        {
+            OptionsScroll.Opacity = 0;
+            var listFade = new DoubleAnimation
+            {
+                From = 0, To = 1, Duration = TimeSpan.FromMilliseconds(220),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            Storyboard.SetTarget(listFade, OptionsScroll);
+            Storyboard.SetTargetProperty(listFade, "Opacity");
+            board.Children.Add(listFade);
+        }
+        pickerStoryboard = board;
+        board.Completed += (_, _) =>
+        {
+            if (pickerTransitionVersion != version) return;
+            if (pickerStoryboard == board) pickerStoryboard = null;
+            PickerShift.Y = 0;
+            PickerScrim.Opacity = 1;
+            OptionsScroll.Opacity = 1;
+        };
+        board.Begin();
     }
 
     private void DismissPickerScrim(object sender, TappedRoutedEventArgs args)
@@ -185,15 +252,16 @@ public sealed partial class MainWindow
         var album = CleanSearchText(local.Album);
         if (title.Length == 0 || (title == CleanSearchText(song.Title) &&
             artist == CleanSearchText(song.Artist) && album == CleanSearchText(song.Album))) return;
+        double oldHeight = Picker.Visibility == Visibility.Visible && !pickerClosing ? PickerSheet.ActualHeight : 0;
         HintTitle.Text = title;
         HintCredits.Text = string.Join(" · ", new[] { artist, album }.Where(x => x.Length > 0));
         var duration = Format(song.DurationMs);
         HintDuration.Text = duration;
         HintDuration.Visibility = ShowWhen(duration.Length > 0);
         LocalizedHint.Tag = $"{title} {artist}".Trim();
-        ToolTipService.SetToolTip(LocalizedHint, $"{title}\n{HintCredits.Text}");
         LocalizedHint.Visibility = Visibility.Visible;
         if (choice == null && manualRevision != null) PickerHeader.Visibility = Visibility.Visible;
+        AnimatePickerHeightChange(oldHeight);
     }
 
     private void UseLocalizedHint(object sender, RoutedEventArgs args)
@@ -259,9 +327,11 @@ public sealed partial class MainWindow
         Picker.IsHitTestVisible = true;
         PickerScrim.Opacity = 0;
         PickerShift.Y = 0;
+        OptionsScroll.Opacity = 1;
         Options.Children.Clear();
+        Options.Padding = new(0);
         OptionsScroll.Visibility = Visibility.Collapsed;
-        songOverlays.Clear();
+        songDurations.Clear();
         PickerBackdrop.Children.Clear();
         PickerBackdrop.Visibility = Visibility.Collapsed;
         if (wasOpen) UpdateChrome();
@@ -339,6 +409,7 @@ public sealed partial class MainWindow
         ShowActions(null);
         songArtLoad?.Cancel();
         var query = Keywords.Text.Trim();
+        OptionsScroll.Opacity = 1;
         Options.Children.Clear();
         OptionsScroll.Visibility = Visibility.Collapsed;
         if (query.Length == 0)
@@ -370,6 +441,7 @@ public sealed partial class MainWindow
 
     private void PresentResults(SearchResults results)
     {
+        double oldHeight = Picker.Visibility == Visibility.Visible && !pickerClosing ? PickerSheet.ActualHeight : 0;
         var names = results.Items.Select(x => x.Source).Distinct()
             .Select(source => new ComboBoxItem { Tag = source, Content = Ui.SourceName(source) })
             .Prepend(new ComboBoxItem { Content = Ui.AllSources }).ToArray();
@@ -378,13 +450,16 @@ public sealed partial class MainWindow
         SourceFilter.Visibility = names.Length > 2 ? Visibility.Visible : Visibility.Collapsed;
         matches = results;
         RenderResults();
+        AnimatePickerHeightChange(oldHeight, fadeOptions: true);
     }
 
     private void FilterChanged(object sender, SelectionChangedEventArgs args)
     {
         if (matches == null) return;
         search?.Cancel();
+        double oldHeight = Picker.Visibility == Visibility.Visible && !pickerClosing ? PickerSheet.ActualHeight : 0;
         RenderResults();
+        AnimatePickerHeightChange(oldHeight, fadeOptions: true);
     }
 
     private void RenderResults()
@@ -415,31 +490,36 @@ public sealed partial class MainWindow
         finally { if (search == request) search = null; }
     }
 
-    private StackPanel TrackDetails(Track song, bool highlight = false, bool compact = false)
+    private StackPanel TrackDetails(Track song, bool highlight = false, bool compact = false,
+        bool showDuration = true, bool showToolTip = true)
     {
         var details = new StackPanel { Spacing = 2 };
         var heading = new Grid { ColumnSpacing = 8 };
         heading.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        if (showDuration) heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var title = new TextBlock { Text = song.Title, FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             TextWrapping = TextWrapping.Wrap, MaxLines = compact ? 1 : 2, TextTrimming = TextTrimming.CharacterEllipsis };
         if (highlight) title.Foreground = active;
-        var duration = new TextBlock { Text = Format(song.DurationMs), Margin = new Thickness(0, 2, 0, 0) };
-        duration.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(140) };
-        Grid.SetColumn(duration, 1);
         heading.Children.Add(title);
-        heading.Children.Add(duration);
+        if (showDuration)
+        {
+            var duration = new TextBlock { Text = Format(song.DurationMs), Margin = new Thickness(0, 2, 0, 0) };
+            duration.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(140) };
+            Grid.SetColumn(duration, 1);
+            heading.Children.Add(duration);
+        }
         details.Children.Add(heading);
         var credits = string.Join(" · ", new[] { song.Artist, song.Album }.Where(s => !string.IsNullOrWhiteSpace(s)));
         if (credits.Length > 0)
             details.Children.Add(new TextBlock { Text = credits, Foreground = normal, TextTrimming = TextTrimming.CharacterEllipsis });
-        ToolTipService.SetToolTip(details, credits.Length > 0 ? $"{song.Title}\n{credits}" : song.Title);
+        if (showToolTip) ToolTipService.SetToolTip(details, credits.Length > 0 ? $"{song.Title}\n{credits}" : song.Title);
         return details;
     }
 
     private void ShowOptions(IReadOnlyList<Candidate> items, Action<Candidate> pick)
     {
         Options.Children.Clear();
+        Options.Padding = new(0);
         OptionsScroll.Visibility = ShowWhen(items.Count > 0);
         sourceLabels.Clear();
         OptionsScroll.ChangeView(null, 0, null, true);
@@ -449,8 +529,18 @@ public sealed partial class MainWindow
             var source = new TextBlock { Text = Ui.SourceName(item.Source), Foreground = normal, FontSize = 13 };
             sourceLabels.Add((source, item.Source));
             text.Children.Add(source);
-            var button = new Button { Content = text, HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(12, 8, 12, 8) };
+            var button = new Button
+            {
+                Content = text,
+                Style = (Style)Root.Resources["Tool"],
+                Height = double.NaN,
+                Background = (Brush)Root.Resources["RowCardBackground"],
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Padding = new Thickness(12, 8, 12, 8)
+            };
+            button.Resources["ButtonBackgroundPointerOver"] = Root.Resources["SubtleSurfaceBackgroundPointerOver"];
+            button.Resources["ButtonBackgroundPressed"] = Root.Resources["SubtleSurfaceBackgroundPressed"];
             button.Click += (_, _) => pick(item);
             Options.Children.Add(button);
         }

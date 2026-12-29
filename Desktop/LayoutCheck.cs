@@ -345,7 +345,7 @@ public sealed partial class MainWindow
             await Capture($"minimal-actions-{stripWidth}-{height}");
             if (!StripActions.IsHitTestVisible || !StripSearchAction.IsTabStop ||
                 StripSearchAction.ActualWidth != StripSettings.ActualWidth ||
-                StripSearchAction.TransformToVisual(StripActions).TransformPoint(default).X != 0 ||
+                StripSearchAction.TransformToVisual(StripActions).TransformPoint(default).X != StripActions.Padding.Left ||
                 origin != MiniCurrent.TransformToVisual(Root).TransformPoint(default))
                 throw new InvalidOperationException("Compact search must lead the overlay without moving text");
             SetHover(false);
@@ -577,7 +577,8 @@ public sealed partial class MainWindow
             throw new InvalidOperationException("Strip transport shifted lyrics or overlapped existing actions");
         SetHover(true);
         await Capture("minimal-actions");
-        if (StripActions.ActualWidth != StripSettings.ActualWidth + StripActions.Spacing + QuitButton.ActualWidth)
+        if (StripActions.ActualWidth != StripSettings.ActualWidth + StripActions.Spacing + QuitButton.ActualWidth +
+            StripActions.Padding.Left + StripActions.Padding.Right)
             throw new InvalidOperationException("Expected only settings and quit in the synced strip");
         if (!StripActions.IsHitTestVisible || MiniLine.TransformToVisual(Root).TransformPoint(default) != offset)
             throw new InvalidOperationException("Strip controls moved lyrics");

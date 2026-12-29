@@ -376,7 +376,11 @@ public sealed partial class MainWindow
         Stage.Visibility = ShowWhen(!minimal && !solo);
         bool showLogo = Cover.Source == null;
         HeaderLogo.Visibility = LargeLogo.Visibility = ScreenLogo.Visibility = ShowWhen(showLogo);
-        LargeSleeve.Width = LargeSleeve.Height = Math.Clamp(Root.ActualHeight * (showLogo || ShowInlineFind ? .25 : .3), 70, 260);
+        double chrome = (DragArea.Visibility == Visibility.Visible ? DragArea.Height : 0)
+            + (Toolbar.ActualHeight > 0 ? Toolbar.ActualHeight + Toolbar.Margin.Top : 42)
+            + (Footer.Visibility == Visibility.Visible ? (Footer.ActualHeight > 0 ? Footer.ActualHeight : 102) : 0);
+        double maxSleeve = Math.Min(Root.ActualHeight * (showLogo ? .25 : .3), Root.ActualHeight - chrome - 175);
+        LargeSleeve.Width = LargeSleeve.Height = Math.Clamp(maxSleeve, 70, 260);
         if (fullscreen)
         {
             ScreenArtist.Text = Artist.Text;
@@ -421,6 +425,8 @@ public sealed partial class MainWindow
         StyleToolbarMenu(menu);
         RoomChevron.Glyph = "\uE70E";
         Rooms.Background = (Brush)Root.Resources["ModeOpenBackground"];
+        Rooms.Resources["ButtonBackgroundPointerOver"] = Root.Resources["ModeOpenBackgroundPointerOver"];
+        Rooms.Resources["ButtonBackgroundPressed"] = Root.Resources["ModeOpenBackgroundPressed"];
         menu.Items.Clear();
         if (choices.Length == 0)
         {
@@ -441,6 +447,8 @@ public sealed partial class MainWindow
     {
         RoomChevron.Glyph = "\uE70D";
         Rooms.ClearValue(Control.BackgroundProperty);
+        Rooms.Resources.Remove("ButtonBackgroundPointerOver");
+        Rooms.Resources.Remove("ButtonBackgroundPressed");
     }
 
     private void OpenSettingsMenu(object sender, object args)
@@ -470,6 +478,8 @@ public sealed partial class MainWindow
         StyleToolbarMenu((MenuFlyout)sender);
         ModeChevron.Glyph = "\uE70E";
         ModeButton.Background = (Brush)Root.Resources["ModeOpenBackground"];
+        ModeButton.Resources["ButtonBackgroundPointerOver"] = Root.Resources["ModeOpenBackgroundPointerOver"];
+        ModeButton.Resources["ButtonBackgroundPressed"] = Root.Resources["ModeOpenBackgroundPressed"];
         MinimalItem.IsEnabled = mode == DisplayMode.Normal && manualRevision == null && songTarget == null;
         NormalItem.Icon = ImmersiveItem.Icon = FullscreenItem.Icon = null;
         var current = fullscreen ? FullscreenItem : immersive ? ImmersiveItem : NormalItem;
@@ -480,6 +490,8 @@ public sealed partial class MainWindow
     {
         ModeChevron.Glyph = "\uE70D";
         ModeButton.ClearValue(Control.BackgroundProperty);
+        ModeButton.Resources.Remove("ButtonBackgroundPointerOver");
+        ModeButton.Resources.Remove("ButtonBackgroundPressed");
     }
 
     private void SelectMode(object sender, RoutedEventArgs args)

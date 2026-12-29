@@ -121,6 +121,7 @@ public sealed partial class MainWindow
     {
         UpdateFlowColors();
         UpdateStripTint();
+        UpdatePickerBackdrop();
         if (!style.Colors || palette == null) { Tint.Opacity = 0; return; }
         var previous = Tint.Children.OfType<Grid>().FirstOrDefault()?.Background;
         Tint.Background = previous;
