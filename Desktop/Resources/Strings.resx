@@ -386,6 +386,7 @@
   <data name="Pause" xml:space="preserve"><value>Pause</value></data>
   <data name="NextTrack" xml:space="preserve"><value>Next track</value></data>
   <data name="PrevTrack" xml:space="preserve"><value>Previous track</value></data>
+  <data name="Volume" xml:space="preserve"><value>Volume</value></data>
   <data name="RoomVolume" xml:space="preserve"><value>Room volume</value></data>
   <data name="Mute" xml:space="preserve"><value>Mute</value></data>
   <data name="Unmute" xml:space="preserve"><value>Unmute</value></data>

@@ -289,13 +289,17 @@ public sealed partial class MainWindow
         }
     }
 
-    private void Describe(Button button, string name, bool enabled)
+    private void Describe(Button button, string name, bool enabled, bool showToolTip = false)
     {
         button.IsEnabled = enabled;
         AutomationProperties.SetName(button, name);
         string hint = !enabled ? Ui.Unsupported : controlState?.Grouped == true ? $"{name} · {Ui.GroupScope}" : name;
         AutomationProperties.SetHelpText(button, hint);
-        if (button == ModesButton) return;
+        if (!showToolTip)
+        {
+            if (ToolTipService.GetToolTip(button) != null) ToolTipService.SetToolTip(button, null);
+            return;
+        }
         if (!Equals(ToolTipService.GetToolTip(button), hint)) ToolTipService.SetToolTip(button, hint);
     }
 
@@ -321,7 +325,7 @@ public sealed partial class MainWindow
         Describe(StripPlay, playing ? Ui.Pause : Ui.Play, PlayButton.IsEnabled);
         Describe(StripPrev, Ui.PrevTrack, PrevButton.IsEnabled);
         Describe(StripNext, Ui.NextTrack, NextButton.IsEnabled);
-        Describe(MuteButton, state.Muted == true ? Ui.Unmute : Ui.Mute, state.Muted != null);
+        Describe(MuteButton, state.Muted == true ? Ui.Unmute : Ui.Mute, state.Muted != null, showToolTip: true);
         RoomLevel.IsEnabled = state.Volume != null;
         if (!draggingLevel && writing == null && pendingCommand == null)
         {

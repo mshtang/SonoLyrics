@@ -498,7 +498,7 @@ public sealed partial class MainWindow
         heading.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         if (showDuration) heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var title = new TextBlock { Text = song.Title, FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            TextWrapping = TextWrapping.Wrap, MaxLines = compact ? 1 : 2, TextTrimming = TextTrimming.CharacterEllipsis };
+            TextWrapping = compact ? TextWrapping.NoWrap : TextWrapping.Wrap, MaxLines = compact ? 1 : 2, TextTrimming = TextTrimming.CharacterEllipsis };
         if (highlight) title.Foreground = active;
         heading.Children.Add(title);
         if (showDuration)

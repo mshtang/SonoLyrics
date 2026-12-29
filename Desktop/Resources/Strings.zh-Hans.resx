@@ -386,6 +386,7 @@
   <data name="Pause" xml:space="preserve"><value>暂停</value></data>
   <data name="NextTrack" xml:space="preserve"><value>下一首</value></data>
   <data name="PrevTrack" xml:space="preserve"><value>上一首</value></data>
+  <data name="Volume" xml:space="preserve"><value>音量</value></data>
   <data name="RoomVolume" xml:space="preserve"><value>房间音量</value></data>
   <data name="Mute" xml:space="preserve"><value>静音</value></data>
   <data name="Unmute" xml:space="preserve"><value>取消静音</value></data>

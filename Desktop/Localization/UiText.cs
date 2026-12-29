@@ -17,6 +17,7 @@ internal sealed partial class LocalizationService
     public string Pause => Get(nameof(Pause));
     public string NextTrack => Get(nameof(NextTrack));
     public string PrevTrack => Get(nameof(PrevTrack));
+    public string Volume => Get(nameof(Volume));
     public string RoomVolume => Get(nameof(RoomVolume));
     public string Mute => Get(nameof(Mute));
     public string Unmute => Get(nameof(Unmute));

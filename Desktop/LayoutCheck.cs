@@ -63,11 +63,17 @@ public sealed partial class MainWindow
         RenderControls();
         if (!PlayButton.IsEnabled || !NextButton.IsEnabled || !SeekArea.IsHitTestVisible)
             throw new InvalidOperationException("Transport capabilities");
-        controlState = controlState with { Group = new("2", ["1", "2"]) };
+        controlState = controlState with { Group = new("2", ["1", "2"]), Mode = "SHUFFLE" };
         RenderControls();
         if (!PlayButton.IsEnabled || !NextButton.IsEnabled || !SeekArea.IsHitTestVisible ||
             !ModesButton.IsEnabled || State.Text == Ui.GroupScope) throw new InvalidOperationException("Grouped controls");
-        controlState = controlState with { Group = new("1", ["1"]) };
+        if (new[] { PlayButton, PrevButton, NextButton, StripPlay, StripPrev, StripNext }
+                .Any(button => Microsoft.UI.Xaml.Controls.ToolTipService.GetToolTip(button) != null))
+            throw new InvalidOperationException("Transport tooltips should be removed");
+        string expectedModesTip = string.Join(" · ", [Ui.Shuffle, Ui.RepeatAll, $"{Ui.Volume} 32"]);
+        if (!Equals(Microsoft.UI.Xaml.Controls.ToolTipService.GetToolTip(ModesButton), expectedModesTip))
+            throw new InvalidOperationException("Unexpected modes tooltip");
+        controlState = controlState with { Group = new("1", ["1"]), Mode = "NORMAL" };
         RenderControls();
         await DecodeCover(await SampleCover(960), default);
         if (Cover.Source is not BitmapImage { PixelWidth: 960 })

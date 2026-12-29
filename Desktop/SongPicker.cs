@@ -126,7 +126,7 @@ public sealed partial class MainWindow
             sleeve.Children.Add(art);
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var trackDetails = TrackDetails(song.Details, compact: false, showDuration: false, showToolTip: false);
+            var trackDetails = TrackDetails(song.Details, compact: true, showDuration: false, showToolTip: false);
             var duration = new TextBlock
             {
                 Text = Format(song.Details.DurationMs),

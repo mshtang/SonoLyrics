@@ -104,16 +104,16 @@ public sealed partial class MainWindow
         var parts = new List<string>();
         if (supported)
         {
-            parts.Add(state.Loop == 2 ? Ui.RepeatOne : state.Loop == 1 ? Ui.RepeatAll : Ui.RepeatOff);
             if (state.Shuffled) parts.Add(Ui.Shuffle);
+            parts.Add(state.Loop == 2 ? Ui.RepeatOne : state.Loop == 1 ? Ui.RepeatAll : Ui.RepeatOff);
         }
         if (state.Muted == true) parts.Add(Ui.Mute);
-        else if (volume != null) parts.Add($"{Ui.RoomVolume} {volume}");
-        if (state.Grouped) parts.Add(Ui.GroupScope);
-        string hint = parts.Count > 0 ? string.Join(" · ", parts) : Ui.PlayModes;
+        else if (volume != null) parts.Add($"{Ui.Volume} {volume}");
+        string tooltip = parts.Count > 0 ? string.Join(" · ", parts) : Ui.PlayModes;
+        string help = state.Grouped ? string.Join(" · ", parts.Append(Ui.GroupScope)) : tooltip;
         AutomationProperties.SetName(ModesButton, Ui.PlayModes);
-        AutomationProperties.SetHelpText(ModesButton, hint);
-        if (!Equals(ToolTipService.GetToolTip(ModesButton), hint)) ToolTipService.SetToolTip(ModesButton, hint);
+        AutomationProperties.SetHelpText(ModesButton, help);
+        if (!Equals(ToolTipService.GetToolTip(ModesButton), tooltip)) ToolTipService.SetToolTip(ModesButton, tooltip);
     }
 
     private void InitializeMediaKeys()
