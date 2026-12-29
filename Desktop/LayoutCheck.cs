@@ -101,6 +101,16 @@ public sealed partial class MainWindow
             firstActions.ActualWidth <= 0 || firstActions.ActualHeight < 40 ||
             ForgetButton.Visibility != Visibility.Collapsed || SongCountry.ActualWidth <= 0)
             throw new InvalidOperationException("Song search actions");
+        controlState = controlState with { IsRadio = true };
+        UpdatePicker(null);
+        await Capture("song-search-radio");
+        if (firstActions.Children[0].ActualSize.X < firstActions.ActualWidth - 6 ||
+            firstActions.Children.Skip(1).Any(button => button.Visibility != Visibility.Collapsed))
+            throw new InvalidOperationException("Radio should only offer full-width Play Now");
+        controlState = controlState with { IsRadio = false };
+        UpdatePicker(null);
+        if (firstActions.Children.Any(button => button.Visibility != Visibility.Visible))
+            throw new InvalidOperationException("Queue actions did not return after radio");
         ClosePicker();
         if (ForgetButton.Visibility != Visibility.Visible || Options.Children.Count != 0)
             throw new InvalidOperationException("Song picker cleanup");

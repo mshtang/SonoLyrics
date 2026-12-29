@@ -55,7 +55,20 @@ public sealed partial class MainWindow
         if (visibleActions == actions) return;
         if (visibleActions != null) visibleActions.Visibility = Visibility.Collapsed;
         visibleActions = actions;
-        if (actions != null) actions.Visibility = Visibility.Visible;
+        if (actions != null)
+        {
+            RefreshSongActions();
+            actions.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void RefreshSongActions()
+    {
+        if (visibleActions is not { } actions) return;
+        var radio = controlState?.IsRadio == true;
+        Grid.SetColumnSpan((Button)actions.Children[0], radio ? actions.ColumnDefinitions.Count : 1);
+        for (int i = 1; i < actions.Children.Count; i++)
+            actions.Children[i].Visibility = radio ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void PresentSongs(CatalogSong[] songs)

@@ -28,18 +28,25 @@ public sealed partial class SonosSource
     private static PlaybackGroup PlaybackTarget(ZoneGroupState.ZoneGroupData group) =>
         new(group.Coordinator, group.Members.Where(m => m.Invisible != "1").Select(m => m.Uuid));
 
+    internal static bool IsRadioSource(string? uri) =>
+        uri?.StartsWith("x-sonosapi-radio:", StringComparison.OrdinalIgnoreCase) == true ||
+        uri?.StartsWith("x-sonosapi-stream:", StringComparison.OrdinalIgnoreCase) == true ||
+        uri?.StartsWith("x-rincon-mp3radio:", StringComparison.OrdinalIgnoreCase) == true;
+
     private async Task<ControlState> ReadControlsAsync(Room room, ZoneGroupState.ZoneGroupData group,
         Player leader, RenderingControl1? renderer, int? duration)
     {
         string actions = "";
         string? mode = null;
+        string? source = null;
         int? volume = null;
         bool? muted = null;
         try
         {
             var transport = leader.AVTransport;
             actions = (await transport.GetCurrentTransportActions(0).Required()).Actions ?? "";
-            if (duration > 0 && (await transport.GetMediaInfo(0).Required()).CurrentURI?.StartsWith("x-rincon-queue:") == true)
+            source = (await transport.GetMediaInfo(0).Required()).CurrentURI;
+            if (duration > 0 && source?.StartsWith("x-rincon-queue:") == true)
                 mode = (await transport.GetTransportSettings(0).Required()).PlayMode;
         }
         catch (Exception) { /* Keep only capabilities confirmed by the device. */ }
@@ -54,7 +61,8 @@ public sealed partial class SonosSource
             }
         }
         catch (Exception) { /* Rendering support is independent of transport. */ }
-        return new(room.Id, PlaybackTarget(group), actions, mode, volume, muted, duration, MediaUri);
+        return new(room.Id, PlaybackTarget(group), actions, mode, volume, muted, duration, MediaUri)
+            { IsRadio = IsRadioSource(source) };
     }
 
     private async Task VerifyGroupAsync(ControlState expected, CancellationToken token)

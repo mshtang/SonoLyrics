@@ -20,6 +20,7 @@ public record ControlState(string RoomId, PlaybackGroup Group, string Actions, s
     int? Volume, bool? Muted, int? DurationMs, string? Uri)
 {
     public bool Grouped => RoomId != Group.Coordinator || Group.Grouped;
+    public bool IsRadio { get; init; }
 
     public string Target(ControlAction action) =>
         action is ControlAction.Volume or ControlAction.Mute ? RoomId : Group.Coordinator;

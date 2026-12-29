@@ -5,6 +5,16 @@ namespace SonoLyrics.Tests;
 
 public class SongQueueTests
 {
+    [Theory]
+    [InlineData("x-sonosapi-radio:station", true)]
+    [InlineData("x-sonosapi-stream:station", true)]
+    [InlineData("x-rincon-mp3radio://station", true)]
+    [InlineData("x-rincon-queue:room#0", false)]
+    [InlineData("x-rincon-stream:room", false)]
+    [InlineData(null, false)]
+    public void DetectRadioSource(string? uri, bool radio) =>
+        Assert.Equal(radio, SonosSource.IsRadioSource(uri));
+
     private class Catalog : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)

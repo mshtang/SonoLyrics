@@ -38,7 +38,11 @@ public sealed partial class MainWindow
         Find.IsEnabled = song != null;
         if (songTarget != null)
         {
-            if (ControlsVisible && controlState!.RoomId == songTarget.RoomId && controlState.Group == songTarget.Group) return;
+            if (ControlsVisible && controlState!.RoomId == songTarget.RoomId && controlState.Group == songTarget.Group)
+            {
+                RefreshSongActions();
+                return;
+            }
             ClosePicker();
         }
         if (manualRevision != null)
