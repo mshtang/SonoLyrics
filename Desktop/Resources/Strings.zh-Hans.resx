@@ -79,12 +79,6 @@
   <data name="StripSettings" xml:space="preserve">
     <value>极简模式外观</value>
   </data>
-  <data name="RestoreTip" xml:space="preserve">
-    <value>返回普通模式 (F8)</value>
-  </data>
-  <data name="Restore" xml:space="preserve">
-    <value>返回普通模式</value>
-  </data>
   <data name="Quit" xml:space="preserve">
     <value>退出 SonoLyrics</value>
   </data>

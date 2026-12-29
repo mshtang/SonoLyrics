@@ -260,6 +260,7 @@ public sealed partial class MainWindow
         PickerScrim.Opacity = 0;
         PickerShift.Y = 0;
         Options.Children.Clear();
+        OptionsScroll.Visibility = Visibility.Collapsed;
         songOverlays.Clear();
         PickerBackdrop.Children.Clear();
         PickerBackdrop.Visibility = Visibility.Collapsed;
@@ -301,6 +302,7 @@ public sealed partial class MainWindow
         Keywords.SelectAll();
         SetHint(ui => ui.SearchHint);
         Options.Children.Clear();
+        OptionsScroll.Visibility = Visibility.Collapsed;
         UpdateChrome();
         if (creditsSong == current) ShowLocalizedHint(current, credits);
         if (LocalizedHint.Visibility == Visibility.Collapsed)
@@ -338,6 +340,7 @@ public sealed partial class MainWindow
         songArtLoad?.Cancel();
         var query = Keywords.Text.Trim();
         Options.Children.Clear();
+        OptionsScroll.Visibility = Visibility.Collapsed;
         if (query.Length == 0)
         {
             SetHint(ui => ui.EnterQuery);
@@ -437,6 +440,7 @@ public sealed partial class MainWindow
     private void ShowOptions(IReadOnlyList<Candidate> items, Action<Candidate> pick)
     {
         Options.Children.Clear();
+        OptionsScroll.Visibility = ShowWhen(items.Count > 0);
         sourceLabels.Clear();
         OptionsScroll.ChangeView(null, 0, null, true);
         foreach (var item in items)

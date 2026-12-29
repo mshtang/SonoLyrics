@@ -79,12 +79,6 @@
   <data name="StripSettings" xml:space="preserve">
     <value>Minimal mode</value>
   </data>
-  <data name="RestoreTip" xml:space="preserve">
-    <value>Normal view (F8)</value>
-  </data>
-  <data name="Restore" xml:space="preserve">
-    <value>Normal view</value>
-  </data>
   <data name="Quit" xml:space="preserve">
     <value>Quit SonoLyrics</value>
   </data>

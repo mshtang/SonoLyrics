@@ -451,9 +451,6 @@
     <Button x:Name="StripSettings" Style="{StaticResource StripButton}" Click="ShowStripSettings" ToolTipService.ToolTip="{x:Bind Ui.StripSettings}" AutomationProperties.Name="{x:Bind Ui.StripSettings}">
      <FontIcon Glyph="&#xE9E9;" FontSize="14"/>
     </Button>
-    <Button x:Name="RestoreButton" Style="{StaticResource StripButton}" Click="ToggleMinimal" ToolTipService.ToolTip="{x:Bind Ui.RestoreTip}" AutomationProperties.Name="{x:Bind Ui.Restore}">
-     <FontIcon Glyph="&#xE923;" FontSize="14"/>
-    </Button>
     <Button x:Name="QuitButton" Style="{StaticResource StripButton}" Click="CloseApp" ToolTipService.ToolTip="{x:Bind Ui.Quit}" AutomationProperties.Name="{x:Bind Ui.Quit}">
      <Button.Resources><SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#D13438"/></Button.Resources>
      <FontIcon Glyph="&#xE8BB;" FontSize="14"/>
@@ -514,7 +511,7 @@
       <ComboBox Grid.Column="1" x:Name="SourceFilter" Visibility="Collapsed" SelectionChanged="FilterChanged"
                 MaxWidth="135" AutomationProperties.Name="{x:Bind Ui.Filter}"/>
      </Grid>
-     <ScrollViewer Grid.Row="4" x:Name="OptionsScroll" HorizontalScrollBarVisibility="Disabled">
+     <ScrollViewer Grid.Row="4" x:Name="OptionsScroll" Visibility="Collapsed" HorizontalScrollBarVisibility="Disabled">
       <StackPanel x:Name="Options" Spacing="6"/>
      </ScrollViewer>
     </Grid>

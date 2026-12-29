@@ -65,8 +65,6 @@ internal sealed partial class LocalizationService
     public string Follow => Get(nameof(Follow));
     public string SearchShort => Get(nameof(SearchShort));
     public string StripSettings => Get(nameof(StripSettings));
-    public string RestoreTip => Get(nameof(RestoreTip));
-    public string Restore => Get(nameof(Restore));
     public string Quit => Get(nameof(Quit));
     public string ExitImmersive => Get(nameof(ExitImmersive));
     public string Keywords => Get(nameof(Keywords));

@@ -35,6 +35,8 @@ public sealed partial class MainWindow
         Keywords.Text = "";
         Keywords.Focus(FocusState.Programmatic);
         SetHint(ui => ui.SongHint);
+        Options.Children.Clear();
+        OptionsScroll.Visibility = Visibility.Collapsed;
         UpdateChrome();
     }
 
@@ -98,6 +100,7 @@ public sealed partial class MainWindow
         var artLoad = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         songArtLoad = artLoad;
         songOverlays.Clear();
+        OptionsScroll.Visibility = ShowWhen(songs.Length > 0);
         OptionsScroll.ChangeView(null, 0, null, true);
         if (songs.Length == 0) SetHint(ui => ui.NoResults);
         else SetHint(SongActionHint);

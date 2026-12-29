@@ -569,13 +569,16 @@ public sealed partial class MainWindow
         var offset = MiniLine.TransformToVisual(Root).TransformPoint(default);
         SetHover(false, true);
         await Capture("minimal-playback");
-        if (StripTransport.ActualWidth != StripActions.ActualWidth || StripTransport.Margin.Top != StripActions.Margin.Top ||
-            StripTransport.Margin.Left != StripActions.Margin.Right) throw new InvalidOperationException("Asymmetric strip buttons");
+        if (StripTransport.Margin.Top != StripActions.Margin.Top || StripTransport.Margin.Left != StripActions.Margin.Right ||
+            StripPrev.ActualWidth != StripSettings.ActualWidth || StripNext.ActualWidth != QuitButton.ActualWidth)
+            throw new InvalidOperationException("Strip button sizes or margins do not match");
         if (!StripTransport.IsHitTestVisible || StripActions.IsHitTestVisible ||
             MiniLine.TransformToVisual(Root).TransformPoint(default) != offset)
             throw new InvalidOperationException("Strip transport shifted lyrics or overlapped existing actions");
         SetHover(true);
         await Capture("minimal-actions");
+        if (StripActions.ActualWidth != StripSettings.ActualWidth + StripActions.Spacing + QuitButton.ActualWidth)
+            throw new InvalidOperationException("Expected only settings and quit in the synced strip");
         if (!StripActions.IsHitTestVisible || MiniLine.TransformToVisual(Root).TransformPoint(default) != offset)
             throw new InvalidOperationException("Strip controls moved lyrics");
         var start = AppWindow.Position;

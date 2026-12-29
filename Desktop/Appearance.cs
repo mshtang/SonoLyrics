@@ -354,7 +354,7 @@ public sealed partial class MainWindow
             StripTransport.IsHitTestVisible = StripPrev.IsTabStop = StripPlay.IsTabStop = StripNext.IsTabStop = left;
             StripTransport.Opacity = left ? 1 : 0;
         }
-        StripSearchAction.IsTabStop = StripSettings.IsTabStop = RestoreButton.IsTabStop = QuitButton.IsTabStop = minimal && reveal;
+        StripSearchAction.IsTabStop = StripSettings.IsTabStop = QuitButton.IsTabStop = minimal && reveal;
         StripActions.IsHitTestVisible = minimal && reveal;
         StripActions.Opacity = minimal && reveal ? 1 : 0;
         ExitFocus.Visibility = ShowWhen(immersive);
