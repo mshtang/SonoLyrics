@@ -1,4 +1,5 @@
 using Microsoft.International.Converters.TraditionalChineseToSimplifiedConverter;
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -177,8 +178,30 @@ internal static class Matcher
         return QueryVersionSuffix.Replace(current, "").Trim();
     }
 
+    // Strip combining diacritics attached to ASCII Latin base letters only, so
+    // non-Latin marks (e.g., Japanese dakuten/handakuten in が/ぱ) remain intact.
+    private static string FoldLatinMarks(string text)
+    {
+        if (!text.Any(c => c is >= '\u00c0' and <= '\u024f' or >= '\u1e00' and <= '\u1eff' or >= '\u0300' and <= '\u036f'))
+            return text;
+        var decomposed = text.Normalize(NormalizationForm.FormD);
+        var buffer = new StringBuilder(decomposed.Length);
+        bool latinBase = false;
+        foreach (var ch in decomposed)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark)
+            {
+                if (!latinBase) buffer.Append(ch);
+                continue;
+            }
+            latinBase = ch is >= 'a' and <= 'z' or >= 'A' and <= 'Z';
+            buffer.Append(ch);
+        }
+        return buffer.ToString().Normalize(NormalizationForm.FormC);
+    }
+
     internal static string Key(string value) =>
-        new(FoldVariants(Simplify(value.Normalize(NormalizationForm.FormKC))).ToUpperInvariant()
+        new(FoldLatinMarks(FoldVariants(Simplify(value.Normalize(NormalizationForm.FormKC)))).ToUpperInvariant()
             .Where(char.IsLetterOrDigit).ToArray());
 
     internal static string TitleKey(string value) => Key(StripBenignTitle(value));

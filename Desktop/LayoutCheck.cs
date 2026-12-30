@@ -93,11 +93,13 @@ public sealed partial class MainWindow
         controlState = controlState with { Source = PlaybackSource.Radio };
         RenderControls();
         await Capture("radio");
+        if (RadioIndicator.IsHitTestVisible || Microsoft.UI.Xaml.Controls.ToolTipService.GetToolTip(RadioIndicator) != null)
+            throw new InvalidOperationException("Radio indicator should be a passive label");
         if (RadioIndicator.ActualWidth <= 0 || RadioLabel.Visibility != Visibility.Visible)
             throw new InvalidOperationException("Radio label missing");
         AppWindow.Resize(UpdateWindowMinimum());
         await Capture("radio-compact");
-        if (RadioLabel.Visibility != Visibility.Collapsed || RadioIndicator.ActualWidth < 36 ||
+        if (RadioLabel.Visibility != Visibility.Collapsed || RadioIndicator.ActualWidth < 14 ||
             Rooms.ActualWidth < 76 || RadioIndicator.TransformToVisual(ModeButton).TransformPoint(default).X + RadioIndicator.ActualWidth > 0)
             throw new InvalidOperationException("Compact radio indicator crowded the toolbar");
         AppWindow.Resize(normalSize);

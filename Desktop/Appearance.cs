@@ -343,7 +343,7 @@ public sealed partial class MainWindow
     {
         if (fullscreen) UpdateFullscreenCursor();
         bool idle = Environment.TickCount64 - lastMove > 3000;
-        Toolbar.Opacity = idle && !Rooms.Flyout.IsOpen && !RadioIndicator.Flyout.IsOpen && !ModeButton.Flyout.IsOpen &&
+        Toolbar.Opacity = idle && !Rooms.Flyout.IsOpen && !ModeButton.Flyout.IsOpen &&
             !SettingsButton.Flyout.IsOpen && !ModesFlyout.IsOpen && Picker.Visibility == Visibility.Collapsed ? .52 : 1;
         bool reveal = hovering || Environment.TickCount64 < touchUntil;
         if (minimal)

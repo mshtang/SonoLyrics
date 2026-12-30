@@ -55,6 +55,11 @@ public sealed class MatchingTests : IDisposable
     // Latin ligatures (œ -> oe, æ -> ae)
     [InlineData("le cœur qui bat.", "Axel Enderlin", "le cœur qui bat. - Single", 151000,
                 "le coeur qui bat.", "Axel Enderlin", "le coeur qui bat.", 151381, 100)]
+    // Latin diacritics (precomposed and decomposed)
+    [InlineData("Walk Above the City (feat. MARO)", "The Paper Kites", "Roses", 240000,
+                "Walk Above the City", "The Paper Kites, Marö", "Roses", 240233, 100)]
+    [InlineData("Walk Above the City (feat. MARO)", "The Paper Kites", "Roses", 240000,
+                "Walk Above the City", "The Paper Kites, Maro\u0308", "Roses", 240233, 100)]
     // Space-separated bilingual titles
     [InlineData("说实话", "戴佩妮", "双生火焰", 270000,
                 "说实话 To Be Honest", "戴佩妮", "双生火焰 TWIN FLAME", 270520, 90)]
@@ -145,6 +150,11 @@ public sealed class MatchingTests : IDisposable
     // 《...》 credit suffix must NOT hide a version word
     [InlineData("体面(《前任3 再见前任》电影插曲 Live)", "于文文", "体面", 282000,
                 "体面", "于文文", "体面", 282770)]
+    // Latin diacritic folding must NOT strip Japanese dakuten/handakuten (even in mixed strings)
+    [InlineData("Marö が", "Artist", "Album", 200000,
+                "Maro か", "Artist", "Album", 200000)]
+    [InlineData("Marö ぱ", "Artist", "Album", 200000,
+                "Maro は", "Artist", "Album", 200000)]
     public void RejectsUnsafeCandidates(
         string tTitle, string tArtist, string tAlbum, int tMs,
         string hTitle, string hArtist, string hAlbum, int hMs)

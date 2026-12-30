@@ -85,7 +85,7 @@
      <Button x:Name="Rooms" Style="{StaticResource Tool}" MaxWidth="220"
        HorizontalAlignment="Left" AutomationProperties.Name="{x:Bind Ui.Room}">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-       <TextBlock x:Name="RoomLabel" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+       <TextBlock x:Name="RoomLabel" Margin="0,-1,0,1" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
        <FontIcon x:Name="RoomChevron" Grid.Column="1" Glyph="&#xE70D;" FontSize="10" VerticalAlignment="Center"/>
       </Grid>
       <Button.Flyout>
@@ -93,24 +93,17 @@
          Opening="OpenRoomsMenu" Closed="CloseRoomsMenu"/>
       </Button.Flyout>
      </Button>
-     <Button x:Name="RadioIndicator" Grid.Column="1" Style="{StaticResource Tool}" Visibility="Collapsed"
-             Padding="5,0" ToolTipService.ToolTip="{x:Bind Ui.RadioHelp}"
-             AutomationProperties.Name="{x:Bind Ui.RadioLabel}" AutomationProperties.HelpText="{x:Bind Ui.RadioHelp}">
-      <StackPanel Orientation="Horizontal" Spacing="5">
+     <StackPanel x:Name="RadioIndicator" Grid.Column="1" Visibility="Collapsed" IsHitTestVisible="False"
+                 Orientation="Horizontal" Spacing="5" Margin="5,0" VerticalAlignment="Center"
+                 AutomationProperties.Name="{x:Bind Ui.RadioLabel}" AutomationProperties.HelpText="{x:Bind Ui.RadioHelp}">
        <Canvas Width="14" Height="14" VerticalAlignment="Center">
         <Path Stroke="#B6DBD6" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
               Data="M2.77,2.47 A6.2,6.2 0 0 0 2.77,11.53 M11.23,2.47 A6.2,6.2 0 0 1 11.23,11.53
                     M4.68,4.51 A3.4,3.4 0 0 0 4.68,9.49 M9.32,4.51 A3.4,3.4 0 0 1 9.32,9.49"/>
         <Ellipse Canvas.Left="5.5" Canvas.Top="5.5" Width="3" Height="3" Fill="#B6DBD6"/>
        </Canvas>
-       <TextBlock x:Name="RadioLabel" Text="{x:Bind Ui.RadioLabel}" FontSize="12" Foreground="#B6DBD6"/>
-      </StackPanel>
-      <Button.Flyout>
-       <Flyout Placement="Bottom">
-        <TextBlock Text="{x:Bind Ui.RadioHelp}" TextWrapping="Wrap" MaxWidth="260"/>
-       </Flyout>
-      </Button.Flyout>
-     </Button>
+       <TextBlock x:Name="RadioLabel" Margin="0,-1,0,1" Text="{x:Bind Ui.RadioLabel}" FontSize="12" Foreground="#B6DBD6"/>
+     </StackPanel>
     </Grid>
    </Grid>
    <ToggleButton Grid.Column="2" x:Name="Pin" Click="TogglePin" Style="{StaticResource Tool}"
@@ -134,7 +127,7 @@
    <Button x:Name="ModeButton" Grid.Column="1" Margin="6,0" Style="{StaticResource Tool}"
      AutomationProperties.Name="{Binding Text, ElementName=ModeLabel}">
     <StackPanel Orientation="Horizontal" Spacing="8">
-     <TextBlock x:Name="ModeLabel"/>
+     <TextBlock x:Name="ModeLabel" Margin="0,-1,0,1"/>
      <FontIcon x:Name="ModeChevron" Glyph="&#xE70D;" FontSize="10"/>
     </StackPanel>
     <Button.Flyout>

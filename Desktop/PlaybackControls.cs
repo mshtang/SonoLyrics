@@ -287,8 +287,6 @@ public sealed partial class MainWindow
     private void RenderControls()
     {
         RadioIndicator.Visibility = ShowWhen(controlState?.Source == PlaybackSource.Radio);
-        if (RadioIndicator.Visibility == Visibility.Collapsed && RadioIndicator.Flyout.IsOpen)
-            RadioIndicator.Flyout.Hide();
         if (controlState?.Can(ControlAction.Seek) != true || seekTarget != null &&
             (seekTarget.Uri != controlState.Uri || seekTarget.RoomId != controlState.RoomId ||
              seekTarget.Group != controlState.Group)) ClearSeek();
