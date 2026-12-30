@@ -410,6 +410,15 @@
   <data name="SongActions" xml:space="preserve">
     <value>Hover or tap a song to choose how to play it.</value>
   </data>
+  <data name="RadioLabel" xml:space="preserve">
+    <value>Radio</value>
+  </data>
+  <data name="RadioHelp" xml:space="preserve">
+    <value>Play next and Play last are unavailable during radio playback. Play now stops the radio and switches to the Sonos queue.</value>
+  </data>
+  <data name="RadioActions" xml:space="preserve">
+    <value>Only Play now is available during radio playback.</value>
+  </data>
   <data name="RadioTitle" xml:space="preserve">
     <value>Stop radio and play this song?</value>
   </data>

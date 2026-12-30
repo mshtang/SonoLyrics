@@ -281,8 +281,14 @@ public sealed partial class MainWindow
         if (!Equals(ToolTipService.GetToolTip(button), hint)) ToolTipService.SetToolTip(button, hint);
     }
 
+    private void RoomAreaSizeChanged(object sender, SizeChangedEventArgs e) =>
+        RadioLabel.Visibility = ShowWhen(e.NewSize.Width >= 180);
+
     private void RenderControls()
     {
+        RadioIndicator.Visibility = ShowWhen(controlState?.Source == PlaybackSource.Radio);
+        if (RadioIndicator.Visibility == Visibility.Collapsed && RadioIndicator.Flyout.IsOpen)
+            RadioIndicator.Flyout.Hide();
         if (controlState?.Can(ControlAction.Seek) != true || seekTarget != null &&
             (seekTarget.Uri != controlState.Uri || seekTarget.RoomId != controlState.RoomId ||
              seekTarget.Group != controlState.Group)) ClearSeek();

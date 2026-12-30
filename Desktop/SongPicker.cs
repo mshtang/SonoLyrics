@@ -224,7 +224,8 @@ public sealed partial class MainWindow
 
     private string SongActionHint(LocalizationService ui) => controlState?.Source switch
     {
-        PlaybackSource.Queue or PlaybackSource.Radio => ui.SongActions,
+        PlaybackSource.Queue => ui.SongActions,
+        PlaybackSource.Radio => ui.RadioActions,
         _ => ui.QueueUnsupported
     };
 

@@ -80,17 +80,39 @@
     </Style>
    </Grid.Resources>
    <Grid.OpacityTransition><ScalarTransition Duration="0:0:0.25"/></Grid.OpacityTransition>
-   <Button x:Name="Rooms" Style="{StaticResource Tool}" MaxWidth="220"
-     HorizontalAlignment="Left" AutomationProperties.Name="{x:Bind Ui.Room}">
-    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-     <TextBlock x:Name="RoomLabel" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-     <FontIcon x:Name="RoomChevron" Grid.Column="1" Glyph="&#xE70D;" FontSize="10" VerticalAlignment="Center"/>
+   <Grid SizeChanged="RoomAreaSizeChanged">
+    <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Left">
+     <Button x:Name="Rooms" Style="{StaticResource Tool}" MaxWidth="220"
+       HorizontalAlignment="Left" AutomationProperties.Name="{x:Bind Ui.Room}">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+       <TextBlock x:Name="RoomLabel" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+       <FontIcon x:Name="RoomChevron" Grid.Column="1" Glyph="&#xE70D;" FontSize="10" VerticalAlignment="Center"/>
+      </Grid>
+      <Button.Flyout>
+       <MenuFlyout x:Name="RoomsMenu" Placement="BottomEdgeAlignedLeft" ShouldConstrainToRootBounds="True"
+         Opening="OpenRoomsMenu" Closed="CloseRoomsMenu"/>
+      </Button.Flyout>
+     </Button>
+     <Button x:Name="RadioIndicator" Grid.Column="1" Style="{StaticResource Tool}" Visibility="Collapsed"
+             Padding="5,0" ToolTipService.ToolTip="{x:Bind Ui.RadioHelp}"
+             AutomationProperties.Name="{x:Bind Ui.RadioLabel}" AutomationProperties.HelpText="{x:Bind Ui.RadioHelp}">
+      <StackPanel Orientation="Horizontal" Spacing="5">
+       <Canvas Width="14" Height="14" VerticalAlignment="Center">
+        <Path Stroke="#B6DBD6" StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+              Data="M2.77,2.47 A6.2,6.2 0 0 0 2.77,11.53 M11.23,2.47 A6.2,6.2 0 0 1 11.23,11.53
+                    M4.68,4.51 A3.4,3.4 0 0 0 4.68,9.49 M9.32,4.51 A3.4,3.4 0 0 1 9.32,9.49"/>
+        <Ellipse Canvas.Left="5.5" Canvas.Top="5.5" Width="3" Height="3" Fill="#B6DBD6"/>
+       </Canvas>
+       <TextBlock x:Name="RadioLabel" Text="{x:Bind Ui.RadioLabel}" FontSize="12" Foreground="#B6DBD6"/>
+      </StackPanel>
+      <Button.Flyout>
+       <Flyout Placement="Bottom">
+        <TextBlock Text="{x:Bind Ui.RadioHelp}" TextWrapping="Wrap" MaxWidth="260"/>
+       </Flyout>
+      </Button.Flyout>
+     </Button>
     </Grid>
-    <Button.Flyout>
-     <MenuFlyout x:Name="RoomsMenu" Placement="BottomEdgeAlignedLeft" ShouldConstrainToRootBounds="True"
-       Opening="OpenRoomsMenu" Closed="CloseRoomsMenu"/>
-    </Button.Flyout>
-   </Button>
+   </Grid>
    <ToggleButton Grid.Column="2" x:Name="Pin" Click="TogglePin" Style="{StaticResource Tool}"
      Checked="UpdatePinIcon" Unchecked="UpdatePinIcon"
      ToolTipService.ToolTip="{x:Bind Ui.KeepOnTop}" AutomationProperties.Name="{x:Bind Ui.Pin}">

@@ -89,7 +89,22 @@ public sealed partial class MainWindow
         await Capture("synced");
         await ShowAppearanceAsync();
         CheckLyricFont();
+        var normalSize = AppWindow.Size;
+        controlState = controlState with { Source = PlaybackSource.Radio };
+        RenderControls();
+        await Capture("radio");
+        if (RadioIndicator.ActualWidth <= 0 || RadioLabel.Visibility != Visibility.Visible)
+            throw new InvalidOperationException("Radio label missing");
+        AppWindow.Resize(UpdateWindowMinimum());
+        await Capture("radio-compact");
+        if (RadioLabel.Visibility != Visibility.Collapsed || RadioIndicator.ActualWidth < 36 ||
+            Rooms.ActualWidth < 76 || RadioIndicator.TransformToVisual(ModeButton).TransformPoint(default).X + RadioIndicator.ActualWidth > 0)
+            throw new InvalidOperationException("Compact radio indicator crowded the toolbar");
+        AppWindow.Resize(normalSize);
         controlState = controlState with { Source = PlaybackSource.Queue };
+        RenderControls();
+        if (RadioIndicator.Visibility != Visibility.Collapsed)
+            throw new InvalidOperationException("Radio indicator remained on queue playback");
         SearchSongClick(this, new());
         Keywords.Text = "海边";
         PresentSongs(Enumerable.Range(1, 20).Select(i =>
@@ -110,7 +125,7 @@ public sealed partial class MainWindow
         controlState = controlState with { Source = PlaybackSource.Radio, SourceUri = "x-sonosapi-radio:one" };
         UpdatePicker(null);
         await Capture("song-search-radio");
-        if (firstActions.Children[0].ActualSize.X < firstActions.ActualWidth - 6 ||
+        if (PickerHint.Text != Ui.RadioActions || firstActions.Children[0].ActualSize.X < firstActions.ActualWidth - 6 ||
             firstActions.Children.Skip(1).Any(button => button.Visibility != Visibility.Collapsed))
             throw new InvalidOperationException("Radio should only offer Play Now");
         var radioSong = new CatalogSong(1, "海边的信", "示例歌手", null, null);

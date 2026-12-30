@@ -410,6 +410,15 @@
   <data name="SongActions" xml:space="preserve">
     <value>鼠标悬停或轻触歌曲，选择播放方式。</value>
   </data>
+  <data name="RadioLabel" xml:space="preserve">
+    <value>电台</value>
+  </data>
+  <data name="RadioHelp" xml:space="preserve">
+    <value>播放电台时无法使用“下一首播放”和“队尾播放”。选择“立即播放”将停止电台并切换到 Sonos 队列。</value>
+  </data>
+  <data name="RadioActions" xml:space="preserve">
+    <value>播放电台时仅可选择“立即播放”。</value>
+  </data>
   <data name="RadioTitle" xml:space="preserve">
     <value>停止电台并播放这首歌？</value>
   </data>
