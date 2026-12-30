@@ -87,6 +87,29 @@ public sealed partial class MainWindow
         if (Math.Abs(Scroll.VerticalOffset - targetOffset) > 2)
             throw new InvalidOperationException("Animated scroll missed the current line");
         await Capture("synced");
+        clock.Sample(snapshot with { State = Transport.Paused, SampleMs = Environment.TickCount64 }, seek: true);
+        var hotSpot = new Windows.Foundation.Point(Stage.ActualWidth / 2, 20);
+        RevealTiming(hotSpot, mouse: true);
+        long due = timingHoverDue ?? throw new InvalidOperationException("Timing hover did not start");
+        LayoutTiming(due - 1);
+        if (TimingPanel.IsHitTestVisible || TimingBar.Background != null)
+            throw new InvalidOperationException("Timing appeared early or has a normal-mode background");
+        if (RevealTiming(new(Stage.ActualWidth / 2, 100), mouse: true) || timingHoverDue != null)
+            throw new InvalidOperationException("Timing activation area");
+        RevealTiming(hotSpot, mouse: true);
+        LayoutTiming(timingHoverDue!.Value);
+        if (!TimingPanel.IsHitTestVisible) throw new InvalidOperationException("Timing hover did not reveal controls");
+        TimingSlider.Value = 13;
+        if (highlighted != 2 || timedLines![3].StartMs != 68300 || displayed!.Lines![3].StartMs != 67000)
+            throw new InvalidOperationException("Timing adjustment did not update paused lyrics");
+        TimingSlider.Value = 3;
+        TimingPreview.Text = TimingNumber(1.5);
+        ShowBubble(TimingBubble, TimingSlider, TimingSlider.ActualWidth * .575);
+        await Capture("timing");
+        if (highlighted != 3 || TimingTrack.Visibility != Visibility.Visible)
+            throw new InvalidOperationException("Timing slider missing");
+        TimingSlider.Value = 0;
+        HideTiming();
         await ShowAppearanceAsync();
         CheckLyricFont();
         var normalSize = AppWindow.Size;
@@ -99,6 +122,13 @@ public sealed partial class MainWindow
             throw new InvalidOperationException("Radio label missing");
         AppWindow.Resize(UpdateWindowMinimum());
         await Capture("radio-compact");
+        if (!RevealTiming(new(Stage.ActualWidth / 2, 20))) throw new InvalidOperationException("Compact timing hidden");
+        await Capture("timing-compact");
+        if (TimingTrack.Visibility != Visibility.Collapsed || TimingPanel.ActualWidth < 180 ||
+            new[] { EarlierSecondButton, EarlierStepButton, LaterStepButton, LaterSecondButton }
+                .Any(b => b.ActualWidth != 36 || b.ActualHeight != 36))
+            throw new InvalidOperationException("Compact timing controls");
+        HideTiming();
         if (RadioLabel.Visibility != Visibility.Collapsed || RadioIndicator.ActualWidth < 14 ||
             Rooms.ActualWidth < 76 || RadioIndicator.TransformToVisual(ModeButton).TransformPoint(default).X + RadioIndicator.ActualWidth > 0)
             throw new InvalidOperationException("Compact radio indicator crowded the toolbar");
@@ -254,6 +284,11 @@ public sealed partial class MainWindow
         ApplyPalette();
         await Task.Delay(1100);
         await Capture("immersive-default");
+        if (!RevealTiming(new(Stage.ActualWidth / 2, 20)) || TimingTrack.Visibility != Visibility.Visible ||
+            TimingBar.Background != Footer.Background)
+            throw new InvalidOperationException("Immersive timing slider missing");
+        await Capture("timing-immersive");
+        HideTiming();
         AppWindow.Resize(UpdateWindowMinimum());
         await Task.Delay(350);
         style = style with { Colors = true };
@@ -300,6 +335,10 @@ public sealed partial class MainWindow
         ToggleScreen(this, new());
         await Task.Delay(450);
         await Capture("fullscreen");
+        if (!RevealTiming(new(Stage.ActualWidth / 2, 20)) || TimingBar.Background != null || Find.Background != modeTileTransparent)
+            throw new InvalidOperationException("Fullscreen timing or Find background");
+        await Capture("timing-fullscreen");
+        HideTiming();
         CheckBackgroundMotion(true);
         double width = Root.ActualWidth;
         var current = rows[highlighted].Group;

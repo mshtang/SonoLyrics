@@ -2,6 +2,25 @@ using SonoLyrics;
 
 public class ClockTests
 {
+    [Fact]
+    public void TimingOffsetsFollowTheLyricsVersionAndKeepOriginalCues()
+    {
+        Line[] lines = [new(100, "one", null, [new(100, 0, 3)], 900), new(5000, "two")];
+        var lyrics = new Lyrics(Status.Synced, "test", lines);
+        var key = LyricTiming.Key(Start.Track!, lyrics);
+        Assert.Equal(key, LyricTiming.Key(Start.Track!, lyrics with { Match = "Manual" }));
+        Assert.NotEqual(key, LyricTiming.Key(Start.Track!, lyrics with { Source = "other" }));
+        Assert.NotEqual(key, LyricTiming.Key(Start.Track! with { Title = "Other" }, lyrics));
+        var early = LyricTiming.Shift(lines, -300);
+        Assert.NotEqual(key, LyricTiming.Key(Start.Track!, lyrics with { Lines = early }));
+        Assert.Equal(-200, early[0].StartMs);
+        Assert.Equal(-200, early[0].Syllables![0].StartMs);
+        Assert.Equal(600, LyricCursor.GapStart(early, 0));
+        Assert.Equal(400, LyricCursor.NextCue(LyricTiming.Shift(lines, 300), -1, 0, true));
+        Assert.Same(lines, LyricTiming.Shift(lines, 0));
+        Assert.Equal(100, lines[0].Syllables![0].StartMs);
+    }
+
     static readonly Snapshot Start = new(new("A","A","A"), new("One","A","",60000), Transport.Playing, 0, 0);
 
     [Theory]

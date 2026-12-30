@@ -3,6 +3,12 @@ namespace SonoLyrics;
 // Typed accessors for WinUI x:Bind and dynamic controls. Keys are shared by all languages.
 internal sealed partial class LocalizationService
 {
+    public string LyricTiming => Get(nameof(LyricTiming));
+    public string EarlierSecond => Get(nameof(EarlierSecond));
+    public string EarlierStep => Get(nameof(EarlierStep));
+    public string LaterStep => Get(nameof(LaterStep));
+    public string LaterSecond => Get(nameof(LaterSecond));
+    public string TimingSeconds(double seconds) => Format(nameof(TimingSeconds), seconds);
     public string NativeName => Get(nameof(NativeName));
     public string Shuffle => Get(nameof(Shuffle));
     public string RepeatOff => Get(nameof(RepeatOff));

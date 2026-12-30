@@ -48,20 +48,26 @@ public sealed partial class MainWindow
         double x = Math.Clamp(pointerX, 0, width);
         seekSeconds = Math.Min((duration - 1) / 1000, (int)(duration * (x / width) / 1000));
         SeekTime.Text = Format(seekSeconds * 1000L);
-        var origin = SeekArea.TransformToVisual(Root).TransformPoint(new(0, 0));
-        SeekBubble.Visibility = Visibility.Visible;
-        SeekBubble.Measure(new(width, double.PositiveInfinity));
-        var size = SeekBubble.DesiredSize;
-        SeekBubble.RenderTransform = new TranslateTransform
-        {
-            X = origin.X + Math.Clamp(x - size.Width / 2, 0, Math.Max(0, width - size.Width)),
-            Y = Math.Max(0, origin.Y - size.Height - 2)
-        };
+        ShowBubble(SeekBubble, SeekArea, x);
         SeekDot.RenderTransform = new TranslateTransform { X = x - 5 };
         SeekDot.Visibility = Visibility.Visible;
         ProgressTrack.Height = 5;
         ProgressTrack.CornerRadius = ProgressFill.CornerRadius = new(2.5);
         if (seekTarget != null) SetProgress(100 * x / width);
+    }
+
+    private void ShowBubble(FrameworkElement bubble, FrameworkElement area, double x)
+    {
+        double width = area.ActualWidth;
+        var origin = area.TransformToVisual(Root).TransformPoint(new(0, 0));
+        bubble.Visibility = Visibility.Visible;
+        bubble.Measure(new(width, double.PositiveInfinity));
+        var size = bubble.DesiredSize;
+        bubble.RenderTransform = new TranslateTransform
+        {
+            X = origin.X + Math.Clamp(x - size.Width / 2, 0, Math.Max(0, width - size.Width)),
+            Y = Math.Max(0, origin.Y - size.Height - 2)
+        };
     }
 
     private void FinishSeek(object sender, PointerRoutedEventArgs e)

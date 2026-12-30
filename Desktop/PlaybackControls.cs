@@ -111,15 +111,24 @@ public sealed partial class MainWindow
             Find.IsHitTestVisible = Find.IsTabStop = false;
             return;
         }
+        if (mode == DisplayMode.Immersive)
+        {
+            Find.Background = (Microsoft.UI.Xaml.Media.Brush)Root.Resources["OverlaySurfaceBackground"];
+            Find.Resources["ButtonBackgroundPointerOver"] = Root.Resources["OverlaySurfaceBackgroundPointerOver"];
+            Find.Resources["ButtonBackgroundPressed"] = Root.Resources["OverlaySurfaceBackgroundPressed"];
+        }
+        else
+        {
+            Find.Background = modeTileTransparent;
+            Find.Resources.Remove("ButtonBackgroundPointerOver");
+            Find.Resources.Remove("ButtonBackgroundPressed");
+        }
         if (immersive)
         {
             EmptyFind.Visibility = Visibility.Collapsed;
             EmptyFind.Opacity = 0;
             EmptyFind.IsHitTestVisible = EmptyFind.IsTabStop = false;
             Find.Visibility = ShowWhen(overlay);
-            Find.Background = (Microsoft.UI.Xaml.Media.Brush)Root.Resources["OverlaySurfaceBackground"];
-            Find.Resources["ButtonBackgroundPointerOver"] = Root.Resources["OverlaySurfaceBackgroundPointerOver"];
-            Find.Resources["ButtonBackgroundPressed"] = Root.Resources["OverlaySurfaceBackgroundPressed"];
             double barHeight = Footer.ActualHeight > 0 ? Footer.ActualHeight : 88;
             if (fullscreen)
             {
@@ -144,9 +153,6 @@ public sealed partial class MainWindow
             EmptyFind.IsHitTestVisible = EmptyFind.IsTabStop = inlineFind;
             Find.Visibility = ShowWhen(!inlineFind);
             Find.HorizontalAlignment = HorizontalAlignment.Left;
-            Find.Background = modeTileTransparent;
-            Find.Resources.Remove("ButtonBackgroundPointerOver");
-            Find.Resources.Remove("ButtonBackgroundPressed");
             Find.Margin = new(26, 0, 0, Footer.Visibility == Visibility.Visible ? 6 : 12);
             Follow.Margin = new(12);
             Find.Opacity = Find.IsEnabled ? 1 : .45;

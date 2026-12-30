@@ -95,6 +95,7 @@ public sealed partial class MainWindow
         Activated += (_, e) =>
         {
             windowActive = e.WindowActivationState != WindowActivationState.Deactivated;
+            if (!windowActive) HideTiming();
             ResetMouseIdle();
         };
         Closed += (_, _) =>
@@ -113,11 +114,17 @@ public sealed partial class MainWindow
             if (e.Pointer.PointerDeviceType != PointerDeviceType.Mouse) return;
             var p = e.GetCurrentPoint(Root).Position;
             if (ReferenceEquals(e.OriginalSource, Root) || p.X < 0 || p.Y < 0 ||
-                p.X >= Root.ActualWidth || p.Y >= Root.ActualHeight) SetHover(false, false);
+                p.X >= Root.ActualWidth || p.Y >= Root.ActualHeight)
+            {
+                SetHover(false, false);
+                if (!draggingTiming) HideTiming();
+            }
         }), true);
         Root.AddHandler(UIElement.TappedEvent, new TappedEventHandler((_, e) =>
         {
-            if (e.PointerDeviceType != PointerDeviceType.Mouse && (immersive || minimal) && Picker.Visibility == Visibility.Collapsed)
+            if (e.PointerDeviceType == PointerDeviceType.Mouse || Picker.Visibility == Visibility.Visible) return;
+            if (!minimal && RevealTiming(e.GetPosition(Stage))) return;
+            if (immersive || minimal)
                 RevealByTouch(minimal && e.GetPosition(Strip).X < Strip.ActualWidth * .25);
         }), true);
         Shortcut(VirtualKey.F8, () => ToggleMinimal(this, new()));
@@ -132,6 +139,7 @@ public sealed partial class MainWindow
             else if (immersive) ToggleFocusMode(this, new());
         });
         SetupScrolling();
+        SetupTiming();
     }
 
     private void Shortcut(VirtualKey key, Action invoke)
@@ -256,7 +264,8 @@ public sealed partial class MainWindow
         if (!inside || lastMousePosition is not { } last || last.X != mouse.X || last.Y != mouse.Y)
             ResetMouseIdle();
         lastMousePosition = mouse;
-        SetCursorHidden(inside && !HoldingControls && Environment.TickCount64 - lastMove >= 3000);
+        SetCursorHidden(inside && !HoldingControls && timingHoverDue == null && !TimingPanel.IsHitTestVisible &&
+            Environment.TickCount64 - lastMove >= 3000);
     }
 
     private void TrackPointer(object sender, PointerRoutedEventArgs e)
@@ -273,6 +282,7 @@ public sealed partial class MainWindow
                 p.Y >= 0 && p.Y < Strip.ActualHeight);
             return;
         }
+        RevealTiming(e.GetCurrentPoint(Stage).Position, mouse: true);
         if (!immersive) return;
         if (!fullscreen && Root.ActualHeight - e.GetCurrentPoint(Root).Position.Y <= 64)
             revealControlsUntil = Environment.TickCount64 + 800;
@@ -302,6 +312,7 @@ public sealed partial class MainWindow
         EnsureWindowMinimum();
         ModesFlyout.Hide();
         ClearSeek();
+        HideTiming();
         revealControlsUntil = 0;
         overControls = false;
         overFind = false;
@@ -374,6 +385,7 @@ public sealed partial class MainWindow
         Grid.SetColumn(Stage, fullscreen ? 1 : 0);
         Grid.SetColumnSpan(Stage, fullscreen ? 1 : 2);
         Stage.Visibility = ShowWhen(!minimal && !solo);
+        LayoutTiming(Environment.TickCount64);
         bool showLogo = Cover.Source == null;
         HeaderLogo.Visibility = LargeLogo.Visibility = ScreenLogo.Visibility = ShowWhen(showLogo);
         double chrome = (DragArea.Visibility == Visibility.Visible ? DragArea.Height : 0)

@@ -1,0 +1,1618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SonoLyrics Lookup Log Viewer</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-subtle: #f9fafb;
+      --border: #e3e6ec;
+      --border-strong: #cdd3dd;
+      --ink: #182230;
+      --ink-muted: #5b6676;
+      --ink-faint: #7f8a9b;
+      --accent: #2563eb;
+      --accent-soft: #eff4ff;
+      --ok-bg: #ecfdf3;
+      --ok-ink: #067647;
+      --fail-bg: #fef3f2;
+      --fail-ink: #b42318;
+      --warn-bg: #fffaeb;
+      --warn-ink: #b54708;
+      --info-bg: #eff4ff;
+      --info-ink: #1d4ed8;
+      --neutral-bg: #f2f4f7;
+      --neutral-ink: #475467;
+      --mono: "Cascadia Mono", Consolas, ui-monospace, SFMono-Regular, Menlo, monospace;
+      --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top header */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      margin-right: auto;
+      min-width: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .file-summary {
+      color: var(--ink-muted);
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 44vw;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      appearance: none;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background-color 120ms ease, border-color 120ms ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--surface-subtle);
+      border-color: #b8c0cc;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #1d4ed8;
+      border-color: #1d4ed8;
+    }
+
+    .btn-sm {
+      padding: 4px 9px;
+      font-size: 12px;
+    }
+
+    /* Filter strip */
+    .toolbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-right: auto;
+    }
+
+    .pill {
+      appearance: none;
+      background: var(--neutral-bg);
+      border: 1px solid transparent;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 12px;
+      color: var(--neutral-ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pill:hover {
+      background: #e7eaf0;
+    }
+
+    .pill.active {
+      background: var(--accent-soft);
+      border-color: #bfd3ff;
+      color: var(--info-ink);
+      font-weight: 500;
+    }
+
+    .pill .count {
+      opacity: 0.78;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .control {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 5px 9px;
+      font-size: 12.5px;
+      height: 30px;
+    }
+
+    .search-input {
+      width: 240px;
+    }
+
+    /* Main content */
+    .main {
+      flex: 1;
+      padding: 16px 20px 32px;
+    }
+
+    .notice {
+      background: var(--warn-bg);
+      color: var(--warn-ink);
+      border: 1px solid #f7d996;
+      border-radius: 6px;
+      padding: 8px 12px;
+      margin-bottom: 12px;
+      font-size: 12.5px;
+    }
+
+    /* Empty state */
+    .empty {
+      max-width: 580px;
+      margin: 64px auto;
+      background: var(--surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: 10px;
+      padding: 36px 28px;
+      text-align: center;
+    }
+
+    .empty h2 {
+      margin: 0 0 8px;
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .empty p {
+      margin: 0 0 18px;
+      color: var(--ink-muted);
+    }
+
+    .empty code {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: var(--neutral-bg);
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: var(--ink);
+    }
+
+    .empty-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Paste panel */
+    .paste-box {
+      max-width: 760px;
+      margin: 18px auto 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      text-align: left;
+    }
+
+    .paste-box textarea {
+      width: 100%;
+      height: 150px;
+      resize: vertical;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      margin: 8px 0 10px;
+      background: var(--surface-subtle);
+    }
+
+    /* Table */
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: auto;
+    }
+
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: var(--surface-subtle);
+      border-bottom: 1px solid var(--border-strong);
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      text-align: left;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    thead th.sortable {
+      cursor: pointer;
+    }
+
+    thead th.sortable:hover {
+      color: var(--ink);
+      background: #f0f2f6;
+    }
+
+    thead th.num,
+    tbody td.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    thead th .sort-ind {
+      display: inline-block;
+      margin-left: 4px;
+      color: var(--accent);
+      font-size: 10px;
+      width: 10px;
+    }
+
+    tbody tr.data-row {
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      background: var(--surface);
+    }
+
+    tbody tr.data-row:hover {
+      background: #f8faff;
+    }
+
+    tbody tr.data-row.expanded {
+      background: var(--accent-soft);
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+
+    tbody td {
+      padding: 8px 10px;
+      vertical-align: top;
+    }
+
+    .col-time {
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-muted);
+      font-size: 12px;
+    }
+
+    .col-time .date-sub {
+      display: block;
+      font-size: 11px;
+      color: var(--ink-faint);
+    }
+
+    .track-title {
+      font-weight: 600;
+      color: var(--ink);
+      max-width: 310px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .track-sub {
+      font-size: 12px;
+      color: var(--ink-muted);
+      max-width: 310px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      line-height: 1.35;
+    }
+
+    .b-ok { background: var(--ok-bg); color: var(--ok-ink); }
+    .b-fail { background: var(--fail-bg); color: var(--fail-ink); }
+    .b-warn { background: var(--warn-bg); color: var(--warn-ink); }
+    .b-info { background: var(--info-bg); color: var(--info-ink); }
+    .b-neutral { background: var(--neutral-bg); color: var(--neutral-ink); }
+
+    .muted {
+      color: var(--ink-faint);
+    }
+
+    .slow {
+      color: var(--warn-ink);
+      font-weight: 600;
+    }
+
+    .note-cell {
+      font-size: 12px;
+      color: var(--ink-muted);
+      max-width: 240px;
+    }
+
+    .note-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .no-matches {
+      text-align: center;
+      color: var(--ink-muted);
+      padding: 36px 16px;
+    }
+
+    /* Expanded detail row */
+    tr.detail-row > td {
+      padding: 0;
+      border-bottom: 1px solid var(--border-strong);
+      background: #fafbfd;
+    }
+
+    .detail {
+      padding: 16px 18px 18px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+    }
+
+    .section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 11px 13px;
+      min-width: 0;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .section h3 {
+      margin: 0;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .kv {
+      display: grid;
+      grid-template-columns: 110px 1fr;
+      gap: 4px 10px;
+      font-size: 12px;
+    }
+
+    .kv dt {
+      color: var(--ink-muted);
+      margin: 0;
+    }
+
+    .kv dd {
+      margin: 0;
+      word-break: break-word;
+    }
+
+    .mono {
+      font-family: var(--mono);
+      font-size: 11.5px;
+    }
+
+    .subtable-wrap {
+      overflow-x: auto;
+    }
+
+    .subtable {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .subtable th {
+      text-align: left;
+      font-weight: 600;
+      color: var(--ink-muted);
+      border-bottom: 1px solid var(--border);
+      padding: 4px 8px 4px 0;
+      white-space: nowrap;
+      position: static;
+      background: transparent;
+    }
+
+    .subtable td {
+      padding: 5px 8px 5px 0;
+      border-bottom: 1px solid #f0f2f6;
+      vertical-align: top;
+    }
+
+    .subtable tr:last-child td {
+      border-bottom: none;
+    }
+
+    .subtable th.num,
+    .subtable td.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .pass-card {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      margin-top: 10px;
+    }
+
+    .pass-card:first-of-type {
+      border-top: none;
+      padding-top: 0;
+      margin-top: 0;
+    }
+
+    .pass-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      font-size: 12px;
+      margin-bottom: 6px;
+      color: var(--ink-muted);
+    }
+
+    .pass-meta strong {
+      color: var(--ink);
+    }
+
+    .key-list {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
+      word-break: break-word;
+    }
+
+    .query-list {
+      margin: 0;
+      padding-left: 16px;
+      font-size: 12px;
+    }
+
+    .query-list li {
+      margin-bottom: 3px;
+      word-break: break-all;
+    }
+
+    pre.raw {
+      margin: 0;
+      padding: 10px;
+      background: #f3f5f8;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      overflow-x: auto;
+      max-height: 360px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .footer-meta {
+      margin-top: 10px;
+      color: var(--ink-muted);
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Drag overlay */
+    .drop-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(37, 99, 235, 0.08);
+      border: 3px dashed var(--accent);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      pointer-events: none;
+    }
+
+    .drop-overlay.show {
+      display: flex;
+    }
+
+    .drop-overlay div {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 16px 24px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 720px) {
+      .topbar, .toolbar, .main {
+        padding-left: 12px;
+        padding-right: 12px;
+      }
+      .search-input {
+        width: 100%;
+      }
+      .file-summary {
+        max-width: 100%;
+      }
+      .kv {
+        grid-template-columns: 90px 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <h1>SonoLyrics lookup log</h1>
+        <span class="file-summary" id="fileSummary">No file loaded</span>
+      </div>
+      <div class="actions">
+        <input id="fileInput" type="file" accept=".jsonl,.json,.log,.txt" multiple class="hidden">
+        <button class="btn btn-primary" id="openBtn" type="button">Open log file</button>
+        <button class="btn" id="pasteToggleBtn" type="button">Paste JSONL</button>
+        <button class="btn" id="exportCsvBtn" type="button" disabled>Export CSV</button>
+        <button class="btn" id="clearBtn" type="button" disabled>Clear</button>
+      </div>
+    </header>
+
+    <div class="toolbar hidden" id="toolbar">
+      <div class="pills" id="quickPills"></div>
+      <div class="controls">
+        <select class="control" id="opFilter" aria-label="Filter by operation">
+          <option value="">All operations</option>
+        </select>
+        <select class="control" id="sourceFilter" aria-label="Filter by source">
+          <option value="">All sources</option>
+        </select>
+        <input class="control search-input" id="searchInput" type="search" placeholder="Search track, artist, id, reason (/)" aria-label="Search log entries">
+      </div>
+    </div>
+
+    <main class="main">
+      <div id="parseNotice" class="notice hidden"></div>
+
+      <section id="pastePanel" class="paste-box hidden">
+        <div class="section-head">
+          <h3>Paste JSONL lines</h3>
+          <button class="btn btn-sm" id="pasteCloseBtn" type="button">Close</button>
+        </div>
+        <textarea id="pasteInput" placeholder='{"time":"...","operation":"playback",...}'></textarea>
+        <div class="actions">
+          <button class="btn btn-primary btn-sm" id="pasteLoadBtn" type="button">Load pasted lines</button>
+        </div>
+      </section>
+
+      <section id="emptyState" class="empty">
+        <h2>Open a SonoLyrics lookup log</h2>
+        <p>
+          Drop one or more <code>.jsonl</code> files anywhere on this page, or pick them from
+          <code>&lt;cache&gt;\Logs\lyrics-lookup.jsonl</code>. Files stay local in your browser.
+        </p>
+        <div class="empty-actions">
+          <button class="btn btn-primary" id="emptyOpenBtn" type="button">Open log file</button>
+          <button class="btn" id="emptyPasteBtn" type="button">Paste JSONL</button>
+        </div>
+      </section>
+
+      <div id="tableContainer" class="hidden">
+        <div class="table-wrap">
+          <table id="logTable">
+            <thead>
+              <tr>
+                <th class="sortable" data-sort="time">Time<span class="sort-ind"></span></th>
+                <th class="sortable" data-sort="operation">Operation<span class="sort-ind"></span></th>
+                <th class="sortable" data-sort="title">Track<span class="sort-ind"></span></th>
+                <th class="sortable" data-sort="status">Result<span class="sort-ind"></span></th>
+                <th class="sortable" data-sort="mode">Mode<span class="sort-ind"></span></th>
+                <th class="sortable" data-sort="source">Source<span class="sort-ind"></span></th>
+                <th class="sortable num" data-sort="score">Score<span class="sort-ind"></span></th>
+                <th class="sortable" data-sort="cache">Cache<span class="sort-ind"></span></th>
+                <th class="sortable num" data-sort="requests">Reqs<span class="sort-ind"></span></th>
+                <th class="sortable num" data-sort="elapsedMs">Elapsed<span class="sort-ind"></span></th>
+                <th>Signals</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+        <div class="footer-meta">
+          <span id="rowCountMeta"></span>
+          <span id="statsMeta"></span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="drop-overlay" id="dropOverlay">
+    <div>Drop JSONL log file to load</div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const state = {
+        entries: [],
+        fileNames: [],
+        badLines: 0,
+        quickFilter: 'all',
+        opFilter: '',
+        sourceFilter: '',
+        search: '',
+        sortKey: 'time',
+        sortDir: 'desc',
+        expandedIds: new Set(),
+        showRawIds: new Set()
+      };
+
+      const el = (id) => document.getElementById(id);
+      const fileInput = el('fileInput');
+      const fileSummary = el('fileSummary');
+      const toolbar = el('toolbar');
+      const quickPills = el('quickPills');
+      const opFilter = el('opFilter');
+      const sourceFilter = el('sourceFilter');
+      const searchInput = el('searchInput');
+      const parseNotice = el('parseNotice');
+      const emptyState = el('emptyState');
+      const pastePanel = el('pastePanel');
+      const pasteInput = el('pasteInput');
+      const tableContainer = el('tableContainer');
+      const tableBody = el('tableBody');
+      const rowCountMeta = el('rowCountMeta');
+      const statsMeta = el('statsMeta');
+      const exportCsvBtn = el('exportCsvBtn');
+      const clearBtn = el('clearBtn');
+      const dropOverlay = el('dropOverlay');
+
+      function esc(value) {
+        if (value === null || value === undefined) return '';
+        return String(value)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function safeUrl(url) {
+        if (typeof url !== 'string') return null;
+        try {
+          const parsed = new URL(url);
+          return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : null;
+        } catch {
+          return null;
+        }
+      }
+
+      function formatDuration(ms) {
+        if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return '';
+        const totalSec = Math.round(ms / 1000);
+        const min = Math.floor(totalSec / 60);
+        const sec = totalSec % 60;
+        return `${min}:${String(sec).padStart(2, '0')}`;
+      }
+
+      function formatElapsed(ms) {
+        if (typeof ms !== 'number' || !Number.isFinite(ms)) return '—';
+        if (ms >= 1000) return `${(ms / 1000).toFixed(ms >= 10000 ? 1 : 2)} s`;
+        return `${Math.round(ms)} ms`;
+      }
+
+      function formatDelta(targetMs, candidateMs) {
+        if (typeof targetMs !== 'number' || typeof candidateMs !== 'number') return '—';
+        const diff = candidateMs - targetMs;
+        const sign = diff > 0 ? '+' : '';
+        if (Math.abs(diff) >= 1000) return `${sign}${(diff / 1000).toFixed(2)} s`;
+        return `${sign}${diff} ms`;
+      }
+
+      function formatTimeParts(iso) {
+        if (!iso) return { time: '—', date: '' };
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return { time: String(iso), date: '' };
+        const pad = (n) => String(n).padStart(2, '0');
+        return {
+          time: `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`,
+          date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+        };
+      }
+
+      function normalizeEntry(raw, idx) {
+        const op = raw.operation || 'unknown';
+        const song = raw.sonosMetadata || raw.track || null;
+        const mr = raw.matchResult || null;
+        const timeMs = raw.time ? Date.parse(raw.time) : NaN;
+        const errors = Array.isArray(raw.errors) ? raw.errors : (raw.error ? [{ source: raw.source || op, error: raw.error }] : []);
+        const cacheWriteFailures = Array.isArray(raw.cacheWriteFailures) ? raw.cacheWriteFailures : [];
+        const hasError = errors.length > 0 || raw.outcome === 'exception' || op === 'cache-write-fail' || cacheWriteFailures.length > 0;
+        const isSuccess = mr ? mr.status === 'success' : false;
+        const isFail = mr ? mr.status === 'fail' : (raw.outcome === 'empty' || raw.outcome === 'exception' || op === 'cache-write-fail');
+        const isChoiceTimeout = mr?.mode === 'choice-timeout';
+        const isManual = op === 'manual-apply' || op === 'manual-search' || mr?.mode === 'manual-selection' || mr?.mode === 'choice-confirmed';
+        const cacheHit = Boolean(raw.cache?.hit);
+        const source = mr?.source || raw.source || '';
+        const statusText = mr
+          ? (mr.lyricStatus || mr.status || '')
+          : (op === 'manual-search' ? (raw.outcome || 'manual-search') : (op === 'cache-write-fail' ? 'write-fail' : op));
+        const mode = mr?.mode || (op === 'manual-search' ? 'manual-search' : (op === 'cache-write-fail' ? raw.bucket || '' : ''));
+        const score = typeof mr?.score === 'number' && mr.score > 0 ? mr.score : (mr?.mode === 'manual-selection' ? null : (typeof mr?.score === 'number' ? mr.score : null));
+        const requests = typeof raw.networkRequests?.total === 'number' ? raw.networkRequests.total : (op === 'playback' || op === 'manual-apply' ? 0 : null);
+        const elapsedMs = typeof raw.elapsedMs === 'number' ? raw.elapsedMs : null;
+
+        // Gather compact diagnostic signals for fast scanning
+        const signals = [];
+        const itunesHits = (raw.itunesReturns || []).filter((r) => r.outcome === 'hit').length;
+        const itunesNonHit = (raw.itunesReturns || []).filter((r) => r.outcome !== 'hit' && r.outcome !== 'cached-miss').length;
+        if (itunesHits > 0) {
+          const hitCountry = (raw.itunesReturns || []).find((r) => r.outcome === 'hit')?.country || '';
+          signals.push({ text: `iTunes ${hitCountry}`, cls: 'b-info' });
+        } else if (itunesNonHit > 0) {
+          signals.push({ text: `iTunes miss ×${itunesNonHit}`, cls: 'b-neutral' });
+        }
+        if (raw.cachedMetadata?.region) {
+          signals.push({ text: `cached ${raw.cachedMetadata.region}`, cls: 'b-neutral' });
+        }
+        if (isChoiceTimeout) {
+          signals.push({ text: 'choice timeout', cls: 'b-warn' });
+        }
+        if (op === 'playback' && isFail && raw.matching?.length) {
+          const reasons = new Set();
+          for (const m of raw.matching) {
+            if (m.rejected) {
+              for (const k of Object.keys(m.rejected)) {
+                if (k !== 'title-or-version' && k !== 'duration-over-5s') reasons.add(k);
+              }
+            }
+          }
+          if (reasons.size === 0) {
+            for (const m of raw.matching) {
+              if (m.rejected) Object.keys(m.rejected).forEach((k) => reasons.add(k));
+            }
+          }
+          if (reasons.size > 0) {
+            signals.push({ text: Array.from(reasons).slice(0, 2).join(', '), cls: 'b-fail' });
+          }
+        }
+        if (errors.length > 0) {
+          signals.push({ text: `${errors.length} error${errors.length === 1 ? '' : 's'}`, cls: 'b-fail' });
+        }
+        if (cacheWriteFailures.length > 0 || op === 'cache-write-fail') {
+          signals.push({ text: 'cache write fail', cls: 'b-fail' });
+        }
+        if (raw.cache?.stale) {
+          signals.push({ text: 'stale cache', cls: 'b-warn' });
+        }
+
+        // Flatten searchable text once
+        const searchText = [
+          raw.time, op, song?.Title, song?.Artist, song?.Album, song?.StableId,
+          source, statusText, mode, mr?.selectedId, mr?.reason, raw.reason, raw.bucket, raw.key,
+          raw.cachedMetadata?.song?.Title, raw.cachedMetadata?.song?.Artist,
+          ...(raw.neteaseQueries || []).map((q) => q.query),
+          ...(raw.steps || []).map((s) => typeof s.detail === 'string' ? s.detail : JSON.stringify(s.detail || '')),
+          ...(raw.matching || []).flatMap((m) => [
+            m.best?.Id,
+            m.best?.song?.Title,
+            m.best?.song?.Artist,
+            ...(m.rejected ? Object.keys(m.rejected) : []),
+            ...(m.examples || []).flatMap((ex) => [ex.reason, ex.Id, ex.song?.Title, ex.song?.Artist])
+          ])
+        ].filter(Boolean).join(' ').toLowerCase();
+
+        const lastBestGap = (() => {
+          const passes = raw.matching || [];
+          for (let i = passes.length - 1; i >= 0; i--) {
+            if (passes[i].best && passes[i].best.Id === mr?.selectedId) return passes[i].best.gap;
+          }
+          return null;
+        })();
+
+        return {
+          id: idx,
+          raw,
+          operation: op,
+          time: raw.time || '',
+          timeMs: Number.isNaN(timeMs) ? 0 : timeMs,
+          title: song?.Title || raw.key || '',
+          artist: song?.Artist || '',
+          album: song?.Album || '',
+          durationMs: song?.DurationMs ?? null,
+          source,
+          statusText,
+          mode,
+          score,
+          gap: lastBestGap,
+          cacheHit,
+          cacheLayer: raw.cache?.layer || '',
+          cacheReason: raw.cache?.reason || '',
+          requests,
+          elapsedMs,
+          isSuccess,
+          isFail,
+          isChoiceTimeout,
+          isManual,
+          hasError,
+          signals,
+          searchText
+        };
+      }
+
+      function parseJsonl(text, label) {
+        const lines = text.split(/\r?\n/);
+        const entries = [];
+        let bad = 0;
+        let idx = 0;
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed) continue;
+          try {
+            const parsed = JSON.parse(trimmed);
+            if (parsed && typeof parsed === 'object') {
+              entries.push(normalizeEntry(parsed, idx++));
+            } else {
+              bad++;
+            }
+          } catch {
+            bad++;
+          }
+        }
+        return { entries, bad, label };
+      }
+
+      function loadParsed(entries, fileNames, badLines) {
+        state.entries = entries;
+        state.fileNames = fileNames;
+        state.badLines = badLines;
+        state.expandedIds.clear();
+        state.showRawIds.clear();
+        state.quickFilter = 'all';
+        state.opFilter = '';
+        state.sourceFilter = '';
+        state.search = '';
+        searchInput.value = '';
+        populateDropdowns();
+        updateHeaderAndVisibility();
+        render();
+      }
+
+      async function loadFiles(fileList) {
+        const files = Array.from(fileList || []);
+        if (files.length === 0) return;
+        const combined = [];
+        const names = [];
+        let badTotal = 0;
+        let nextId = 0;
+        for (const file of files) {
+          const text = await file.text();
+          const res = parseJsonl(text, file.name);
+          names.push(file.name);
+          badTotal += res.bad;
+          for (const entry of res.entries) {
+            entry.id = nextId++;
+            combined.push(entry);
+          }
+        }
+        pastePanel.classList.add('hidden');
+        loadParsed(combined, names, badTotal);
+      }
+
+      function loadPasted() {
+        const text = pasteInput.value;
+        if (!text.trim()) return;
+        const res = parseJsonl(text, 'Pasted JSONL');
+        pastePanel.classList.add('hidden');
+        loadParsed(res.entries, ['Pasted JSONL'], res.bad);
+      }
+
+      function populateDropdowns() {
+        const ops = Array.from(new Set(state.entries.map((e) => e.operation))).sort();
+        opFilter.innerHTML = '<option value="">All operations</option>' +
+          ops.map((op) => `<option value="${esc(op)}">${esc(op)}</option>`).join('');
+
+        const sources = Array.from(new Set(state.entries.map((e) => e.source).filter(Boolean))).sort();
+        sourceFilter.innerHTML = '<option value="">All sources</option>' +
+          sources.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+      }
+
+      function updateHeaderAndVisibility() {
+        const hasEntries = state.entries.length > 0;
+        toolbar.classList.toggle('hidden', !hasEntries);
+        tableContainer.classList.toggle('hidden', !hasEntries);
+        emptyState.classList.toggle('hidden', hasEntries);
+        exportCsvBtn.disabled = !hasEntries;
+        clearBtn.disabled = !hasEntries && state.badLines === 0;
+
+        if (state.fileNames.length === 0) {
+          fileSummary.textContent = 'No file loaded';
+        } else {
+          const fileText = state.fileNames.length === 1
+            ? state.fileNames[0]
+            : `${state.fileNames.length} files (${state.fileNames.join(', ')})`;
+          fileSummary.textContent = `${fileText} · ${state.entries.length} entries`;
+        }
+
+        if (state.badLines > 0) {
+          parseNotice.textContent = `Skipped ${state.badLines} line${state.badLines === 1 ? '' : 's'} that could not be parsed as JSON objects.`;
+          parseNotice.classList.remove('hidden');
+        } else {
+          parseNotice.classList.add('hidden');
+        }
+      }
+
+      function matchesQuickFilter(entry, filter) {
+        switch (filter) {
+          case 'matched': return entry.isSuccess;
+          case 'failed': return entry.isFail;
+          case 'timeout': return entry.isChoiceTimeout;
+          case 'manual': return entry.isManual;
+          case 'cache': return entry.cacheHit;
+          case 'errors': return entry.hasError;
+          default: return true;
+        }
+      }
+
+      function renderQuickPills() {
+        const defs = [
+          ['all', 'All'],
+          ['matched', 'Matched'],
+          ['failed', 'Failed'],
+          ['timeout', 'Choice timeout'],
+          ['manual', 'Manual'],
+          ['cache', 'Cache hit'],
+          ['errors', 'Errors']
+        ];
+        quickPills.innerHTML = defs.map(([key, label]) => {
+          const count = state.entries.filter((e) => matchesQuickFilter(e, key)).length;
+          if (key !== 'all' && count === 0 && state.quickFilter !== key) return '';
+          const active = state.quickFilter === key ? ' active' : '';
+          return `<button type="button" class="pill${active}" data-pill="${key}">${esc(label)} <span class="count">${count}</span></button>`;
+        }).join('');
+      }
+
+      function getFilteredEntries() {
+        const q = state.search.trim().toLowerCase();
+        const filtered = state.entries.filter((e) => {
+          if (!matchesQuickFilter(e, state.quickFilter)) return false;
+          if (state.opFilter && e.operation !== state.opFilter) return false;
+          if (state.sourceFilter && e.source !== state.sourceFilter) return false;
+          if (q && !e.searchText.includes(q)) return false;
+          return true;
+        });
+
+        const dir = state.sortDir === 'asc' ? 1 : -1;
+        const key = state.sortKey;
+        filtered.sort((a, b) => {
+          let va;
+          let vb;
+          switch (key) {
+            case 'time': va = a.timeMs; vb = b.timeMs; break;
+            case 'score': va = a.score ?? -1; vb = b.score ?? -1; break;
+            case 'requests': va = a.requests ?? -1; vb = b.requests ?? -1; break;
+            case 'elapsedMs': va = a.elapsedMs ?? -1; vb = b.elapsedMs ?? -1; break;
+            case 'cache': va = a.cacheHit ? 1 : 0; vb = b.cacheHit ? 1 : 0; break;
+            case 'status': va = a.statusText; vb = b.statusText; break;
+            default: va = a[key] || ''; vb = b[key] || ''; break;
+          }
+          if (typeof va === 'number' && typeof vb === 'number') {
+            if (va !== vb) return (va - vb) * dir;
+          } else {
+            const cmp = String(va).localeCompare(String(vb), undefined, { sensitivity: 'base' });
+            if (cmp !== 0) return cmp * dir;
+          }
+          return (a.id - b.id) * dir;
+        });
+        return filtered;
+      }
+
+      function statusBadgeClass(entry) {
+        if (entry.operation === 'cache-write-fail') return 'b-fail';
+        if (entry.operation === 'manual-search') return entry.raw.outcome === 'exception' ? 'b-fail' : 'b-warn';
+        if (entry.isSuccess) return 'b-ok';
+        if (entry.isFail) return 'b-fail';
+        return 'b-neutral';
+      }
+
+      function renderSongInline(song) {
+        if (!song) return '—';
+        const parts = [song.Title, song.Artist, song.Album].filter(Boolean).map(esc);
+        const dur = formatDuration(song.DurationMs);
+        return parts.join(' — ') + (dur ? ` <span class="muted">(${dur})</span>` : '');
+      }
+
+      function renderDetail(entry) {
+        const r = entry.raw;
+        const parts = [];
+
+        // Summary / metadata comparison
+        const sonos = r.sonosMetadata || r.track;
+        const metaRows = [];
+        if (sonos) {
+          metaRows.push(`<dt>Title</dt><dd>${esc(sonos.Title || '—')}</dd>`);
+          metaRows.push(`<dt>Artist</dt><dd>${esc(sonos.Artist || '—')}</dd>`);
+          metaRows.push(`<dt>Album</dt><dd>${esc(sonos.Album || '—')}</dd>`);
+          metaRows.push(`<dt>Duration</dt><dd class="mono">${sonos.DurationMs != null ? `${sonos.DurationMs} ms (${formatDuration(sonos.DurationMs)})` : '—'}</dd>`);
+          if (sonos.StableId) metaRows.push(`<dt>Stable ID</dt><dd class="mono">${esc(sonos.StableId)}</dd>`);
+          if (sonos.identityKey) metaRows.push(`<dt>Identity key</dt><dd class="mono">${esc(sonos.identityKey)}</dd>`);
+        }
+        if (r.matchResult) {
+          const mr = r.matchResult;
+          metaRows.push(`<dt>Match</dt><dd>${esc(mr.match || mr.selectedId || '—')}${mr.reason ? ` <span class="badge b-fail">${esc(mr.reason)}</span>` : ''}</dd>`);
+        }
+        if (entry.operation === 'cache-write-fail') {
+          metaRows.push(`<dt>Bucket</dt><dd class="mono">${esc(r.bucket || '')}</dd>`);
+          metaRows.push(`<dt>Key</dt><dd class="mono">${esc(r.key || '')}</dd>`);
+          metaRows.push(`<dt>Reason</dt><dd>${esc(r.reason || '')}</dd>`);
+        }
+
+        const cachedMetaHtml = r.cachedMetadata
+          ? `<div class="section">
+              <h3>Cached localized metadata (${esc(r.cachedMetadata.region || '?')})</h3>
+              <dl class="kv">
+                <dt>Title</dt><dd>${esc(r.cachedMetadata.song?.Title || '—')}</dd>
+                <dt>Artist</dt><dd>${esc(r.cachedMetadata.song?.Artist || '—')}</dd>
+                <dt>Album</dt><dd>${esc(r.cachedMetadata.song?.Album || '—')}</dd>
+                <dt>Duration</dt><dd class="mono">${r.cachedMetadata.song?.DurationMs != null ? `${r.cachedMetadata.song.DurationMs} ms` : '—'}</dd>
+                ${r.cachedMetadata.song?.StableId ? `<dt>Stable ID</dt><dd class="mono">${esc(r.cachedMetadata.song.StableId)}</dd>` : ''}
+              </dl>
+            </div>`
+          : '';
+
+        parts.push(`<div class="detail-grid">
+          <div class="section">
+            <h3>${entry.operation === 'playback' || entry.operation === 'manual-apply' ? 'Sonos metadata & result' : 'Entry details'}</h3>
+            <dl class="kv">${metaRows.join('') || '<dt>Time</dt><dd>' + esc(r.time) + '</dd>'}</dl>
+          </div>
+          ${cachedMetaHtml}
+        </div>`);
+
+        // Cache + Network requests
+        const hasCache = r.cache && (r.cache.hit || (r.cache.attempts && r.cache.attempts.length > 0));
+        const reqOps = r.networkRequests?.byOperation ? Object.entries(r.networkRequests.byOperation) : [];
+        if (hasCache || reqOps.length > 0 || r.itunesRegionQuery) {
+          const cacheAttemptsHtml = hasCache
+            ? `<div class="section">
+                <h3>Cache (${r.cache.hit ? `hit · ${esc(r.cache.layer || 'unknown')}` : `miss · ${esc(r.cache.reason || 'none')}`}${r.cache.stale ? ' · stale' : ''})</h3>
+                ${(r.cache.attempts || []).length > 0
+                  ? `<div class="subtable-wrap"><table class="subtable">
+                      <thead><tr><th>Source</th><th>Result</th><th>ID / Layer</th><th>Reason</th></tr></thead>
+                      <tbody>${r.cache.attempts.map((a) => `<tr>
+                        <td>${esc(a.source || '—')}</td>
+                        <td><span class="badge ${a.hit ? 'b-ok' : 'b-neutral'}">${a.hit ? 'hit' : 'miss'}</span></td>
+                        <td class="mono">${esc([a.id, a.layer].filter(Boolean).join(' · ') || '—')}</td>
+                        <td>${esc(a.reason || '—')}</td>
+                      </tr>`).join('')}</tbody>
+                    </table></div>`
+                  : ''}
+              </div>`
+            : '';
+
+          const netHtml = (reqOps.length > 0 || r.itunesRegionQuery)
+            ? `<div class="section">
+                <h3>Network requests (${r.networkRequests?.total ?? 0})</h3>
+                ${reqOps.length > 0
+                  ? `<dl class="kv">${reqOps.sort((a, b) => b[1] - a[1]).map(([k, v]) => `<dt class="mono">${esc(k)}</dt><dd class="mono">${esc(v)}</dd>`).join('')}</dl>`
+                  : ''}
+                ${r.itunesRegionQuery && safeUrl(r.itunesRegionQuery)
+                  ? `<div style="margin-top:8px;font-size:12px;word-break:break-all;"><span class="muted">Region query:</span> <a href="${esc(safeUrl(r.itunesRegionQuery))}" target="_blank" rel="noopener noreferrer">${esc(r.itunesRegionQuery)}</a></div>`
+                  : ''}
+              </div>`
+            : '';
+
+          parts.push(`<div class="detail-grid">${cacheAttemptsHtml}${netHtml}</div>`);
+        }
+
+        // iTunes returns
+        if (Array.isArray(r.itunesReturns) && r.itunesReturns.length > 0) {
+          parts.push(`<div class="section">
+            <h3>iTunes returns (${r.itunesReturns.length})</h3>
+            <div class="subtable-wrap"><table class="subtable">
+              <thead><tr><th>Country</th><th>Method</th><th>Outcome</th><th class="num">Count</th><th>Track</th><th>Query / Detail</th></tr></thead>
+              <tbody>${r.itunesReturns.map((it) => {
+                const badgeCls = it.outcome === 'hit' ? 'b-ok' : (it.outcome === 'error' ? 'b-fail' : 'b-neutral');
+                const href = safeUrl(it.query);
+                const errText = it.error ? `${it.error.type}${it.error.http ? ` HTTP ${it.error.http}` : ''}` : '';
+                const detailText = it.detail ? JSON.stringify(it.detail) : '';
+                return `<tr>
+                  <td class="mono">${esc(it.country)}</td>
+                  <td class="mono">${esc(it.method)}</td>
+                  <td><span class="badge ${badgeCls}">${esc(it.outcome)}</span></td>
+                  <td class="num">${it.count ?? '—'}</td>
+                  <td>${renderSongInline(it.track)}</td>
+                  <td style="max-width:340px;word-break:break-all;">
+                    ${href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(it.query)}</a>` : (it.query ? esc(it.query) : '—')}
+                    ${errText ? `<div class="badge b-fail" style="margin-top:3px;">${esc(errText)}</div>` : ''}
+                    ${detailText ? `<div class="mono muted" style="margin-top:3px;">${esc(detailText)}</div>` : ''}
+                  </td>
+                </tr>`;
+              }).join('')}</tbody>
+            </table></div>
+          </div>`);
+        }
+
+        // NetEase queries
+        if (Array.isArray(r.neteaseQueries) && r.neteaseQueries.length > 0) {
+          parts.push(`<div class="section">
+            <h3>NetEase queries (${r.neteaseQueries.length})</h3>
+            <ol class="query-list">${r.neteaseQueries.map((q) => {
+              const href = safeUrl(q.url);
+              return `<li><strong>${esc(q.query)}</strong>${href ? ` — <a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(q.url)}</a>` : (q.url ? ` — <span class="mono muted">${esc(q.url)}</span>` : '')}</li>`;
+            }).join('')}</ol>
+          </div>`);
+        }
+
+        // Matching passes
+        if (Array.isArray(r.matching) && r.matching.length > 0) {
+          const passesHtml = r.matching.map((m, i) => {
+            const targetDur = m.durationMs ?? m.target?.DurationMs ?? null;
+            const rejectedEntries = m.rejected ? Object.entries(m.rejected) : [];
+            const rejectedSummary = rejectedEntries.length
+              ? rejectedEntries.map(([k, v]) => `${esc(k)}: ${v}`).join(', ')
+              : 'none';
+            const bestHtml = m.best
+              ? `<div><strong>Best:</strong> <span class="badge b-ok">${esc(m.best.Source)} · ${esc(m.best.Id)} · ${m.best.Score}/100${m.best.gap != null ? ` (gap ${m.best.gap})` : ''}${m.best.Timed ? ' · timed' : ''}</span> — ${renderSongInline(m.best.song)} <span class="mono muted">[Δ ${formatDelta(targetDur, m.best.song?.DurationMs)}]</span></div>`
+              : `<div><strong>Best:</strong> <span class="muted">none accepted</span></div>`;
+
+            const examplesHtml = Array.isArray(m.examples) && m.examples.length > 0
+              ? `<div class="subtable-wrap" style="margin-top:6px;"><table class="subtable">
+                  <thead><tr><th>Rejected reason</th><th>ID</th><th>Candidate</th><th class="num">Duration Δ</th></tr></thead>
+                  <tbody>${m.examples.map((ex) => `<tr>
+                    <td><span class="badge b-fail">${esc(ex.reason)}</span></td>
+                    <td class="mono">${esc(ex.Id || '—')}</td>
+                    <td>${renderSongInline(ex.song)}</td>
+                    <td class="num mono">${formatDelta(targetDur, ex.song?.DurationMs)}</td>
+                  </tr>`).join('')}</tbody>
+                </table></div>`
+              : '';
+
+            return `<div class="pass-card">
+              <div class="pass-meta">
+                <span><strong>Pass ${i + 1}:</strong> ${renderSongInline(m.target)}</span>
+                <span>Total: <strong>${m.total}</strong></span>
+                <span>Accepted: <strong>${m.accepted}</strong></span>
+                <span>Rejected: ${rejectedSummary}</span>
+              </div>
+              <div class="key-list">titleKeys=[${(m.titleKeys || []).map(esc).join(', ')}] · artistKeys=[${(m.artistKeys || []).map(esc).join(', ')}] · albumKey="${esc(m.albumKey || '')}"${m.version ? ` · version="${esc(m.version)}"` : ''}</div>
+              ${bestHtml}
+              ${examplesHtml}
+            </div>`;
+          }).join('');
+
+          parts.push(`<div class="section">
+            <h3>Matching passes (${r.matching.length})</h3>
+            ${passesHtml}
+          </div>`);
+        }
+
+        // Steps
+        if (Array.isArray(r.steps) && r.steps.length > 0) {
+          parts.push(`<div class="section">
+            <h3>Steps (${r.steps.length})</h3>
+            <div class="subtable-wrap"><table class="subtable">
+              <thead><tr><th>#</th><th>Stage</th><th>Detail</th></tr></thead>
+              <tbody>${r.steps.map((s, i) => {
+                const detail = s.detail === null || s.detail === undefined
+                  ? '—'
+                  : (typeof s.detail === 'string' ? esc(s.detail) : `<span class="mono">${esc(JSON.stringify(s.detail))}</span>`);
+                return `<tr><td class="muted num">${i + 1}</td><td class="mono">${esc(s.stage)}</td><td style="word-break:break-word;">${detail}</td></tr>`;
+              }).join('')}</tbody>
+            </table></div>
+          </div>`);
+        }
+
+        // Errors & cache write failures
+        const errs = Array.isArray(r.errors) ? r.errors : (r.error ? [{ source: r.source || '', error: r.error }] : []);
+        const cwfs = Array.isArray(r.cacheWriteFailures) ? r.cacheWriteFailures : [];
+        if (errs.length > 0 || cwfs.length > 0) {
+          parts.push(`<div class="section">
+            <h3>Errors &amp; write failures</h3>
+            ${errs.length > 0
+              ? `<div class="subtable-wrap"><table class="subtable">
+                  <thead><tr><th>Source</th><th>Type</th><th>HTTP</th></tr></thead>
+                  <tbody>${errs.map((er) => `<tr>
+                    <td>${esc(er.source || '—')}</td>
+                    <td class="mono">${esc(er.error?.type || 'error')}</td>
+                    <td class="mono">${er.error?.http ?? '—'}</td>
+                  </tr>`).join('')}</tbody>
+                </table></div>`
+              : ''}
+            ${cwfs.length > 0
+              ? `<div class="subtable-wrap" style="margin-top:8px;"><table class="subtable">
+                  <thead><tr><th>Bucket</th><th>Key</th><th>Reason</th></tr></thead>
+                  <tbody>${cwfs.map((f) => `<tr>
+                    <td class="mono">${esc(f.bucket)}</td>
+                    <td class="mono">${esc(f.key)}</td>
+                    <td>${esc(f.reason)}</td>
+                  </tr>`).join('')}</tbody>
+                </table></div>`
+              : ''}
+          </div>`);
+        }
+
+        // Raw JSON toggle
+        const showRaw = state.showRawIds.has(entry.id);
+        parts.push(`<div class="section">
+          <div class="section-head">
+            <h3>Raw JSON</h3>
+            <div class="actions">
+              <button class="btn btn-sm" type="button" data-copy-raw="${entry.id}">Copy JSON</button>
+              <button class="btn btn-sm" type="button" data-toggle-raw="${entry.id}">${showRaw ? 'Hide' : 'Show'}</button>
+            </div>
+          </div>
+          ${showRaw ? `<pre class="raw">${esc(JSON.stringify(r, null, 2))}</pre>` : ''}
+        </div>`);
+
+        return `<div class="detail">${parts.join('')}</div>`;
+      }
+
+      function render() {
+        renderQuickPills();
+
+        document.querySelectorAll('thead th.sortable').forEach((th) => {
+          const ind = th.querySelector('.sort-ind');
+          if (th.dataset.sort === state.sortKey) {
+            ind.textContent = state.sortDir === 'asc' ? '▲' : '▼';
+          } else {
+            ind.textContent = '';
+          }
+        });
+
+        const rows = getFilteredEntries();
+        if (rows.length === 0) {
+          tableBody.innerHTML = '<tr><td colspan="11" class="no-matches">No entries match the current filters.</td></tr>';
+        } else {
+          const html = [];
+          for (const e of rows) {
+            const expanded = state.expandedIds.has(e.id);
+            const t = formatTimeParts(e.time);
+            const subParts = [e.artist, e.album].filter(Boolean);
+            if (e.durationMs != null) subParts.push(formatDuration(e.durationMs));
+            const trackSub = subParts.join(' — ');
+            const scoreCell = e.score != null
+              ? `${e.score}${e.gap != null ? ` <span class="muted">Δ${e.gap}</span>` : ''}`
+              : '—';
+            const cacheCell = e.cacheHit
+              ? `<span class="badge b-ok">hit</span>`
+              : (e.operation === 'playback' ? '<span class="muted">miss</span>' : '—');
+            const elapsedClass = e.elapsedMs != null && e.elapsedMs >= 5000 ? ' slow' : '';
+            const signalHtml = e.signals.length > 0
+              ? `<div class="note-tags">${e.signals.map((s) => `<span class="badge ${s.cls}">${esc(s.text)}</span>`).join('')}</div>`
+              : '';
+
+            html.push(`<tr class="data-row${expanded ? ' expanded' : ''}" data-id="${e.id}" tabindex="0" aria-expanded="${expanded}">
+              <td class="col-time">${esc(t.time)}${t.date ? `<span class="date-sub">${esc(t.date)}</span>` : ''}</td>
+              <td><span class="badge b-neutral">${esc(e.operation)}</span></td>
+              <td>
+                <div class="track-title" title="${esc(e.title)}">${esc(e.title || '—')}</div>
+                ${trackSub ? `<div class="track-sub" title="${esc(trackSub)}">${esc(trackSub)}</div>` : ''}
+              </td>
+              <td><span class="badge ${statusBadgeClass(e)}">${esc(e.statusText || '—')}</span></td>
+              <td>${esc(e.mode || '—')}</td>
+              <td>${esc(e.source || '—')}</td>
+              <td class="num">${scoreCell}</td>
+              <td>${cacheCell}</td>
+              <td class="num">${e.requests != null ? e.requests : '—'}</td>
+              <td class="num${elapsedClass}">${formatElapsed(e.elapsedMs)}</td>
+              <td class="note-cell">${signalHtml}</td>
+            </tr>`);
+
+            if (expanded) {
+              html.push(`<tr class="detail-row"><td colspan="11">${renderDetail(e)}</td></tr>`);
+            }
+          }
+          tableBody.innerHTML = html.join('');
+        }
+
+        rowCountMeta.textContent = `Showing ${rows.length} of ${state.entries.length} entries`;
+        const playback = rows.filter((e) => e.operation === 'playback');
+        if (playback.length > 0) {
+          const ok = playback.filter((e) => e.isSuccess).length;
+          const fail = playback.filter((e) => e.isFail).length;
+          const totalReqs = playback.reduce((sum, e) => sum + (e.requests || 0), 0);
+          const avgMs = playback.reduce((sum, e) => sum + (e.elapsedMs || 0), 0) / playback.length;
+          statsMeta.textContent = `Playback: ${ok} matched, ${fail} failed · Avg elapsed ${formatElapsed(avgMs)} · ${totalReqs} requests`;
+        } else {
+          statsMeta.textContent = '';
+        }
+      }
+
+      function toggleExpand(id) {
+        if (state.expandedIds.has(id)) state.expandedIds.delete(id);
+        else state.expandedIds.add(id);
+        render();
+      }
+
+      function exportCsv() {
+        const rows = getFilteredEntries();
+        if (rows.length === 0) return;
+        const headers = ['time', 'operation', 'title', 'artist', 'album', 'durationMs', 'status', 'mode', 'source', 'selectedId', 'score', 'gap', 'cacheHit', 'cacheReason', 'requests', 'elapsedMs', 'errors'];
+        const csvEsc = (v) => {
+          const s = v === null || v === undefined ? '' : String(v);
+          return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+        };
+        const lines = [headers.join(',')];
+        for (const e of rows) {
+          const r = e.raw;
+          lines.push([
+            e.time, e.operation, e.title, e.artist, e.album, e.durationMs,
+            e.statusText, e.mode, e.source, r.matchResult?.selectedId || '',
+            e.score, e.gap, e.cacheHit, e.cacheReason, e.requests, e.elapsedMs,
+            (r.errors || []).length
+          ].map(csvEsc).join(','));
+        }
+        const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'sonolyrics-lookup-log.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+
+      // Wire events
+      const triggerOpen = () => {
+        fileInput.value = '';
+        fileInput.click();
+      };
+      el('openBtn').addEventListener('click', triggerOpen);
+      el('emptyOpenBtn').addEventListener('click', triggerOpen);
+      fileInput.addEventListener('change', (ev) => loadFiles(ev.target.files));
+
+      const togglePaste = () => {
+        pastePanel.classList.toggle('hidden');
+        if (!pastePanel.classList.contains('hidden')) pasteInput.focus();
+      };
+      el('pasteToggleBtn').addEventListener('click', togglePaste);
+      el('emptyPasteBtn').addEventListener('click', togglePaste);
+      el('pasteCloseBtn').addEventListener('click', () => pastePanel.classList.add('hidden'));
+      el('pasteLoadBtn').addEventListener('click', loadPasted);
+
+      el('exportCsvBtn').addEventListener('click', exportCsv);
+      el('clearBtn').addEventListener('click', () => {
+        state.entries = [];
+        state.fileNames = [];
+        state.badLines = 0;
+        state.expandedIds.clear();
+        state.showRawIds.clear();
+        pasteInput.value = '';
+        updateHeaderAndVisibility();
+      });
+
+      quickPills.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('button[data-pill]');
+        if (!btn) return;
+        state.quickFilter = btn.dataset.pill;
+        render();
+      });
+
+      opFilter.addEventListener('change', () => {
+        state.opFilter = opFilter.value;
+        render();
+      });
+      sourceFilter.addEventListener('change', () => {
+        state.sourceFilter = sourceFilter.value;
+        render();
+      });
+      searchInput.addEventListener('input', () => {
+        state.search = searchInput.value;
+        render();
+      });
+
+      document.querySelectorAll('thead th.sortable').forEach((th) => {
+        th.addEventListener('click', () => {
+          const key = th.dataset.sort;
+          if (state.sortKey === key) {
+            state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+          } else {
+            state.sortKey = key;
+            state.sortDir = (key === 'time' || key === 'score' || key === 'requests' || key === 'elapsedMs') ? 'desc' : 'asc';
+          }
+          render();
+        });
+      });
+
+      tableBody.addEventListener('click', (ev) => {
+        const toggleRawBtn = ev.target.closest('button[data-toggle-raw]');
+        if (toggleRawBtn) {
+          const id = Number(toggleRawBtn.dataset.toggleRaw);
+          if (state.showRawIds.has(id)) state.showRawIds.delete(id);
+          else state.showRawIds.add(id);
+          render();
+          return;
+        }
+        const copyRawBtn = ev.target.closest('button[data-copy-raw]');
+        if (copyRawBtn) {
+          const id = Number(copyRawBtn.dataset.copyRaw);
+          const entry = state.entries.find((e) => e.id === id);
+          if (entry && navigator.clipboard) {
+            navigator.clipboard.writeText(JSON.stringify(entry.raw, null, 2)).then(() => {
+              const orig = copyRawBtn.textContent;
+              copyRawBtn.textContent = 'Copied';
+              setTimeout(() => { copyRawBtn.textContent = orig; }, 1200);
+            }).catch(() => {});
+          }
+          return;
+        }
+        const row = ev.target.closest('tr.data-row');
+        if (row) toggleExpand(Number(row.dataset.id));
+      });
+
+      tableBody.addEventListener('keydown', (ev) => {
+        const row = ev.target.closest('tr.data-row');
+        if (!row) return;
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          toggleExpand(Number(row.dataset.id));
+        }
+      });
+
+      document.addEventListener('keydown', (ev) => {
+        const tag = document.activeElement?.tagName;
+        if (ev.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT' && state.entries.length > 0) {
+          ev.preventDefault();
+          searchInput.focus();
+          searchInput.select();
+        } else if (ev.key === 'Escape') {
+          if (document.activeElement === searchInput && searchInput.value) {
+            searchInput.value = '';
+            state.search = '';
+            render();
+          } else if (state.expandedIds.size > 0) {
+            state.expandedIds.clear();
+            render();
+          }
+        }
+      });
+
+      // Drag and drop anywhere on page
+      let dragDepth = 0;
+      window.addEventListener('dragenter', (ev) => {
+        if (!ev.dataTransfer?.types?.includes('Files')) return;
+        ev.preventDefault();
+        dragDepth++;
+        dropOverlay.classList.add('show');
+      });
+      window.addEventListener('dragover', (ev) => {
+        if (!ev.dataTransfer?.types?.includes('Files')) return;
+        ev.preventDefault();
+      });
+      window.addEventListener('dragleave', () => {
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) dropOverlay.classList.remove('show');
+      });
+      window.addEventListener('drop', (ev) => {
+        ev.preventDefault();
+        dragDepth = 0;
+        dropOverlay.classList.remove('show');
+        if (ev.dataTransfer?.files?.length) loadFiles(ev.dataTransfer.files);
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -461,4 +461,10 @@
   <data name="SongSearchFailed" xml:space="preserve">
     <value>Could not search iTunes. Try again later.</value>
   </data>
+  <data name="LyricTiming" xml:space="preserve"><value>Lyrics timing</value></data>
+  <data name="EarlierSecond" xml:space="preserve"><value>1s earlier</value></data>
+  <data name="EarlierStep" xml:space="preserve"><value>0.1s earlier</value></data>
+  <data name="LaterStep" xml:space="preserve"><value>0.1s later</value></data>
+  <data name="LaterSecond" xml:space="preserve"><value>1s later</value></data>
+  <data name="TimingSeconds" xml:space="preserve"><value>Lyrics {0:+0.0;-0.0;0.0} s</value></data>
 </root>

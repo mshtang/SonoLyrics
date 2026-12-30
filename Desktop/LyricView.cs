@@ -231,6 +231,7 @@ public sealed partial class MainWindow
         UpdateInterlude(null);
         stripLayout = null;
         displayed = value;
+        LoadTiming(value);
         var oldRows = rows.ToArray();
         rows.Clear();
         if (Lines.Children.Count != 0)
@@ -269,11 +270,14 @@ public sealed partial class MainWindow
                 group.SizeChanged += static (sender, e) =>
                     ((Grid)sender).CenterPoint = new(0, (float)e.NewSize.Height / 2, 0);
                 var row = new Row(group, content, original, translation, softHost);
+                int lineIndex = rows.Count;
                 group.DoubleTapped += (_, e) =>
                 {
                     if (minimal || displayed != value || value.Status != Status.Synced ||
                         controlState?.Can(ControlAction.Seek) != true) return;
-                    Send(ControlAction.Seek, line.StartMs / 1000);
+                    int seconds = Math.Max(0, timedLines![lineIndex].StartMs / 1000);
+                    if (controlState.DurationMs is int duration) seconds = Math.Min(seconds, (duration - 1) / 1000);
+                    Send(ControlAction.Seek, seconds);
                     e.Handled = true;
                 };
                 content.SizeChanged += (_, _) => SyncRowBlurSize(row);
@@ -395,7 +399,7 @@ public sealed partial class MainWindow
         double centerY = block.TransformToVisual(Lines).TransformPoint(new(0, block.ActualHeight / 2)).Y;
         double y = centerY - block.ActualHeight / 2;
         targetOffset = Math.Clamp(y - Math.Max(0, anchor - block.ActualHeight / 2), 0, Scroll.ScrollableHeight);
-        if (animate && highlighted >= 0 && displayed?.Lines is { } lines)
+        if (animate && highlighted >= 0 && timedLines is { } lines)
         {
             scrollMs = highlighted + 1 < lines.Length ?
                 Math.Clamp((lines[highlighted + 1].StartMs - lines[highlighted].StartMs) * .5, 80, 420) : 420;
@@ -413,6 +417,8 @@ public sealed partial class MainWindow
         if (height <= 0 || rows.Count == 0) return;
         double fade = fullscreen ? height * .15 : Math.Min(44, height * .16);
         float ratio = (float)Math.Clamp(fade / height, 0, .5);
+        float covered = TimingPanel.IsHitTestVisible
+            ? (float)Math.Min(.5, (TimingPanel.Margin.Top + TimingPanel.ActualHeight + 4) / height) : 0;
         double offset = Scroll.VerticalOffset;
         var clear = Windows.UI.Color.FromArgb(0, 255, 255, 255);
         int low = 0, high = rows.Count;
@@ -427,7 +433,9 @@ public sealed partial class MainWindow
             var row = rows[i];
             double y = row.Group.ActualOffset.Y - offset;
             if (y > height) break;
-            bool top = y < fade && offset > 1;
+            float edge = i == highlighted ? 0 : covered;
+            float inner = Math.Min(1 - ratio, edge + ratio);
+            bool top = y < inner * height && (offset > 1 || edge > 0);
             bool bottom = y + row.Group.ActualHeight > height - fade && offset < Scroll.ScrollableHeight - 1;
             if (row.Blurred && row.SoftVisual != null && row.BlurBrush != null)
             {
@@ -444,7 +452,8 @@ public sealed partial class MainWindow
                     row.FadeMask!.StartPoint = new(0, (float)((0 - rowTop) / scale + BlurPad));
                     row.FadeMask.EndPoint = new(0, (float)((height - rowTop) / scale + BlurPad));
                     row.TopEdge!.Color = top ? clear : Microsoft.UI.Colors.White;
-                    row.TopInner!.Offset = ratio;
+                    row.TopEdge.Offset = edge;
+                    row.TopInner!.Offset = inner;
                     row.BottomInner!.Offset = 1 - ratio;
                     row.BottomEdge!.Color = bottom ? clear : Microsoft.UI.Colors.White;
                     row.SoftVisual.Brush = row.MaskBrush;
@@ -458,8 +467,8 @@ public sealed partial class MainWindow
                 double start = -y - text.ActualOffset.Y;
                 var brush = new LinearGradientBrush { MappingMode = BrushMappingMode.Absolute,
                     StartPoint = new(0, start), EndPoint = new(0, start + height) };
-                brush.GradientStops.Add(new() { Offset = 0, Color = top ? clear : Microsoft.UI.Colors.White });
-                brush.GradientStops.Add(new() { Offset = fade / height, Color = Microsoft.UI.Colors.White });
+                brush.GradientStops.Add(new() { Offset = edge, Color = top ? clear : Microsoft.UI.Colors.White });
+                brush.GradientStops.Add(new() { Offset = inner, Color = Microsoft.UI.Colors.White });
                 brush.GradientStops.Add(new() { Offset = 1 - fade / height, Color = Microsoft.UI.Colors.White });
                 brush.GradientStops.Add(new() { Offset = 1, Color = bottom ? clear : Microsoft.UI.Colors.White });
                 text.Foreground = brush;
@@ -510,7 +519,7 @@ public sealed partial class MainWindow
     private void UpdateTiming(long? position)
     {
         RenderStrip(position);
-        if (position == null || displayed?.Lines is not { Length: > 0 } lines || browsing)
+        if (position == null || timedLines is not { Length: > 0 } lines || browsing)
         {
             UpdateInterlude(null);
             return;

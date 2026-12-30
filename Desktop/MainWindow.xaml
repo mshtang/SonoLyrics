@@ -229,6 +229,60 @@
      </StackPanel>
     </Button>
    </StackPanel>
+   <StackPanel x:Name="TimingPanel" VerticalAlignment="Top" MaxWidth="480" Opacity="0" IsHitTestVisible="False" Spacing="4">
+    <StackPanel.OpacityTransition><ScalarTransition Duration="0:0:0.14"/></StackPanel.OpacityTransition>
+    <Grid x:Name="TimingBar" ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="6" Padding="6,2" CornerRadius="8">
+     <Grid.Resources>
+      <Style x:Key="TimingButton" TargetType="Button" BasedOn="{StaticResource Tool}">
+       <Setter Property="Width" Value="36"/>
+       <Setter Property="Padding" Value="0"/>
+       <Setter Property="IsTabStop" Value="False"/>
+      </Style>
+      <SolidColorBrush x:Key="SliderTrackValueFill" Color="#90F9D8"/>
+      <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#A1F2DA"/>
+      <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#90F9D8"/>
+      <SolidColorBrush x:Key="SliderThumbBackground" Color="#90F9D8"/>
+      <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#A1F2DA"/>
+      <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#90F9D8"/>
+     </Grid.Resources>
+     <Button x:Name="EarlierSecondButton" Grid.Column="0" Style="{StaticResource TimingButton}" Tag="-10" Click="NudgeTiming"
+             ToolTipService.ToolTip="{x:Bind Ui.EarlierSecond}" AutomationProperties.Name="{x:Bind Ui.EarlierSecond}">
+      <Canvas Width="18" Height="18">
+       <Path Stroke="{Binding Foreground, ElementName=EarlierSecondButton}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+             Data="M1,9 H7 M11,9 H17"/>
+      </Canvas>
+     </Button>
+     <Button x:Name="EarlierStepButton" Grid.Column="1" Style="{StaticResource TimingButton}" Tag="-1" Click="NudgeTiming"
+             ToolTipService.ToolTip="{x:Bind Ui.EarlierStep}" AutomationProperties.Name="{x:Bind Ui.EarlierStep}">
+      <Canvas Width="18" Height="18">
+       <Path Stroke="{Binding Foreground, ElementName=EarlierStepButton}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+             Data="M1,9 H17"/>
+      </Canvas>
+     </Button>
+     <Grid x:Name="TimingTrack" Grid.Column="2" Margin="8,0">
+      <Slider x:Name="TimingSlider" Minimum="-100" Maximum="100" StepFrequency="1" Value="0"
+              IsThumbToolTipEnabled="False" VerticalAlignment="Center" IsTabStop="False"
+              AutomationProperties.Name="{x:Bind Ui.LyricTiming}" ValueChanged="TimingChanged"/>
+      <Rectangle Width="2" Height="6" VerticalAlignment="Bottom" Margin="0,0,0,4" Fill="#90F9D8" IsHitTestVisible="False"/>
+     </Grid>
+     <Button x:Name="LaterStepButton" Grid.Column="3" Style="{StaticResource TimingButton}" Tag="1" Click="NudgeTiming"
+             ToolTipService.ToolTip="{x:Bind Ui.LaterStep}" AutomationProperties.Name="{x:Bind Ui.LaterStep}">
+      <Canvas Width="18" Height="18">
+       <Path Stroke="{Binding Foreground, ElementName=LaterStepButton}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+             Data="M1,9 H17 M9,1 V17"/>
+      </Canvas>
+     </Button>
+     <Button x:Name="LaterSecondButton" Grid.Column="4" Style="{StaticResource TimingButton}" Tag="10" Click="NudgeTiming"
+             ToolTipService.ToolTip="{x:Bind Ui.LaterSecond}" AutomationProperties.Name="{x:Bind Ui.LaterSecond}">
+      <Canvas Width="18" Height="18">
+       <Path Stroke="{Binding Foreground, ElementName=LaterSecondButton}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+             Data="M1,9 H7 M11,9 H17 M4,6 V12 M14,6 V12"/>
+      </Canvas>
+     </Button>
+    </Grid>
+    <TextBlock x:Name="TimingNotice" HorizontalAlignment="Center" FontSize="13" FontWeight="SemiBold"
+               Foreground="#90F9D8" AutomationProperties.LiveSetting="Polite"/>
+   </StackPanel>
    <StackPanel x:Name="Interlude" Orientation="Horizontal" Spacing="8" Padding="0,6,0,0"
                HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,16"
                IsHitTestVisible="False" Visibility="Collapsed">
@@ -394,6 +448,9 @@
   </Button>
   <Border x:Name="SeekBubble" Grid.RowSpan="5" VerticalAlignment="Top" Background="{StaticResource ToolbarMenuBackground}" Padding="8,4" CornerRadius="6" HorizontalAlignment="Left" Visibility="Collapsed" IsHitTestVisible="False">
    <TextBlock x:Name="SeekTime" FontSize="12"/>
+  </Border>
+  <Border x:Name="TimingBubble" Grid.RowSpan="5" VerticalAlignment="Top" Background="{StaticResource ToolbarMenuBackground}" Padding="8,4" CornerRadius="6" HorizontalAlignment="Left" Visibility="Collapsed" IsHitTestVisible="False">
+   <TextBlock x:Name="TimingPreview" FontSize="12"/>
   </Border>
   <Grid x:Name="Strip" Grid.Row="3" Visibility="Collapsed" Background="Transparent">
    <Grid.Resources>

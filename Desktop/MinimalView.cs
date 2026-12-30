@@ -439,7 +439,7 @@ public sealed partial class MainWindow
     private void RenderStrip(long? position)
     {
         if (!minimal || Root.ActualWidth <= 36 || Root.ActualHeight <= 0) return;
-        var lines = displayed?.Lines;
+        var lines = timedLines;
         int index = lines != null && position.HasValue ? highlighted : -1;
         string text = lines == null || position == null
             ? snapshot?.Track == null ? Message.Text : Song.Text + (Artist.Text.Length == 0 ? "" : " · " + Artist.Text)

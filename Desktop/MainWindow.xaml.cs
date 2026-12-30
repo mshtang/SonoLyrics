@@ -134,6 +134,7 @@ public sealed partial class MainWindow : Window
     {
         if (lifetime.IsCancellationRequested) return;
         lifetime.Cancel();
+        SaveTiming();
         timer.Stop();
         cueTimer.Stop();
         motion.Stop();
@@ -165,6 +166,7 @@ public sealed partial class MainWindow : Window
         if (preference == Ui.Preference) return;
         Ui = new(preference);
         Bindings.Update();
+        TimingNotice.Text = Ui.TimingSeconds(offsetMs / 1000d);
         UpdateRoomLabel();
         RefreshPickerLanguage();
         UpdateChrome();
@@ -404,7 +406,7 @@ public sealed partial class MainWindow : Window
     private void ScheduleCue()
     {
         cueTimer.Stop();
-        if (lifetime.IsCancellationRequested || displayed?.Lines is not { Length: > 0 } lines) return;
+        if (lifetime.IsCancellationRequested || timedLines is not { Length: > 0 } lines) return;
         long now = Environment.TickCount64;
         if (cursor.Advance(clock, lines, now, out int index, out bool smooth)) SetCurrent(index, smooth);
         var position = clock.Position(now);
