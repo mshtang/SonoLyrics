@@ -38,9 +38,11 @@ public sealed class LrcLib : SearchProvider
         if (long.TryParse(id, out var numeric) && numeric > 0)
         {
             Requests.Count("lrclib.get");
+            var url = $"https://lrclib.net/api/get/{numeric}";
             using var request = new HttpRequestMessage(HttpMethod.Get, $"get/{numeric}");
             request.Headers.UserAgent.ParseAdd($"SonoLyrics/{AppVersion.Current} (Windows desktop)");
             using var response = await Client.SendAsync(request, token);
+            LookupLog.Step("lrclib-get", new { id = numeric, url, status = (int)response.StatusCode });
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return new(Status.Missing, Name);
             response.EnsureSuccessStatusCode();
             var item = await response.Content.ReadFromJsonAsync<SearchResultItem>(token);
@@ -57,7 +59,7 @@ public sealed class LrcLib : SearchProvider
         if (primary.Length > 0 || localized == null || string.IsNullOrWhiteSpace(localized.Title)) return primary;
         if (Matcher.TitleKey(localized.Title) == Matcher.TitleKey(track.Title) &&
             Matcher.Key(localized.Artist) == Matcher.Key(track.Artist)) return primary;
-        MatchLog.Step("lrclib-localized-fallback", MatchLog.Song(localized));
+        LookupLog.Step("lrclib-localized-fallback", LookupLog.Song(localized));
         return await RankedAsync(localized with { DurationMs = track.DurationMs ?? localized.DurationMs }, token);
     }
 
@@ -76,13 +78,13 @@ public sealed class LrcLib : SearchProvider
     private async Task<Candidate[]> Request(string query, Track? track, CancellationToken token)
     {
         Requests.Count("lrclib.search");
-        if (track != null) MatchLog.Step("lrclib-search", new { withAlbum = query.Contains("&album_name=") });
+        if (track != null) LookupLog.Step("lrclib-search", new { withAlbum = query.Contains("&album_name="), url = "https://lrclib.net/api/search?" + query });
         using var request = new HttpRequestMessage(HttpMethod.Get, "search?" + query);
         request.Headers.UserAgent.ParseAdd($"SonoLyrics/{AppVersion.Current} (Windows desktop)");
         using var response = await Client.SendAsync(request, token);
         response.EnsureSuccessStatusCode();
         var results = await response.Content.ReadFromJsonAsync<List<SearchResultItem>>(token);
-        MatchLog.Step("lrclib-results", results?.Count);
+        LookupLog.Step("lrclib-results", results?.Count);
         return Candidates(results ?? throw new InvalidDataException(), track);
     }
 

@@ -10,41 +10,64 @@ public sealed partial class LyricsSession
         var title = Matcher.TitleKey(track.Title);
         var version = Matcher.Version(track.Title);
         var artist = string.Join(",", Matcher.ArtistKeys(track.Artist).OrderBy(x => x, StringComparer.Ordinal));
+        var (feats, _) = Matcher.ExtractFeat(track.Title);
+        var feat = string.Join(",", feats.SelectMany(Matcher.ArtistKeys).Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal));
         var album = Matcher.AlbumKey(track.Album);
-        return JsonSerializer.Serialize(new { Title = title, Version = version, Artist = artist, Album = album });
+        return JsonSerializer.Serialize(new { Title = title, Version = version, Artist = artist, Feat = feat, Album = album });
     }
 
-    private static string MapKey(string source, Track track) => "match:2|" + source + "|" + Identity(track);
+    private static string MapKey(string source, Track track) => "match:3|" + source + "|" + Identity(track);
 
-    private static string MissKey(string source, Track track) => "miss:2|" + source + "|" + Identity(track) + "|" + track.DurationMs;
+    private static string MissKey(string source, Track track) => "miss:3|" + source + "|" + Identity(track) + "|" + track.DurationMs;
 
-    private static bool Compatible(Track current, Binding saved, bool manual)
+    private static bool Compatible(Track current, Binding saved, bool manual) =>
+        CompatibleReason(current, saved, manual) == null;
+
+    private static string? CompatibleReason(Track current, Binding saved, bool manual)
     {
-        if (!manual && saved.Rules != 1) return false;
+        if (!manual && saved.Rules != 1) return "rules-mismatch";
         var original = saved.Original;
-        if (current.DurationMs is int a && original.DurationMs is int b && Math.Abs((long)a - b) > 5000) return false;
-        return current.Title.Length == 0 || original.Title.Length == 0 || Matcher.Version(current.Title) == Matcher.Version(original.Title);
+        if (current.DurationMs is int a && original.DurationMs is int b && Math.Abs((long)a - b) > 5000)
+            return $"duration-mismatch:{a}vs{b}";
+        if (current.Title.Length > 0 && original.Title.Length > 0 && Matcher.Version(current.Title) != Matcher.Version(original.Title))
+            return $"version-mismatch:{Matcher.Version(current.Title)}vs{Matcher.Version(original.Title)}";
+        return null;
     }
 
     private void Remember(Track original, Candidate hit, Lyrics result, bool manual, int? gap, long epoch, long? selectionEpoch = null)
     {
-        if (result.Source != hit.Source) return;
-        if (!manual && epoch != Cache.Generation) return;
+        var bucket = manual ? nameof(Bucket.Selections) : nameof(Bucket.Matches);
+        var targetKey = manual ? Identity(original) : MapKey(hit.Source, original);
+        if (result.Source != hit.Source)
+        {
+            LookupLog.RecordCacheWriteFailure(cachePath, bucket, targetKey, $"source-mismatch:{result.Source}vs{hit.Source}");
+            return;
+        }
+        if (!manual && epoch != Cache.Generation)
+        {
+            LookupLog.RecordCacheWriteFailure(cachePath, bucket, targetKey, "stale-epoch");
+            return;
+        }
         long choiceEpoch = selectionEpoch ?? Cache.SelectionGeneration;
-        if (manual && choiceEpoch != Cache.SelectionGeneration) return;
+        if (manual && choiceEpoch != Cache.SelectionGeneration)
+        {
+            LookupLog.RecordCacheWriteFailure(cachePath, bucket, targetKey, "stale-selection-epoch");
+            return;
+        }
         bool missingKey = string.IsNullOrWhiteSpace(original.StableId) && (manual
             ? string.IsNullOrWhiteSpace(original.Title)
             : string.IsNullOrWhiteSpace(original.Artist) || string.IsNullOrWhiteSpace(original.Title)
                 || original.DurationMs == null && string.IsNullOrWhiteSpace(original.Album));
         if (missingKey)
         {
-            MatchLog.Step("manual-unkeyable");
+            LookupLog.RecordCacheWriteFailure(cachePath, bucket, targetKey, "unkeyable-track");
             return;
         }
         Binding match = new(hit.Source, hit.Id, original, hit.Song, hit.Score, gap);
         Cache.ActiveBody = match.BodyKey;
         if (epoch == Cache.Generation) Cache.SaveBody(match.BodyKey, result, epoch);
-        Cache.SaveMatch(manual ? Identity(original) : MapKey(hit.Source, original), match, manual, manual ? choiceEpoch : epoch);
+        else LookupLog.RecordCacheWriteFailure(cachePath, nameof(Bucket.Lyrics), match.BodyKey, "stale-epoch");
+        Cache.SaveMatch(targetKey, match, manual, manual ? choiceEpoch : epoch);
         if (manual && choiceEpoch == Cache.SelectionGeneration)
         {
             if (Cache.Warning != null) lock (gate) MatchWarning = Cache.Warning;
@@ -52,25 +75,34 @@ public sealed partial class LyricsSession
         }
     }
 
-    private async Task<Lyrics> FromBindingAsync(SearchProvider source, Binding match, long epoch, CancellationToken token)
+    private async Task<Lyrics> FromBindingAsync(SearchProvider source, Binding match, long epoch, CancellationToken token,
+        bool manual = false, Action<string, string?, int?>? onOutcome = null)
     {
         var key = match.BodyKey;
         Cache.ActiveBody = key;
-        if (Cache.Body(key, out var stale) is { } hit)
+        if (Cache.Body(key, out var stale, out var bodyReason, out var fromMemory) is { } hit)
         {
+            LookupLog.RecordCacheHit($"{(manual ? "selection" : "match")}:{(fromMemory ? "memory" : "disk")}",
+                stale, source.Name, match.Id);
             if (stale && !Cache.Miss("refresh|" + key))
                 _ = Task.Run(() => RefreshAsync(source, match, hit, epoch));
+            onOutcome?.Invoke(manual ? "cached-selection" : "cached-match", match.Id, match.Score);
             return hit with { Recording = match.Song };
         }
         if (Cache.Miss("body|" + key))
         {
-            MatchLog.Step("cached-lyrics-miss", match.Id);
+            LookupLog.RecordCacheMiss(source.Name, "cached-body-miss", match.Id);
             return new(Status.Missing, source.Name);
         }
-        MatchLog.Step("reload-lyrics", match.Id);
+        LookupLog.RecordCacheMiss(source.Name, $"body-{bodyReason ?? "missing"}", match.Id);
+        LookupLog.Step("reload-lyrics", match.Id);
         var result = await LoadOnceAsync(source.Name, match.Id, ct => source.ReloadAsync(match.Id, match.Song, ct), token);
         token.ThrowIfCancellationRequested();
-        if (Valid(result) && result.Source == source.Name) Cache.SaveBody(key, result, epoch);
+        if (Valid(result) && result.Source == source.Name)
+        {
+            Cache.SaveBody(key, result, epoch);
+            onOutcome?.Invoke(manual ? "selection-reload" : "match-reload", match.Id, match.Score);
+        }
         if (result.Status == Status.Missing) Cache.SaveMiss("body|" + key, 24, epoch);
         return result with { Recording = match.Song };
     }

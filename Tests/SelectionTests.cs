@@ -82,19 +82,24 @@ public class SelectionTests
     [Fact]
     public async Task ManualChoiceCanOverrideAutomaticMatchButCannotCrossSessions()
     {
-        var alternate = Hit("alternate", 240000);
-        var missing = Hit("missing", 100000) with { Load = _ => Task.FromResult(new Lyrics(Status.Missing)) };
-        var session = new LyricsSession([new Provider(Hit("first", 210000), alternate, missing)], ".");
-        await session.ChangeAsync(Song);
-        Assert.Equal("first", session.Current?.Text);
-        var results = await session.SearchAsync("River", default);
-        Assert.Equal(3, results.Items.Length);
-        Assert.Equal(Status.Missing, await session.ApplyAsync(results, missing, default));
-        Assert.Equal("first", session.Current?.Text);
-        Assert.Equal(Status.Plain, await session.ApplyAsync(results, alternate, default));
-        Assert.Equal("alternate", session.Current?.Text);
-        await session.ChangeAsync(Song);
-        Assert.Equal(Status.Missing, await session.ApplyAsync(results, alternate, default));
-        Assert.Equal("first", session.Current?.Text);
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var alternate = Hit("alternate", 240000);
+            var missing = Hit("missing", 100000) with { Load = _ => Task.FromResult(new Lyrics(Status.Missing)) };
+            var session = new LyricsSession([new Provider(Hit("first", 210000), alternate, missing)], folder.FullName);
+            await session.ChangeAsync(Song);
+            Assert.Equal("first", session.Current?.Text);
+            var results = await session.SearchAsync("River", default);
+            Assert.Equal(3, results.Items.Length);
+            Assert.Equal(Status.Missing, await session.ApplyAsync(results, missing, default));
+            Assert.Equal("first", session.Current?.Text);
+            Assert.Equal(Status.Plain, await session.ApplyAsync(results, alternate, default));
+            Assert.Equal("alternate", session.Current?.Text);
+            await session.ChangeAsync(Song);
+            Assert.Equal(Status.Missing, await session.ApplyAsync(results, alternate, default));
+            Assert.Equal("alternate", session.Current?.Text);
+        }
+        finally { folder.Delete(true); }
     }
 }

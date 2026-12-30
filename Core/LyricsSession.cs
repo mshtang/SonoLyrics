@@ -64,59 +64,104 @@ public sealed partial class LyricsSession(IEnumerable<IProvider> providers, stri
 
     private async Task<Lyrics> LookupAsync(Track track, long epoch, CancellationToken token)
     {
-        bool failed = false;
-        Lyrics? instrumental = null;
-        var selected = Cache.Match(Identity(track), true);
-        if (selected != null && !Compatible(track, selected, true)) selected = null;
-        var order = Volatile.Read(ref sources);
-        // Following a transient failure, show a cached backup without waiting on the same network again.
-        if (selected == null && order.FirstOrDefault() is SearchProvider { CacheAllowed: true } first
-            && outages.TryGetValue(first.Name, out var until) && until > DateTimeOffset.UtcNow
-            && Cache.Match(MapKey(first.Name, track)) == null)
+        using var lookup = new LookupLog(cachePath, track, Identity(track));
+        try
         {
-            foreach (var backup in order.Skip(1).OfType<SearchProvider>().Where(p => p.CacheAllowed))
+            bool failed = false;
+            Lyrics? instrumental = null;
+            var rawSelected = Cache.Match(Identity(track), true);
+            Binding? selected = null;
+            if (rawSelected != null)
             {
-                var saved = Cache.Match(MapKey(backup.Name, track));
-                if (saved == null || !Compatible(track, saved, false) || Cache.Body(saved.BodyKey, out _) == null) continue;
-                var ready = await FromBindingAsync(backup, saved, epoch, token);
-                _ = Task.Run(() => RetryPreferredAsync(first, track, epoch));
-                return ready;
+                var incompat = CompatibleReason(track, rawSelected, true);
+                if (incompat == null) selected = rawSelected;
+                else LookupLog.RecordCacheMiss(rawSelected.Source, $"selection-incompatible:{incompat}", rawSelected.Id);
             }
-        }
-        foreach (var provider in order.OrderByDescending(p => p.Name == selected?.Source))
-        {
-            token.ThrowIfCancellationRequested();
-            using var log = new MatchLog(cachePath, provider.Name, track);
-            bool responded = false;
-            try
+            var order = Volatile.Read(ref sources);
+            if (selected != null && !order.Any(p => p.Name == selected.Source))
             {
-                var result = provider is SearchProvider catalog
-                    ? await ResolveAsync(catalog, track, selected?.Source == catalog.Name ? selected : null, epoch, token, () => responded = true)
-                    : await SimpleAsync(provider, track, epoch, token);
-                token.ThrowIfCancellationRequested();
-                if (result.Status != Status.Unavailable) outages.TryRemove(provider.Name, out _);
-                if (result.Status == Status.Missing) { log.Fail("missing"); continue; }
-                // Keep looking for actual lyrics before accepting an instrumental flag.
-                if (result.Status == Status.Instrumental)
+                if (Cache.Body(selected.BodyKey, out var stale, out var bodyReason, out var fromMemory) is { } savedBody)
                 {
-                    instrumental ??= result;
-                    continue;
+                    Cache.ActiveBody = selected.BodyKey;
+                    LookupLog.RecordCacheHit($"disabled-selection:{(fromMemory ? "memory" : "disk")}",
+                        stale, selected.Source, selected.Id);
+                    lookup.SetResult("success", savedBody.Status.ToString(), selected.Source,
+                        "disabled-selection-cache", selected.Id, selected.Score, savedBody.Match);
+                    return savedBody with { Recording = selected.Song };
                 }
-                if (Valid(result)) return result;
-                log.Fail(result.Status == Status.Unavailable ? "unavailable" : "invalid-lyrics");
-                outages[provider.Name] = DateTimeOffset.UtcNow.AddMinutes(1);
-                failed = true;
+                LookupLog.RecordCacheMiss(selected.Source,
+                    $"disabled-source-body-{bodyReason ?? "missing"}", selected.Id);
             }
-            catch (Exception error)
+            // Following a transient failure, show a cached backup without waiting on the same network again.
+            if (selected == null && order.FirstOrDefault() is SearchProvider { CacheAllowed: true } first
+                && outages.TryGetValue(first.Name, out var until) && until > DateTimeOffset.UtcNow
+                && Cache.Match(MapKey(first.Name, track)) == null)
+            {
+                foreach (var backup in order.Skip(1).OfType<SearchProvider>().Where(p => p.CacheAllowed))
+                {
+                    var saved = Cache.Match(MapKey(backup.Name, track));
+                    if (saved == null || !Compatible(track, saved, false) || Cache.Body(saved.BodyKey, out _) == null) continue;
+                    string mode = "outage-backup";
+                    string? matchedId = saved.Id;
+                    int? matchedScore = saved.Score;
+                    var ready = await FromBindingAsync(backup, saved, epoch, token,
+                        onOutcome: (m, id, sc) => (mode, matchedId, matchedScore) = (m, id, sc));
+                    _ = Task.Run(() => RetryPreferredAsync(first, track, epoch));
+                    lookup.SetResult("success", ready.Status.ToString(), backup.Name, mode, matchedId, matchedScore, ready.Match);
+                    return ready;
+                }
+            }
+            foreach (var provider in order.OrderByDescending(p => p.Name == selected?.Source))
             {
                 token.ThrowIfCancellationRequested();
-                log.Fail("exception", error);
-                if (!responded || error is not OperationCanceledException)
+                bool responded = false;
+                string mode = "none";
+                string? matchedId = null;
+                int? matchedScore = null;
+                try
+                {
+                    var result = provider is SearchProvider catalog
+                        ? await ResolveAsync(catalog, track, selected?.Source == catalog.Name ? selected : null, epoch, token,
+                            () => responded = true, onOutcome: (m, id, sc) => (mode, matchedId, matchedScore) = (m, id, sc))
+                        : await SimpleAsync(provider, track, epoch, token,
+                            onOutcome: m => mode = m);
+                    token.ThrowIfCancellationRequested();
+                    if (result.Status != Status.Unavailable) outages.TryRemove(provider.Name, out _);
+                    if (result.Status == Status.Missing) { LookupLog.Step("provider-missing", provider.Name); continue; }
+                    // Keep looking for actual lyrics before accepting an instrumental flag.
+                    if (result.Status == Status.Instrumental)
+                    {
+                        instrumental ??= result;
+                        continue;
+                    }
+                    if (Valid(result))
+                    {
+                        lookup.SetResult("success", result.Status.ToString(), result.Source, mode, matchedId, matchedScore, result.Match);
+                        return result;
+                    }
+                    LookupLog.Step(result.Status == Status.Unavailable ? "unavailable" : "invalid-lyrics", provider.Name);
                     outages[provider.Name] = DateTimeOffset.UtcNow.AddMinutes(1);
-                failed = true;
+                    failed = true;
+                }
+                catch (Exception error)
+                {
+                    token.ThrowIfCancellationRequested();
+                    LookupLog.RecordError(provider.Name, error);
+                    if (!responded || error is not OperationCanceledException)
+                        outages[provider.Name] = DateTimeOffset.UtcNow.AddMinutes(1);
+                    failed = true;
+                }
             }
+            var final = instrumental ?? new(failed ? Status.Unavailable : Status.Missing);
+            lookup.SetResult("fail", final.Status.ToString(), final.Source, "none",
+                reason: instrumental != null ? "instrumental" : failed ? "unavailable" : "missing");
+            return final;
         }
-        return instrumental ?? new(failed ? Status.Unavailable : Status.Missing);
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            lookup.SetCancelled();
+            throw;
+        }
     }
 
     private async Task RetryPreferredAsync(SearchProvider provider, Track track, long epoch)
@@ -130,12 +175,27 @@ public sealed partial class LyricsSession(IEnumerable<IProvider> providers, stri
         catch (Exception) { /* Already showing cached lyrics. Do not disturb current playback. */ }
     }
 
-    private async Task<Lyrics> SimpleAsync(IProvider provider, Track track, long epoch, CancellationToken token)
+    private async Task<Lyrics> SimpleAsync(IProvider provider, Track track, long epoch, CancellationToken token,
+        Action<string>? onOutcome = null)
     {
         var key = provider.Name + "|" + Identity(track);
-        if (provider.CacheAllowed && Cache.Body(key, out _) is { } hit) return hit;
+        if (provider.CacheAllowed)
+        {
+            if (Cache.Body(key, out var stale, out var reason, out var fromMemory) is { } hit)
+            {
+                LookupLog.RecordCacheHit($"simple:{(fromMemory ? "memory" : "disk")}", stale, provider.Name);
+                onOutcome?.Invoke("simple-cache");
+                return hit;
+            }
+            LookupLog.RecordCacheMiss(provider.Name, $"body-{reason ?? "missing"}");
+        }
+        else
+        {
+            LookupLog.RecordCacheMiss(provider.Name, "provider-cache-not-allowed");
+        }
         var result = await TimedAsync(ct => provider.FindAsync(track, ct), token);
         if (provider.CacheAllowed && Valid(result)) Cache.SaveBody(key, result, epoch);
+        if (Valid(result)) onOutcome?.Invoke("simple-live");
         return result;
     }
 

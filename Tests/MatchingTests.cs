@@ -52,6 +52,32 @@ public sealed class MatchingTests : IDisposable
                 "When", "Artist", "Sky", 180200, 100)]
     [InlineData("When", "Artist", "Sky (Deluxe Edition)", 180000,
                 "When", "Artist", "Sky", 180200, 100)]
+    // Latin ligatures (œ -> oe, æ -> ae)
+    [InlineData("le cœur qui bat.", "Axel Enderlin", "le cœur qui bat. - Single", 151000,
+                "le coeur qui bat.", "Axel Enderlin", "le coeur qui bat.", 151381, 100)]
+    // Space-separated bilingual titles
+    [InlineData("说实话", "戴佩妮", "双生火焰", 270000,
+                "说实话 To Be Honest", "戴佩妮", "双生火焰 TWIN FLAME", 270520, 90)]
+    [InlineData("拥抱你", "戴佩妮", "双生火焰", 302000,
+                "拥抱你 Hugging", "戴佩妮", "双生火焰 TWIN FLAME", 302560, 90)]
+    [InlineData("黄昏下的原野", "盘尼西林", "浮生若梦", 292000,
+                "黄昏下的原野 The Field under Sunset", "盘尼西林", "浮生若梦", 292880, 100)]
+    // Accented Latin inside mixed-script artist parentheses
+    [InlineData("Je m'appelle Hélène", "Hélène", "Hélène", 229000,
+                "Je m'appelle Hélène", "伊莲（Hélène Rollès）", "Hélène", 229293, 88)]
+    // Featured artist in title matched against artist list (once primary artist matches)
+    [InlineData("温柔 #MaydayBlue20th (feat.孙燕姿)", "五月天", "温柔 #MaydayBlue20th (feat.孙燕姿) - Single", 271000,
+                "温柔 #MaydayBlue20th", "五月天, 孙燕姿", "温柔 #MaydayBlue20th", 271018, 100)]
+    // Leading "The " ignored on artist names
+    [InlineData("Cartwheels", "Reindeer Section", "Son of Evil Reindeer", 247000,
+                "Cartwheels", "The Reindeer Section", "Son of Evil Reindeer", 249880, 95)]
+    [InlineData("建议是看开点", "Chairs", "建议是看开点 - Single", 209000,
+                "建议是看开点", "椅子乐团 The Chairs", "建议是看开点", 209074, 93)]
+    // General parenthetical 《...》 media-credit suffix stripping
+    [InlineData("体面(《前任3 再见前任》电影插曲)", "于文文", "体面(《前任3 再见前任》电影插曲) - Single", 282000,
+                "体面", "于文文", "体面", 282770, 100)]
+    [InlineData("後來的我們 (電影《後來的我們》片名曲)", "五月天", "後來的我們 - Single", 285000,
+                "后来的我们", "五月天", "后来的我们", 285033, 100)]
     public void MatchesRealWorldLogCases(
         string tTitle, string tArtist, string tAlbum, int tMs,
         string hTitle, string hArtist, string hAlbum, int hMs,
@@ -92,6 +118,33 @@ public sealed class MatchingTests : IDisposable
                 "Song", "DJ Shadow影", "Album", 200000)]
     [InlineData("好歌献给你 (Live)", "Aflou阿弗娄", "声生不息 第1期", 317000,
                 "好歌献给你 (Live)", "理想混蛋Bestards", "声生不息 第1期", 317000)]
+    // Digits must not trigger bilingual title splitting
+    [InlineData("Miss You 3000", "831", "Miss You 3000 - Single", 239000,
+                "Miss You", "831", "Miss You 3000 - Single", 239000)]
+    [InlineData("序曲 2024", "Artist", "Album", 200000,
+                "序曲 2025", "Artist", "Album", 200000)]
+    // Conflicting bilingual titles must not match on a shared fragment
+    [InlineData("夜晚 Summer", "Artist", "Album", 200000,
+                "白天 Summer", "Artist", "Album", 200000)]
+    // Featured artist mismatches or guest-only overlaps must be rejected
+    [InlineData("Song (feat. Alice)", "Lead", "Album", 200000,
+                "Song (feat. Bob)", "Lead", "Album", 200000)]
+    [InlineData("Song (feat. Alex)", "Lead", "Album", 200000,
+                "Song (feat. Alex)", "Other", "Album", 200000)]
+    [InlineData("Song (feat. Alice)", "Lead", "Album", 200000,
+                "Song", "Lead", "Album", 200000)]
+    [InlineData("溫柔 #MaydayBlue20th (feat.孫燕姿)", "Mayday", "溫柔 #MaydayBlue20th - Single", 271000,
+                "温柔 #MaydayBlue20th", "五月天, 孙燕姿", "温柔 #MaydayBlue20th", 271018)]
+    // Wrong versions must stay blocked
+    [InlineData("Lost Heartbeat", "Power Station", "20 New Duet Best Collection", 268000,
+                "Lost Heartbeat (带感氛围版)", "Power Station", "20 New Duet Best Collection", 268000)]
+    [InlineData("Not Good Enough For You", "Jay Chou", "Jay Chou On The Run", 288000,
+                "Not Good Enough For You (Demo)", "Jay Chou", "Jay Chou On The Run", 288000)]
+    [InlineData("Peter & Mary", "Mayday", "Super Band Band Band", 281000,
+                "Peter & Mary (Encore Version) [Live]", "Mayday", "Super Band Band Band", 281000)]
+    // 《...》 credit suffix must NOT hide a version word
+    [InlineData("体面(《前任3 再见前任》电影插曲 Live)", "于文文", "体面", 282000,
+                "体面", "于文文", "体面", 282770)]
     public void RejectsUnsafeCandidates(
         string tTitle, string tArtist, string tAlbum, int tMs,
         string hTitle, string hArtist, string hAlbum, int hMs)
@@ -122,7 +175,7 @@ public sealed class MatchingTests : IDisposable
             return new() { Content = JsonContent.Create(new { code = 200, result = new { songs } }) };
         }));
         var source = new Track("让我看见疯狂的你", "Yico Tseng", "Burning", 309000);
-        var hit = Assert.Single(await new NetEaseProvider(client).RankCachedAsync(source, new LyricsCache(folder.FullName), 0, default));
+        var hit = Assert.Single(await new NetEaseProvider(client, songRegion: "hk").RankCachedAsync(source, new LyricsCache(folder.FullName), 0, default));
         Assert.Equal("1887047660", hit.Id);
         Assert.Equal(100, hit.Score);
         Assert.Equal(["hk", "tw", "cn"], regions);
@@ -134,13 +187,13 @@ public sealed class MatchingTests : IDisposable
         var target = new Track("Song", "Artist", "Album", 200000);
         Candidate Make(string id, int ms) =>
             new("test", id, new("Song", "Other", "Album", ms), _ => Task.FromResult(new Lyrics(Status.Missing)));
-        var log = new MatchLog(folder.FullName, "test", target);
+        var log = new LookupLog(folder.FullName, target);
         using (log)
         {
             Matcher.Rank(target, [Make("far", 204000), Make("c1", 200100), Make("c2", 200200), Make("c3", 200300)]);
-            log.Fail("missing");
+            log.SetResult("fail", "Missing", "test", "none", reason: "missing");
         }
-        var line = Assert.Single(File.ReadAllLines(Path.Combine(folder.FullName, "Logs", "lyrics-match.jsonl")));
+        var line = Assert.Single(File.ReadAllLines(Path.Combine(folder.FullName, "Logs", "lyrics-lookup.jsonl")));
         Assert.Contains("c1", line);
         Assert.Contains("c2", line);
         Assert.Contains("c3", line);
@@ -294,5 +347,38 @@ public sealed class MatchingTests : IDisposable
         catalog.Pause.SetResult();
         await task;
         Assert.Equal(0, (await session.CacheInfoAsync()).Choices);
+    }
+
+    [Fact]
+    public async Task CacheIdentityDistinguishesFeaturedArtists()
+    {
+        var solo = new Track("Song", "Lead", "Album", 200000);
+        var featAlice = solo with { Title = "Song (feat. Alice)" };
+        var featBob = solo with { Title = "Song (feat. Bob)" };
+        var provider = new FeaturedStub();
+        var session = new LyricsSession([provider], folder.FullName);
+
+        await session.ChangeAsync(solo);
+        Assert.Equal("solo", session.Current?.Text);
+        await session.ChangeAsync(featAlice);
+        Assert.Equal("alice", session.Current?.Text);
+        await session.ChangeAsync(featBob);
+        Assert.Equal("bob", session.Current?.Text);
+    }
+
+    private sealed class FeaturedStub : SearchProvider
+    {
+        public override bool CacheAllowed => true;
+        public override string Name => "fixture";
+        public override Task<Candidate[]> SearchAsync(string query, Track? track, CancellationToken token)
+        {
+            var text = track?.Title switch
+            {
+                "Song (feat. Alice)" => "alice",
+                "Song (feat. Bob)" => "bob",
+                _ => "solo"
+            };
+            return Task.FromResult<Candidate[]>([new(Name, text, track!, _ => Task.FromResult(new Lyrics(Status.Plain, Name, Text: text)))]);
+        }
     }
 }

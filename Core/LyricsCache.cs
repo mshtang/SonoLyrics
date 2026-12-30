@@ -27,7 +27,7 @@ internal sealed class LyricsCache
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
-    private readonly string root, disabled, mutexName;
+    private readonly string logFolder, root, disabled, mutexName;
     private readonly TimeProvider clock;
     private readonly CacheLimits limits;
     private readonly object gate = new();
@@ -54,6 +54,7 @@ internal sealed class LyricsCache
     {
         this.clock = clock ?? TimeProvider.System;
         this.limits = limits ?? new();
+        logFolder = folder;
         root = Path.GetFullPath(Path.Combine(folder, "Cache", "v1"));
         disabled = Path.Combine(folder, "cache.disabled");
         enabled = !File.Exists(disabled);
@@ -77,20 +78,21 @@ internal sealed class LyricsCache
     private long Stamp() => Enum.GetValues<Bucket>().Aggregate(0L, (n, kind) =>
         HashCode.Combine(n, Directory.GetLastWriteTimeUtc(Path.Combine(root, kind.ToString())).Ticks));
 
-    private void Mutate(Action action, bool maintenance = false)
+    private bool Mutate(Action action, bool maintenance = false, Action<string>? onError = null)
     {
         lock (gate)
         {
             try
             {
                 using var mutex = new Mutex(false, mutexName);
-                try { if (!mutex.WaitOne(maintenance ? 2000 : 250)) { warning = "缓存正在使用，请稍后重试。"; return; } }
+                try { if (!mutex.WaitOne(maintenance ? 2000 : 250)) { warning = "缓存正在使用，请稍后重试。"; onError?.Invoke("mutex-timeout"); return false; } }
                 catch (AbandonedMutexException) { indexed = false; }
                 try
                 {
                     if (maintenance || !indexed || stamp != Stamp()) Scan();
                     action();
                     stamp = Stamp();
+                    return true;
                 }
                 finally { mutex.ReleaseMutex(); }
             }
@@ -98,19 +100,28 @@ internal sealed class LyricsCache
             {
                 indexed = false;
                 warning = "缓存目录无法读写，请检查磁盘空间和权限。";
+                onError?.Invoke($"{e.GetType().Name}: {e.Message}");
+                return false;
             }
         }
     }
 
-    private Entry? ReadFile(string path, Bucket kind)
+    private Entry? ReadFile(string path, Bucket kind) => ReadFile(path, kind, out _);
+
+    private Entry? ReadFile(string path, Bucket kind, out string? reason)
     {
+        reason = null;
         try
         {
-            if (!File.Exists(path) || !SafeFolder(Path.GetDirectoryName(path)!) || !Safe(path)
-                || new FileInfo(path).Length > 1 << 20) return null;
+            if (!File.Exists(path)) { reason = "missing"; return null; }
+            if (!SafeFolder(Path.GetDirectoryName(path)!) || !Safe(path)) { reason = "unsafe-reparse-point"; return null; }
+            if (new FileInfo(path).Length > 1 << 20) { reason = "entry-too-large"; return null; }
             var e = JsonSerializer.Deserialize<Entry>(File.ReadAllBytes(path), Json);
-            if (e == null || string.IsNullOrEmpty(e.Key) || FileFor(kind, e.Key) != path || e.Expires <= Now || e.Saved > e.Expires) return null;
-            return kind switch
+            if (e == null || string.IsNullOrEmpty(e.Key)) { reason = "corrupt"; return null; }
+            if (FileFor(kind, e.Key) != path) { reason = "key-mismatch"; return null; }
+            if (e.Expires <= Now) { reason = "expired"; return null; }
+            if (e.Saved > e.Expires) { reason = "corrupt"; return null; }
+            var valid = kind switch
             {
                 Bucket.Lyrics when e.Body != null && LyricsSession.Valid(e.Body)
                     && e.Key.StartsWith(e.Body.Source + "|", StringComparison.Ordinal) => e,
@@ -120,8 +131,10 @@ internal sealed class LyricsCache
                 Bucket.Misses => e,
                 _ => null
             };
+            if (valid == null) reason = "corrupt";
+            return valid;
         }
-        catch (JsonException) { return null; }
+        catch (JsonException) { reason = "corrupt"; return null; }
     }
 
     private void Scan()
@@ -235,17 +248,24 @@ internal sealed class LyricsCache
             memory.Remove(memory.MinBy(x => x.Value.Tick).Key);
     }
 
-    private Entry? Get(Bucket kind, string key)
+    private Entry? Get(Bucket kind, string key) => Get(kind, key, out _, out _);
+
+    private Entry? Get(Bucket kind, string key, out string? reason, out bool fromMemory)
     {
+        reason = null;
+        fromMemory = false;
         lock (gate)
         {
-            if (!enabled && kind != Bucket.Selections) return null;
+            if (!enabled && kind != Bucket.Selections) { reason = "cache-disabled"; return null; }
             string path = FileFor(kind, key);
             try
             {
                 var cached = memory.GetValueOrDefault(path);
-                var e = cached.Entry ?? ReadFile(path, kind);
-                if (e == null || e.Key != key || e.Expires <= Now) { memory.Remove(path); return null; }
+                fromMemory = cached.Entry != null;
+                var e = cached.Entry ?? ReadFile(path, kind, out reason);
+                if (e == null) { memory.Remove(path); return null; }
+                if (e.Key != key) { memory.Remove(path); reason = "key-mismatch"; return null; }
+                if (e.Expires <= Now) { memory.Remove(path); reason = "expired"; return null; }
                 if (kind == Bucket.Lyrics) Remember(path, e, cached.Entry == null ? (int)new FileInfo(path).Length : cached.Size);
                 if (index.TryGetValue(path, out var item))
                 {
@@ -255,16 +275,29 @@ internal sealed class LyricsCache
                 }
                 return e;
             }
-            catch (Exception e) when (StorageError(e)) { return null; }
+            catch (Exception e) when (StorageError(e)) { reason = $"io-error:{e.GetType().Name}"; return null; }
         }
     }
 
     private void Put(Bucket kind, Entry entry, long epoch)
     {
         bool choice = kind == Bucket.Selections;
-        if ((!enabled && !choice) || epoch != (choice ? SelectionGeneration : Generation)) return;
+        if (!enabled && !choice)
+        {
+            LookupLog.RecordCacheWriteFailure(logFolder, kind.ToString(), entry.Key, "cache-disabled");
+            return;
+        }
+        if (epoch != (choice ? SelectionGeneration : Generation))
+        {
+            LookupLog.RecordCacheWriteFailure(logFolder, kind.ToString(), entry.Key, choice ? "stale-selection-epoch" : "stale-epoch");
+            return;
+        }
         var data = JsonSerializer.SerializeToUtf8Bytes(entry, Json);
-        if (data.Length > 1 << 20) return;
+        if (data.Length > 1 << 20)
+        {
+            LookupLog.RecordCacheWriteFailure(logFolder, kind.ToString(), entry.Key, $"entry-too-large:{data.Length}");
+            return;
+        }
         Write(kind, entry.Key, data, epoch, entry);
     }
 
@@ -299,24 +332,46 @@ internal sealed class LyricsCache
     private void Write(Bucket kind, string key, byte[] data, long epoch, Entry? entry = null)
     {
         bool choice = kind == Bucket.Selections;
+        string? failure = null;
         Mutate(() =>
         {
-            if (epoch != (choice ? SelectionGeneration : Generation) || (!enabled && !choice)) return;
+            if (epoch != (choice ? SelectionGeneration : Generation))
+            {
+                failure = choice ? "stale-selection-epoch" : "stale-epoch";
+                return;
+            }
+            if (!enabled && !choice)
+            {
+                failure = "cache-disabled";
+                return;
+            }
             string path = FileFor(kind, key);
             var size = Size(data.Length);
             if (!choice) Trim(size, 1, path);
             var entries = index.Values.Where(x => (x.Kind == Bucket.Selections) == choice).ToArray();
-            if (entries.Sum(x => x.Bytes) + size > (choice ? limits.Reserved : limits.Bytes)
-                || entries.Length + (index.ContainsKey(path) ? 0 : 1) > (choice ? limits.Choices : limits.Files))
+            long usedBytes = entries.Sum(x => x.Bytes);
+            long byteLimit = choice ? limits.Reserved : limits.Bytes;
+            int fileCount = entries.Length + (index.ContainsKey(path) ? 0 : 1);
+            int fileLimit = choice ? limits.Choices : limits.Files;
+            if (usedBytes + size > byteLimit || fileCount > fileLimit)
             {
                 if (choice) warning = "确认记录已满，本次选择未保存。请清理匹配记录。";
+                failure = $"quota-exceeded:bytes={usedBytes + size}/{byteLimit},files={fileCount}/{fileLimit}";
                 return;
             }
             var dir = Path.GetDirectoryName(path)!;
             var parent = Path.GetDirectoryName(root)!;
-            if (Directory.Exists(parent) && !Safe(parent) || Directory.Exists(root) && !Safe(root)) return;
+            if (Directory.Exists(parent) && !Safe(parent) || Directory.Exists(root) && !Safe(root))
+            {
+                failure = "unsafe-reparse-point";
+                return;
+            }
             Directory.CreateDirectory(dir);
-            if (!SafeFolder(dir)) return;
+            if (!SafeFolder(dir))
+            {
+                failure = "unsafe-reparse-point";
+                return;
+            }
             var temp = path + ".tmp";
             try
             {
@@ -327,7 +382,9 @@ internal sealed class LyricsCache
             finally { if (File.Exists(temp) && Safe(temp)) File.Delete(temp); }
             index[path] = new(kind, size, Now, entry?.Expires ?? Now.AddDays(90), entry?.Match?.BodyKey);
             if (entry != null) Remember(path, entry, data.Length);
-        });
+        }, onError: reason => failure = reason);
+        if (failure != null)
+            LookupLog.RecordCacheWriteFailure(logFolder, kind.ToString(), key, failure);
     }
 
     public Binding? Match(string key, bool manual = false) => Get(manual ? Bucket.Selections : Bucket.Matches, key)?.Match;
@@ -340,9 +397,10 @@ internal sealed class LyricsCache
     public bool Miss(string key) => Get(Bucket.Misses, key) != null;
     public void SaveMiss(string key, int hours, long epoch) =>
         Put(Bucket.Misses, new(key, Now, Now.AddHours(hours)), epoch);
-    public Lyrics? Body(string key, out bool stale)
+    public Lyrics? Body(string key, out bool stale) => Body(key, out stale, out _, out _);
+    public Lyrics? Body(string key, out bool stale, out string? reason, out bool fromMemory)
     {
-        var e = Get(Bucket.Lyrics, key);
+        var e = Get(Bucket.Lyrics, key, out reason, out fromMemory);
         stale = e != null && Now - e.Saved >= TimeSpan.FromDays(e.Body?.Status == Status.Synced ? 30 : 1);
         return e?.Body;
     }

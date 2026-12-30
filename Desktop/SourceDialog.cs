@@ -43,7 +43,7 @@ public sealed partial class MainWindow
             sourceWarning = true;
         }
         if (appleToken == null) sources = sources with { Apple = false };
-        playback.ConfigureSources(sources.Create(appleToken));
+        playback.ConfigureSources(sources.Create(appleToken, songRegion));
     }
 
     private static async Task<string> Protect(string token)
@@ -124,7 +124,7 @@ public sealed partial class MainWindow
                 useSonosCredits = stored.UseSonosCredits;
                 sources = options;
                 sourceWarning = false;
-                playback.ConfigureSources(sources.Create(appleToken));
+                playback.ConfigureSources(sources.Create(appleToken, songRegion));
             }
             catch (Exception)
             {

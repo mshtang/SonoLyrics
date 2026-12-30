@@ -11,12 +11,12 @@ public enum Source { AppleMusic, NetEase, LrcLib }
 
 public record SourceSettings(bool Apple = false, bool NetEase = true, Source First = Source.AppleMusic)
 {
-    public IProvider[] Create(string? mediaUserToken)
+    public IProvider[] Create(string? mediaUserToken, string? songRegion = null)
     {
         List<(Source Id, IProvider Provider)> enabled = [];
         if (Apple && AppleMusicProvider.ValidToken(mediaUserToken))
             enabled.Add((Source.AppleMusic, new AppleMusicProvider(mediaUserToken!)));
-        if (NetEase) enabled.Add((Source.NetEase, new NetEaseProvider()));
+        if (NetEase) enabled.Add((Source.NetEase, new NetEaseProvider(songRegion: songRegion)));
         enabled.Add((Source.LrcLib, new LrcLib()));
         return enabled.OrderByDescending(x => x.Id == First).Select(x => x.Provider).ToArray();
     }
@@ -115,8 +115,10 @@ public sealed partial class NetEaseProvider : CatalogProvider
 
     public override async Task<Candidate[]> SearchAsync(string query, Track? track, CancellationToken token)
     {
+        var simplified = Matcher.Simplify(query);
         Requests.Count("netease.search");
-        var hits = await Call(() => new NeteaseSearcher().SearchForResults(Matcher.Simplify(query)), token);
+        LookupLog.RecordNetEaseQuery(simplified, $"Lyricify:NeteaseSearcher?s={Uri.EscapeDataString(simplified)}");
+        var hits = await Call(() => new NeteaseSearcher().SearchForResults(simplified), token);
         token.ThrowIfCancellationRequested();
         if (hits == null) throw new HttpRequestException();
         return hits.OfType<NeteaseSearchResult>().Select(hit =>
@@ -129,7 +131,15 @@ public sealed partial class NetEaseProvider : CatalogProvider
     {
         Requests.Count("netease.lyric");
         var result = await Call(() => new NeteaseApi().GetLyric(id), token);
-        if (result?.Code != 200) return new(Status.Unavailable, Name);
+        if (result == null)
+        {
+            LookupLog.Step("netease-lyric-response", new { id, nullResponse = true });
+            return new(Status.Unavailable, Name);
+        }
+        bool hasLrc = !string.IsNullOrWhiteSpace(result.Lrc?.Lyric);
+        if (result.Code != 200 || result.Nolyric || result.Uncollected || !hasLrc)
+            LookupLog.Step("netease-lyric-response", new { id, code = result.Code, nolyric = result.Nolyric, uncollected = result.Uncollected, hasLrc });
+        if (result.Code != 200) return new(Status.Unavailable, Name);
         if (result.Nolyric) return new(Status.Instrumental, Name);
         if (result.Uncollected) return new(Status.Missing, Name);
         return Parse(result.Lrc?.Lyric, LyricsRawTypes.Lrc, result.Tlyric?.Lyric);
@@ -159,6 +169,7 @@ public sealed class AppleMusicProvider(string mediaUserToken) : CatalogProvider
 
     public override async Task<Candidate[]> SearchAsync(string query, Track? track, CancellationToken token)
     {
+        Requests.Count("apple.search");
         var results = await WithApi(api => api.Search(query, 20), token);
         if (results?.Results == null) throw new HttpRequestException();
         return (results.Results.Songs?.Data ?? []).Select(x => new AppleMusicSearchResult(x))
@@ -169,6 +180,7 @@ public sealed class AppleMusicProvider(string mediaUserToken) : CatalogProvider
 
     private async Task<Lyrics> LoadAsync(string id, CancellationToken token)
     {
+        Requests.Count("apple.lyric");
         var lyrics = await WithApi(api => api.GetLyrics(id), token);
         if (lyrics == null) return new(Status.Unavailable, Name);
         var relationships = lyrics.Data?.FirstOrDefault()?.Relationships;

@@ -97,7 +97,7 @@ public sealed class CachedPlaybackTests : IDisposable
     }
 
     [Fact]
-    public async Task ConfirmedChoiceSurvivesCleanupButRespectsDisabledSourcesAndForget()
+    public async Task ConfirmedChoiceSurvivesCleanupAndDisabledSourcesAndForget()
     {
         var provider = new Catalog { Ambiguous = true };
         var session = Start(provider);
@@ -114,12 +114,37 @@ public sealed class CachedPlaybackTests : IDisposable
         Assert.Equal(0, other.Searches);
         session.SetSources([other]);
         await session.ChangeAsync(A);
+        Assert.Equal("b", session.Current!.Lines![0].Text);
+        Assert.Equal(0, other.Searches);
+        session.Cache.Remove(Bucket.Lyrics, "fixture|b");
+        await session.ChangeAsync(A);
         Assert.Equal("other", session.Current!.Source);
         session.SetSources([provider, other]);
         await session.ForgetAsync();
         provider.Ambiguous = false;
         await session.ChangeAsync(A);
         Assert.Equal("One", session.Current!.Lines![0].Text);
+    }
+
+    [Fact]
+    public async Task MatchChoiceTimeoutRemembersAutoPickAsMatch()
+    {
+        var provider = new Catalog { Ambiguous = true };
+        var session = Start(provider);
+        var task = session.ChangeAsync(A);
+        using var limit = new CancellationTokenSource(3000);
+        while (session.Pending == null) await Task.Delay(10, limit.Token);
+        await task.WaitAsync(TimeSpan.FromSeconds(15));
+        Assert.Equal("a", session.Current!.Lines![0].Text);
+        var stats = await session.CacheInfoAsync();
+        Assert.Equal(1, stats.Matches);
+        Assert.Equal(0, stats.Choices);
+        provider.Offline = true;
+        session = Start(provider);
+        await session.ChangeAsync(A);
+        Assert.Equal("a", session.Current!.Lines![0].Text);
+        Assert.Null(session.Pending);
+        Assert.Equal((1, 1), (provider.Searches, provider.Loads));
     }
 
     [Fact]

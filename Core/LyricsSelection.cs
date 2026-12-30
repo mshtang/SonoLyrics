@@ -51,28 +51,50 @@ public sealed partial class LyricsSession
     }
 
     private async Task<Lyrics> ResolveAsync(SearchProvider provider, Track track, Binding? selected,
-        long epoch, CancellationToken token, Action? onResponse = null, bool background = false)
+        long epoch, CancellationToken token, Action? onResponse = null, bool background = false,
+        Action<string, string?, int?>? onOutcome = null)
     {
         var key = MapKey(provider.Name, track);
         var missKey = MissKey(provider.Name, track);
-        var cached = provider.CacheAllowed ? selected ?? Cache.Match(key) : null;
+        var autoMatch = selected == null && provider.CacheAllowed ? Cache.Match(key) : null;
+        var cached = selected ?? autoMatch;
         string? exclude = null;
-        if (cached != null && cached.Source == provider.Name && Compatible(track, cached, selected != null))
+        if (cached != null && cached.Source == provider.Name)
         {
-            MatchLog.Step("cached-match", new { cached.Id, manual = selected != null });
-            var known = await FromBindingAsync(provider, cached, epoch, token);
-            if (known.Status != Status.Missing) return known;
-            if (selected != null)
+            var incompat = CompatibleReason(track, cached, selected != null);
+            if (incompat == null)
             {
-                lock (gate) if (epoch == Cache.Generation) MatchWarning = "已选版本暂时没有歌词，请重新搜索。";
-                return known;
+                var known = await FromBindingAsync(provider, cached, epoch, token, selected != null, onOutcome);
+                if (known.Status != Status.Missing) return known;
+                if (selected != null)
+                {
+                    lock (gate) if (epoch == Cache.Generation) MatchWarning = "已选版本暂时没有歌词，请重新搜索。";
+                    return known;
+                }
+                exclude = cached.Id;
+                Cache.Remove(Bucket.Matches, key, epoch);
             }
-            exclude = cached.Id;
-            Cache.Remove(Bucket.Matches, key, epoch);
+            else
+            {
+                LookupLog.RecordCacheMiss(provider.Name,
+                    $"{(selected != null ? "selection" : "match")}-incompatible:{incompat}", cached.Id);
+            }
+        }
+        else if (!provider.CacheAllowed)
+        {
+            LookupLog.RecordCacheMiss(provider.Name, "provider-cache-not-allowed");
+        }
+        else if (!Cache.Enabled)
+        {
+            LookupLog.RecordCacheMiss(provider.Name, "cache-disabled");
+        }
+        else
+        {
+            LookupLog.RecordCacheMiss(provider.Name, "no-cached-match");
         }
         if (provider.CacheAllowed && Cache.Miss(missKey))
         {
-            MatchLog.Step("cached-match-miss");
+            LookupLog.RecordCacheMiss(provider.Name, "cached-match-miss");
             return new(Status.Missing, provider.Name);
         }
         var ranked = await TimedAsync(ct => provider switch
@@ -85,7 +107,7 @@ public sealed partial class LyricsSession
             Cache.SaveMiss(missKey, 12, epoch);
         int before = ranked.Length;
         ranked = ranked.Where(c => c.Id != exclude && (!provider.CacheAllowed || !Cache.Miss("body|" + c.Source + "|" + c.Id))).ToArray();
-        if (before != ranked.Length) MatchLog.Step("excluded-missing-lyrics", before - ranked.Length);
+        if (before != ranked.Length) LookupLog.Step("excluded-missing-lyrics", before - ranked.Length);
         if (ranked.Length == 0) return new(Status.Missing, provider.Name);
         var best = ranked[0];
         bool confirmed = false;
@@ -113,15 +135,20 @@ public sealed partial class LyricsSession
             }
         }
         token.ThrowIfCancellationRequested();
-        MatchLog.Step("load-lyrics", new { best.Id, best.Score, confirmed, song = MatchLog.Song(best.Song) });
+        LookupLog.Step("load-lyrics", new { best.Id, best.Score, confirmed, song = LookupLog.Song(best.Song) });
         var result = await LoadOnceAsync(best.Source, best.Id, best.Load, token);
         token.ThrowIfCancellationRequested();
         result = result with { Match = $"{best.Id} · {best.Score}/100", Recording = best.Song };
         if (provider.CacheAllowed)
         {
             if (result.Status == Status.Missing) Cache.SaveMiss("body|" + best.Source + "|" + best.Id, 24, epoch);
-            if (Valid(result) && (confirmed || best.Score >= 88 && close.Length == 1))
+            if (Valid(result) && (confirmed || best.Score >= 88 || close.Length > 1))
                 Remember(track, best, result, confirmed, gap, epoch, selectionEpoch);
+        }
+        if (Valid(result))
+        {
+            var mode = confirmed ? "choice-confirmed" : close.Length > 1 ? "choice-timeout" : "auto-match";
+            onOutcome?.Invoke(mode, best.Id, best.Score);
         }
         return result;
     }
@@ -134,18 +161,18 @@ public sealed partial class LyricsSession
 
         async Task<Candidate[]?> SearchOne(SearchProvider source)
         {
-            using var log = new MatchLog(cachePath, source.Name, playing, "manual-search");
             try
             {
                 var hits = await TimedAsync(ct => searches.RunAsync($"{ticket}|{source.Name}|{query}",
                     shared => source.SearchAsync(query, null, shared), ct), token);
-                if (hits.Length == 0 && !token.IsCancellationRequested) log.Fail("empty");
+                if (hits.Length == 0 && !token.IsCancellationRequested)
+                    LookupLog.RecordManualSearchFailure(cachePath, source.Name, playing, "empty");
                 return hits;
             }
             catch (Exception error)
             {
                 token.ThrowIfCancellationRequested();
-                log.Fail("exception", error);
+                LookupLog.RecordManualSearchFailure(cachePath, source.Name, playing, "exception", error);
                 return null;
             }
         }
@@ -162,38 +189,42 @@ public sealed partial class LyricsSession
         if (Revision != results.Revision || !results.Items.Contains(selected)) return Status.Missing;
         var epoch = Cache.Generation;
         var selectionEpoch = Cache.SelectionGeneration;
-        using var log = new MatchLog(cachePath, selected.Source, playing, "manual-load");
-        MatchLog.Step("load-lyrics", new { selected.Id, song = MatchLog.Song(selected.Song) });
+        using var lookup = new LookupLog(cachePath, playing, playing == null ? null : Identity(playing), "manual-apply");
+        LookupLog.Step("load-lyrics", new { selected.Id, song = LookupLog.Song(selected.Song) });
         Lyrics result;
         try { result = await LoadOnceAsync(selected.Source, selected.Id, selected.Load, token); }
         catch (Exception error)
         {
             token.ThrowIfCancellationRequested();
-            log.Fail("exception", error);
+            LookupLog.RecordError(selected.Source, error);
+            lookup.SetResult("fail", "Unavailable", selected.Source, "manual-selection", selected.Id, selected.Score, reason: error.GetType().Name);
             return Status.Unavailable;
         }
         if (!Valid(result))
         {
-            if (!token.IsCancellationRequested && result.Status != Status.Instrumental) log.Fail(result.Status.ToString());
+            lookup.SetResult("fail", result.Status.ToString(), selected.Source, "manual-selection", selected.Id, selected.Score, reason: "invalid-or-missing-lyrics");
             return result.Status is Status.Missing or Status.Instrumental ? Status.Missing : Status.Unavailable;
         }
         Track? song;
         lock (gate)
         {
             token.ThrowIfCancellationRequested();
-            if (revision != results.Revision) return Status.Missing;
+            if (revision != results.Revision)
+            {
+                lookup.SetResult("fail", "Cancelled", selected.Source, "manual-selection", selected.Id, selected.Score, reason: "revision-changed");
+                return Status.Missing;
+            }
             revision++;
             pending = null;
             active?.Cancel();
             song = playing;
             Current = result = result with { Match = "Manual · " + selected.Id, Recording = selected.Song };
             MatchWarning = null;
-            if (!sources.Any(p => p.CacheAllowed && p.Name == selected.Source))
-                return result.Status;
             Cache.Invalidate();
             epoch = Cache.Generation;
         }
         if (song != null) await Task.Run(() => Remember(song, selected, result, true, null, epoch, selectionEpoch));
+        lookup.SetResult("success", result.Status.ToString(), selected.Source, "manual-selection", selected.Id, selected.Score, result.Match);
         return result.Status;
     }
 }
