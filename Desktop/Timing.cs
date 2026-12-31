@@ -1,3 +1,4 @@
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -11,9 +12,8 @@ public sealed partial class MainWindow
     private Line[]? timedLines;
     private string? timingPath;
     private int offsetMs;
-    private bool draggingTiming, timingDirty;
-    private long timingUntil;
-    private long? timingHoverDue;
+    private bool overTiming, draggingTiming, timingDirty;
+    private readonly DispatcherTimer timingDelay = new();
 
     private void LoadTiming(Lyrics? value)
     {
@@ -55,6 +55,28 @@ public sealed partial class MainWindow
 
     private void SetupTiming()
     {
+        TimingPanel.Translation = new(0, -8, 0);
+        TimingPanel.TranslationTransition = new() { Duration = TimeSpan.FromMilliseconds(180) };
+        timingDelay.Tick += (_, _) =>
+        {
+            timingDelay.Stop();
+            if (mode != DisplayMode.Normal || draggingTiming) return;
+            if (overTiming && CanAdjustTiming) ShowTiming();
+            else HideTiming();
+        };
+        Closed += (_, _) => timingDelay.Stop();
+        TimingPanel.PointerEntered += (_, e) =>
+        {
+            if (fullscreen && e.Pointer.PointerDeviceType == PointerDeviceType.Mouse) overTiming = true;
+        };
+        TimingPanel.PointerExited += (_, _) =>
+        {
+            if (fullscreen && overTiming)
+            {
+                overTiming = false;
+                revealControlsUntil = Environment.TickCount64 + 800;
+            }
+        };
         TimingSlider.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, e) =>
         {
             draggingTiming = true;
@@ -71,8 +93,17 @@ public sealed partial class MainWindow
     {
         draggingTiming = false;
         TimingBubble.Visibility = Visibility.Collapsed;
-        timingUntil = Environment.TickCount64 + 3000;
+        if (fullscreen) revealControlsUntil = Environment.TickCount64 + 800;
+        else if (immersive) upperUntil = Environment.TickCount64 + 800;
+        else if (!overTiming) DelayTiming(e.Pointer.PointerDeviceType == PointerDeviceType.Mouse ? 500 : 3000);
         SaveTiming();
+    }
+
+    private void DelayTiming(int milliseconds)
+    {
+        timingDelay.Stop();
+        timingDelay.Interval = TimeSpan.FromMilliseconds(milliseconds);
+        timingDelay.Start();
     }
 
     private void PreviewTiming(PointerRoutedEventArgs e)
@@ -87,7 +118,10 @@ public sealed partial class MainWindow
 
     private static string TimingNumber(double seconds) => seconds.ToString("+0.0;-0.0;0.0");
 
-    private void LayoutTiming(long now)
+    private bool CanAdjustTiming => !minimal && !browsing && snapshot?.PositionMs != null &&
+        displayed?.Status == Status.Synced && timedLines is { Length: > 0 } && Picker.Visibility != Visibility.Visible;
+
+    private void LayoutTiming()
     {
         TimingBar.Background = mode == DisplayMode.Immersive
             ? (Microsoft.UI.Xaml.Media.Brush)Root.Resources["OverlaySurfaceBackground"] : null;
@@ -97,59 +131,70 @@ public sealed partial class MainWindow
         TimingPanel.Width = compact ? 180 : Math.Min(480, width);
         TimingPanel.Margin = new(0, immersive ? 32 : 4, 0, 0);
         if (compact) TimingBubble.Visibility = Visibility.Collapsed;
-        if (minimal || browsing || snapshot?.PositionMs == null || Picker.Visibility == Visibility.Visible)
+        if (!CanAdjustTiming || mode == DisplayMode.Immersive && !ExitFocus.IsHitTestVisible ||
+            fullscreen && (Footer.Visibility != Visibility.Visible || !Footer.IsHitTestVisible))
             HideTiming();
-        else if (timingHoverDue is long due)
-        {
-            if (now >= due) ShowTiming();
-        }
-        else if (!draggingTiming && now >= timingUntil) HideTiming();
+        else if (immersive) ShowTiming();
     }
 
     private void HideTiming()
     {
-        timingHoverDue = null;
+        overTiming = false;
+        timingDelay.Stop();
         if (!TimingPanel.IsHitTestVisible) return;
         if (draggingTiming)
         {
             draggingTiming = false;
             SaveTiming();
         }
-        timingUntil = 0;
         TimingPanel.IsHitTestVisible = false;
+        TimingPanel.Translation = new(0, -8, 0);
         TimingPanel.Opacity = 0;
         TimingBubble.Visibility = Visibility.Collapsed;
         FadeEdges();
     }
 
+    private void LeaveTiming()
+    {
+        if (!overTiming) return;
+        overTiming = false;
+        if (TimingPanel.IsHitTestVisible) DelayTiming(500);
+        else timingDelay.Stop();
+    }
+
     private bool RevealTiming(Point p, bool mouse = false)
     {
-        if (draggingTiming) return true;
-        double half = TimingPanel.Width / 2;
-        bool inside = Math.Abs(p.X - Stage.ActualWidth / 2) <= half && p.Y >= 0 &&
-            p.Y <= (TimingPanel.IsHitTestVisible ? TimingPanel.Margin.Top + TimingPanel.ActualHeight : 44);
-        if (!inside || browsing || snapshot?.PositionMs == null || displayed?.Status != Status.Synced ||
-            timedLines is not { Length: > 0 } || Picker.Visibility == Visibility.Visible)
+        const double padding = 12;
+        bool inside = Math.Abs(p.X - Stage.ActualWidth / 2) <= TimingPanel.Width / 2 + padding &&
+            p.Y >= 0 && p.Y <= TimingPanel.Margin.Top + TimingPanel.ActualHeight + padding;
+        if (!inside || !CanAdjustTiming)
         {
-            HideTiming();
+            if (mouse) LeaveTiming();
+            else if (!draggingTiming) HideTiming();
             return false;
         }
-        if (mouse && !TimingPanel.IsHitTestVisible)
+        if (mouse)
         {
-            timingHoverDue ??= Environment.TickCount64 + 3000;
-            return false;
+            if (!overTiming)
+            {
+                overTiming = true;
+                if (TimingPanel.IsHitTestVisible) timingDelay.Stop();
+                else DelayTiming(1000);
+            }
+            return TimingPanel.IsHitTestVisible;
         }
+        overTiming = false;
+        DelayTiming(3000);
         ShowTiming();
         return true;
     }
 
     private void ShowTiming()
     {
-        timingHoverDue = null;
-        timingUntil = Environment.TickCount64 + 3000;
         if (TimingPanel.IsHitTestVisible) return;
         TimingSlider.Value = offsetMs / 100;
         TimingPanel.IsHitTestVisible = true;
+        TimingPanel.Translation = default;
         TimingPanel.Opacity = 1;
         FadeEdges();
     }
@@ -164,7 +209,7 @@ public sealed partial class MainWindow
         offsetMs = ms;
         timedLines = LyricTiming.Shift(lines, ms);
         TimingNotice.Text = Ui.TimingSeconds(ms / 1000d);
-        timingUntil = Environment.TickCount64 + 3000;
+        if (!immersive && !overTiming && !draggingTiming) DelayTiming(3000);
         timingDirty = timingPath != null;
         ScheduleCue();
         if (!draggingTiming) SaveTiming();

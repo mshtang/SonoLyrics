@@ -56,7 +56,7 @@ public sealed partial class MainWindow
 
     private long revealControlsUntil;
     private bool overControls, overFind;
-    private bool HoldingControls => overControls || overFind || draggingLevel || seekTarget != null ||
+    private bool HoldingControls => overControls || overFind || fullscreen && (overTiming || draggingTiming) || draggingLevel || seekTarget != null ||
         ModesFlyout.IsOpen || (immersive && !fullscreen && Follow.Visibility == Visibility.Visible);
 
     private void LayoutControls()
@@ -90,6 +90,7 @@ public sealed partial class MainWindow
             fullscreen && now - lastMove < 3000;
         Footer.IsHitTestVisible = visible;
         Footer.Opacity = visible ? 1 : 0;
+        LayoutTiming();
         foreach (var button in new[] { ModesButton, PrevButton, PlayButton, NextButton, SearchSongButton })
             button.IsTabStop = visible;
         LayoutFind(visible);

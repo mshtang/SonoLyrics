@@ -264,12 +264,13 @@ public sealed partial class MainWindow
         AnimatePickerHeightChange(oldHeight);
     }
 
-    private void UseLocalizedHint(object sender, RoutedEventArgs args)
+    private async void UseLocalizedHint(object sender, RoutedEventArgs args)
     {
         if (LocalizedHint.Tag is not string query) return;
         Keywords.Text = query;
         Keywords.Focus(FocusState.Programmatic);
         Keywords.SelectAll();
+        await RunSearch();
     }
 
     private void ShowChoice(MatchChoice pending, Track song)

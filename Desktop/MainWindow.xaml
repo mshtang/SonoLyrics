@@ -229,8 +229,8 @@
      </StackPanel>
     </Button>
    </StackPanel>
-   <StackPanel x:Name="TimingPanel" VerticalAlignment="Top" MaxWidth="480" Opacity="0" IsHitTestVisible="False" Spacing="4">
-    <StackPanel.OpacityTransition><ScalarTransition Duration="0:0:0.14"/></StackPanel.OpacityTransition>
+   <StackPanel x:Name="TimingPanel" VerticalAlignment="Top" MaxWidth="480" Background="Transparent" Opacity="0" IsHitTestVisible="False" Spacing="4">
+    <StackPanel.OpacityTransition><ScalarTransition Duration="0:0:0.18"/></StackPanel.OpacityTransition>
     <Grid x:Name="TimingBar" ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="6" Padding="6,2" CornerRadius="8">
      <Grid.Resources>
       <Style x:Key="TimingButton" TargetType="Button" BasedOn="{StaticResource Tool}">
@@ -566,7 +566,7 @@
     <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="White"/>
     <SolidColorBrush x:Key="ButtonForegroundPressed" Color="White"/>
    </Button.Resources>
-   <Button.OpacityTransition><ScalarTransition Duration="0:0:0.15"/></Button.OpacityTransition>
+   <Button.OpacityTransition><ScalarTransition Duration="0:0:0.18"/></Button.OpacityTransition>
    <FontIcon Glyph="&#xE73F;" FontSize="16"/>
   </Button>
   <Grid Grid.Row="2" Grid.RowSpan="3" x:Name="Picker" Visibility="Collapsed">

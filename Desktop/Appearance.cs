@@ -23,6 +23,7 @@ public sealed partial class MainWindow
     private bool immersive => mode is DisplayMode.Immersive or DisplayMode.FullScreen;
     private SizeInt32 restoredSize = new(510, 680);
     private long touchUntil;
+    private long upperUntil;
     private bool hovering;
     private long lastMove = Environment.TickCount64;
     private PointInt32? lastMousePosition;
@@ -95,7 +96,7 @@ public sealed partial class MainWindow
         Activated += (_, e) =>
         {
             windowActive = e.WindowActivationState != WindowActivationState.Deactivated;
-            if (!windowActive) HideTiming();
+            if (!windowActive && !immersive) HideTiming();
             ResetMouseIdle();
         };
         Closed += (_, _) =>
@@ -117,13 +118,13 @@ public sealed partial class MainWindow
                 p.X >= Root.ActualWidth || p.Y >= Root.ActualHeight)
             {
                 SetHover(false, false);
-                if (!draggingTiming) HideTiming();
+                if (!immersive) LeaveTiming();
             }
         }), true);
         Root.AddHandler(UIElement.TappedEvent, new TappedEventHandler((_, e) =>
         {
             if (e.PointerDeviceType == PointerDeviceType.Mouse || Picker.Visibility == Visibility.Visible) return;
-            if (!minimal && RevealTiming(e.GetPosition(Stage))) return;
+            if (mode == DisplayMode.Normal) RevealTiming(e.GetPosition(Stage));
             if (immersive || minimal)
                 RevealByTouch(minimal && e.GetPosition(Strip).X < Strip.ActualWidth * .25);
         }), true);
@@ -264,8 +265,7 @@ public sealed partial class MainWindow
         if (!inside || lastMousePosition is not { } last || last.X != mouse.X || last.Y != mouse.Y)
             ResetMouseIdle();
         lastMousePosition = mouse;
-        SetCursorHidden(inside && !HoldingControls && timingHoverDue == null && !TimingPanel.IsHitTestVisible &&
-            Environment.TickCount64 - lastMove >= 3000);
+        SetCursorHidden(inside && !HoldingControls && Environment.TickCount64 - lastMove >= 3000);
     }
 
     private void TrackPointer(object sender, PointerRoutedEventArgs e)
@@ -282,19 +282,33 @@ public sealed partial class MainWindow
                 p.Y >= 0 && p.Y < Strip.ActualHeight);
             return;
         }
-        RevealTiming(e.GetCurrentPoint(Stage).Position, mouse: true);
-        if (!immersive) return;
-        if (!fullscreen && Root.ActualHeight - e.GetCurrentPoint(Root).Position.Y <= 64)
-            revealControlsUntil = Environment.TickCount64 + 800;
+        if (!immersive)
+        {
+            RevealTiming(e.GetCurrentPoint(Stage).Position, mouse: true);
+            return;
+        }
+        if (!fullscreen)
+        {
+            TrackImmersiveEdges(e.GetCurrentPoint(Stage).Position.Y);
+            return;
+        }
         var point = e.GetCurrentPoint(ExitFocus).Position;
         SetHover(point.X >= 0 && point.X < ExitFocus.ActualWidth &&
             point.Y >= 0 && point.Y < ExitFocus.ActualHeight);
+    }
+
+    private void TrackImmersiveEdges(double y)
+    {
+        if (Stage.ActualHeight - y <= 64) revealControlsUntil = Environment.TickCount64 + 800;
+        double upperEdge = TimingPanel.IsHitTestVisible ? TimingPanel.Margin.Top + TimingPanel.ActualHeight : 64;
+        SetHover(y >= 0 && y <= upperEdge);
     }
 
     private bool stripLeft, touchLeft;
     private void SetHover(bool value, bool left = false)
     {
         if (hovering == value && stripLeft == left) return;
+        if (mode == DisplayMode.Immersive && hovering && !value) upperUntil = Environment.TickCount64 + 800;
         stripLeft = left;
         hovering = value;
         UpdateChrome();
@@ -313,7 +327,7 @@ public sealed partial class MainWindow
         ModesFlyout.Hide();
         ClearSeek();
         HideTiming();
-        revealControlsUntil = 0;
+        upperUntil = revealControlsUntil = 0;
         overControls = false;
         overFind = false;
         UpdateBackgroundMotion();
@@ -357,6 +371,8 @@ public sealed partial class MainWindow
         Toolbar.Opacity = idle && !Rooms.Flyout.IsOpen && !ModeButton.Flyout.IsOpen &&
             !SettingsButton.Flyout.IsOpen && !ModesFlyout.IsOpen && Picker.Visibility == Visibility.Collapsed ? .52 : 1;
         bool reveal = hovering || Environment.TickCount64 < touchUntil;
+        if (mode == DisplayMode.Immersive)
+            reveal |= draggingTiming || Environment.TickCount64 < upperUntil;
         if (minimal)
         {
             bool touch = Environment.TickCount64 < touchUntil;
@@ -385,7 +401,6 @@ public sealed partial class MainWindow
         Grid.SetColumn(Stage, fullscreen ? 1 : 0);
         Grid.SetColumnSpan(Stage, fullscreen ? 1 : 2);
         Stage.Visibility = ShowWhen(!minimal && !solo);
-        LayoutTiming(Environment.TickCount64);
         bool showLogo = Cover.Source == null;
         HeaderLogo.Visibility = LargeLogo.Visibility = ScreenLogo.Visibility = ShowWhen(showLogo);
         double chrome = (DragArea.Visibility == Visibility.Visible ? DragArea.Height : 0)

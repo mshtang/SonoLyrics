@@ -88,16 +88,17 @@ public sealed partial class MainWindow
             throw new InvalidOperationException("Animated scroll missed the current line");
         await Capture("synced");
         clock.Sample(snapshot with { State = Transport.Paused, SampleMs = Environment.TickCount64 }, seek: true);
-        var hotSpot = new Windows.Foundation.Point(Stage.ActualWidth / 2, 20);
+        var hotSpot = new Windows.Foundation.Point((Stage.ActualWidth + TimingPanel.Width) / 2 + 8,
+            TimingPanel.Margin.Top + TimingPanel.ActualHeight + 8);
         RevealTiming(hotSpot, mouse: true);
-        long due = timingHoverDue ?? throw new InvalidOperationException("Timing hover did not start");
-        LayoutTiming(due - 1);
+        if (!timingDelay.IsEnabled || timingDelay.Interval != TimeSpan.FromSeconds(1))
+            throw new InvalidOperationException("Normal timing hover delay");
         if (TimingPanel.IsHitTestVisible || TimingBar.Background != null)
             throw new InvalidOperationException("Timing appeared early or has a normal-mode background");
-        if (RevealTiming(new(Stage.ActualWidth / 2, 100), mouse: true) || timingHoverDue != null)
+        if (RevealTiming(new(Stage.ActualWidth / 2, 100), mouse: true) || timingDelay.IsEnabled)
             throw new InvalidOperationException("Timing activation area");
         RevealTiming(hotSpot, mouse: true);
-        LayoutTiming(timingHoverDue!.Value);
+        await Task.Delay(1250);
         if (!TimingPanel.IsHitTestVisible) throw new InvalidOperationException("Timing hover did not reveal controls");
         TimingSlider.Value = 13;
         if (highlighted != 2 || timedLines![3].StartMs != 68300 || displayed!.Lines![3].StartMs != 67000)
@@ -109,7 +110,17 @@ public sealed partial class MainWindow
         if (highlighted != 3 || TimingTrack.Visibility != Visibility.Visible)
             throw new InvalidOperationException("Timing slider missing");
         TimingSlider.Value = 0;
-        HideTiming();
+        LayoutTiming();
+        if (!TimingPanel.IsHitTestVisible) throw new InvalidOperationException("Timing hidden during hover");
+        LeaveTiming();
+        if (!timingDelay.IsEnabled || timingDelay.Interval != TimeSpan.FromMilliseconds(500) || !TimingPanel.IsHitTestVisible)
+            throw new InvalidOperationException("Normal timing exit delay");
+        RevealTiming(hotSpot, mouse: true);
+        if (timingDelay.IsEnabled || !TimingPanel.IsHitTestVisible) throw new InvalidOperationException("Re-entry did not cancel timing exit");
+        LeaveTiming();
+        await Task.Delay(800);
+        if (TimingPanel.IsHitTestVisible || TimingPanel.Translation.Y >= 0)
+            throw new InvalidOperationException("Timing remained visible after exit");
         await ShowAppearanceAsync();
         CheckLyricFont();
         var normalSize = AppWindow.Size;
@@ -284,17 +295,31 @@ public sealed partial class MainWindow
         ApplyPalette();
         await Task.Delay(1100);
         await Capture("immersive-default");
-        if (!RevealTiming(new(Stage.ActualWidth / 2, 20)) || TimingTrack.Visibility != Visibility.Visible ||
+        TrackImmersiveEdges(40);
+        if (!TimingPanel.IsHitTestVisible || !ExitFocus.IsHitTestVisible || Footer.IsHitTestVisible || TimingTrack.Visibility != Visibility.Visible ||
             TimingBar.Background != Footer.Background)
-            throw new InvalidOperationException("Immersive timing slider missing");
+            throw new InvalidOperationException("Upper edge should reveal only timing and exit");
         await Capture("timing-immersive");
-        HideTiming();
+        TrackImmersiveEdges(TimingPanel.Margin.Top + TimingPanel.ActualHeight - 1);
+        if (!hovering) throw new InvalidOperationException("Upper sensing area does not cover the timing panel");
+        TrackImmersiveEdges(Stage.ActualHeight / 2);
+        if (!TimingPanel.IsHitTestVisible || !ExitFocus.IsHitTestVisible)
+            throw new InvalidOperationException("Upper controls disappeared before pointer could reach them");
+        upperUntil = 0;
+        TrackImmersiveEdges(Stage.ActualHeight - 40);
+        UpdateChrome();
+        if (TimingPanel.IsHitTestVisible || ExitFocus.IsHitTestVisible || !Footer.IsHitTestVisible)
+            throw new InvalidOperationException("Lower edge should reveal only playback controls");
+        await Capture("playback-immersive");
+        revealControlsUntil = 0;
+        LayoutControls();
+        if (Footer.IsHitTestVisible) throw new InvalidOperationException("Immersive playback did not hide");
         AppWindow.Resize(UpdateWindowMinimum());
         await Task.Delay(350);
         style = style with { Colors = true };
         ApplyPalette();
         RevealByTouch();
-        if (!Footer.IsHitTestVisible) throw new InvalidOperationException("Touch transport missing");
+        if (!Footer.IsHitTestVisible || !TimingPanel.IsHitTestVisible) throw new InvalidOperationException("Touch controls missing");
         if (!ExitFocus.IsHitTestVisible || browsing || touchUntil - Environment.TickCount64 < 4900)
             throw new InvalidOperationException("Touch reveal interrupted playback or timing");
         var lyricPosition = rows[highlighted].Group.TransformToVisual(Root).TransformPoint(default);
@@ -335,10 +360,13 @@ public sealed partial class MainWindow
         ToggleScreen(this, new());
         await Task.Delay(450);
         await Capture("fullscreen");
-        if (!RevealTiming(new(Stage.ActualWidth / 2, 20)) || TimingBar.Background != null || Find.Background != modeTileTransparent)
+        if (!TimingPanel.IsHitTestVisible || !Footer.IsHitTestVisible || TimingBar.Background != null || Find.Background != modeTileTransparent)
             throw new InvalidOperationException("Fullscreen timing or Find background");
         await Capture("timing-fullscreen");
-        HideTiming();
+        lastMove = Environment.TickCount64 - 3001;
+        LayoutControls();
+        if (TimingPanel.IsHitTestVisible || Footer.IsHitTestVisible)
+            throw new InvalidOperationException("Fullscreen controls did not hide together");
         CheckBackgroundMotion(true);
         double width = Root.ActualWidth;
         var current = rows[highlighted].Group;
@@ -445,11 +473,15 @@ public sealed partial class MainWindow
         var longSong = song with { Title = "海边的信 (Live at the Seaside Concert · Acoustic Version)", Album = "海岸音乐会 · 现场录音纪念专辑" };
         snapshot = snapshot with { Track = longSong };
         OpenSearch(this, new());
-        PresentResults(new SearchResults(0, [candidates[0] with { Song = longSong }, candidates[1]], false));
+        var narrowResults = new SearchResults(0, [candidates[0] with { Song = longSong }, candidates[1]], false);
+        PresentResults(narrowResults);
         await Capture("search-narrow");
         ShowLocalizedHint(longSong, new("  海边的信\r\n (现场版)", "\t林雨\u200B ", "海岸音乐会"));
         UseLocalizedHint(this, new());
         if (Keywords.Text != "海边的信 (现场版) 林雨") throw new InvalidOperationException("Localized query whitespace");
+        if (matches == narrowResults) throw new InvalidOperationException("Localized hint did not start a search");
+        search?.Cancel();
+        PresentResults(narrowResults);
         await Capture("localized-narrow");
         if (OptionsScroll.ActualHeight <= 0 || OptionsScroll.ScrollableHeight <= 0)
             throw new InvalidOperationException("Narrow search results cannot scroll");
