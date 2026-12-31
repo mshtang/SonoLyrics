@@ -135,20 +135,44 @@ public sealed partial class LyricsSession
             }
         }
         token.ThrowIfCancellationRequested();
-        LookupLog.Step("load-lyrics", new { best.Id, best.Score, confirmed, song = LookupLog.Song(best.Song) });
-        var result = await LoadOnceAsync(best.Source, best.Id, best.Load, token);
-        token.ThrowIfCancellationRequested();
-        result = result with { Match = $"{best.Id} · {best.Score}/100", Recording = best.Song };
-        if (provider.CacheAllowed)
+        const int maxAttempts = 5;
+        var candidates = new List<Candidate> { best };
+        foreach (var item in ranked)
+            if (item.Id != best.Id && candidates.Count < maxAttempts)
+                candidates.Add(item);
+        Lyrics? instrumental = null;
+        Lyrics result = new(Status.Missing, provider.Name);
+        Candidate chosen = best;
+        bool fellThrough = false;
+        for (int i = 0; i < candidates.Count; i++)
         {
-            if (result.Status == Status.Missing) Cache.SaveMiss("body|" + best.Source + "|" + best.Id, 24, epoch);
-            if (Valid(result) && (confirmed || best.Score >= 88 || close.Length > 1))
-                Remember(track, best, result, confirmed, gap, epoch, selectionEpoch);
+            var candidate = candidates[i];
+            bool isConfirmed = confirmed && i == 0;
+            LookupLog.Step("load-lyrics", new { candidate.Id, candidate.Score, confirmed = isConfirmed, song = LookupLog.Song(candidate.Song) });
+            var loaded = await LoadOnceAsync(candidate.Source, candidate.Id, candidate.Load, token);
+            token.ThrowIfCancellationRequested();
+            loaded = loaded with { Match = $"{candidate.Id} · {candidate.Score}/100", Recording = candidate.Song };
+            if (loaded.Status == Status.Missing && provider.CacheAllowed)
+                Cache.SaveMiss("body|" + candidate.Source + "|" + candidate.Id, 24, epoch);
+            if (loaded.Status == Status.Instrumental) instrumental ??= loaded;
+            if (Valid(loaded) || loaded.Status == Status.Unavailable)
+            {
+                result = loaded;
+                chosen = candidate;
+                break;
+            }
+            result = instrumental ?? loaded;
+            chosen = candidate;
+            fellThrough = true;
+            LookupLog.Step("skipped-non-lyric-candidate", new { candidate.Id, status = loaded.Status.ToString() });
         }
+        bool saveConfirmed = confirmed && !fellThrough;
+        if (provider.CacheAllowed && Valid(result) && (saveConfirmed || chosen.Score >= 88 || !fellThrough && close.Length > 1))
+            Remember(track, chosen, result, saveConfirmed, gap, epoch, saveConfirmed ? selectionEpoch : null);
         if (Valid(result))
         {
-            var mode = confirmed ? "choice-confirmed" : close.Length > 1 ? "choice-timeout" : "auto-match";
-            onOutcome?.Invoke(mode, best.Id, best.Score);
+            var mode = saveConfirmed ? "choice-confirmed" : !fellThrough && close.Length > 1 ? "choice-timeout" : "auto-match";
+            onOutcome?.Invoke(mode, chosen.Id, chosen.Score);
         }
         return result;
     }

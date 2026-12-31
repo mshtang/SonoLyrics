@@ -11,6 +11,30 @@ public sealed record OriginalCredits(string Title, string Artist, string Album)
         @"^\s*(?:\[[\d:.]+\]\s*)*(?:(?:作词|作詞|作曲|填词|填詞|编曲|編曲|詞|词|曲|制作人|製作人|演唱|歌手|작사|작곡|편곡|歌|唄|lyrics|music|composer|arranger|producer)\s*[:：]|(?:written|produced|composed|arranged|lyrics|music)\s+by\b)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
+    private static readonly Regex InstrumentalPlaceholder = new(
+        @"^\s*(?:\[[\d:.]+\]\s*)*(?:纯音乐[，,\s]*请欣赏|純音樂[，,\s]*請欣賞|此歌曲为没有填词的纯音乐[，,\s]*请您?欣赏|instrumental)\s*$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    internal static Status? NonLyricStatus(IEnumerable<string> lines)
+    {
+        bool sawInstrumental = false;
+        foreach (var line in lines)
+        {
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            if (InstrumentalPlaceholder.IsMatch(line)) { sawInstrumental = true; continue; }
+            if (Credit.IsMatch(line)) continue;
+            return null;
+        }
+        return sawInstrumental ? Status.Instrumental : Status.Missing;
+    }
+
+    internal static Status? NonLyricStatus(Lyrics lyrics) => lyrics.Status switch
+    {
+        Status.Synced => NonLyricStatus(lyrics.Lines?.Select(line => line.Text) ?? []),
+        Status.Plain => NonLyricStatus(lyrics.Text?.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries) ?? []),
+        _ => null
+    };
+
     private static bool Kana(char c) => c is >= '\u3041' and <= '\u3096' or >= '\u30a1' and <= '\u30fa';
     private static bool Hangul(char c) => c is >= '\uac00' and <= '\ud7a3';
     private static bool Han(char c) => c is >= '\u4e00' and <= '\u9fff' or >= '\u3400' and <= '\u4dbf';

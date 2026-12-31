@@ -73,6 +73,9 @@ public sealed class MatchingTests : IDisposable
     // Featured artist in title matched against artist list (once primary artist matches)
     [InlineData("温柔 #MaydayBlue20th (feat.孙燕姿)", "五月天", "温柔 #MaydayBlue20th (feat.孙燕姿) - Single", 271000,
                 "温柔 #MaydayBlue20th", "五月天, 孙燕姿", "温柔 #MaydayBlue20th", 271018, 100)]
+    // Unparenthesized trailing feat. when localized target dropped the guest on the same album within 1s
+    [InlineData("一半的孤独", "杨乃文", "Flow", 254000,
+                "一半的孤独 feat. 守夜人", "杨乃文, 守夜人", "Flow", 254165, 93)]
     // Leading "The " ignored on artist names
     [InlineData("Cartwheels", "Reindeer Section", "Son of Evil Reindeer", 247000,
                 "Cartwheels", "The Reindeer Section", "Son of Evil Reindeer", 249880, 95)]
@@ -140,6 +143,9 @@ public sealed class MatchingTests : IDisposable
                 "Song", "Lead", "Album", 200000)]
     [InlineData("溫柔 #MaydayBlue20th (feat.孫燕姿)", "Mayday", "溫柔 #MaydayBlue20th - Single", 271000,
                 "温柔 #MaydayBlue20th", "五月天, 孙燕姿", "温柔 #MaydayBlue20th", 271018)]
+    // Hit with feat. must still be rejected when duration drifts over 1s
+    [InlineData("Circles in a square", "布朗尼TheBrownieBand", "Julie - EP", 310000,
+                "Circles in a Square（feat.高荧）", "布朗尼, 高莹", "Julie", 307731)]
     // Wrong versions must stay blocked
     [InlineData("Lost Heartbeat", "Power Station", "20 New Duet Best Collection", 268000,
                 "Lost Heartbeat (带感氛围版)", "Power Station", "20 New Duet Best Collection", 268000)]

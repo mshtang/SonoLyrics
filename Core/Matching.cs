@@ -76,7 +76,7 @@ internal static class Matcher
     private static readonly Regex LeadingThe = new(@"^the\s+", RegexOptions.IgnoreCase);
 
     private static readonly Regex FeatInTitle = new(
-        @"\s*[(（\[]\s*(?:feat|ft)\.?\s*([^()（）\[\]]+?)\s*[)）\]]\s*$",
+        @"\s*(?:[(（\[]\s*(?:feat|ft)\.?\s*([^()（）\[\]]+?)\s*[)）\]]|(?:[-–—]\s*)?(?:feat|ft)\.\s+([^()（）\[\]]+?))\s*$",
         RegexOptions.IgnoreCase);
 
     private static readonly Regex AnyParens = new(@"\s*(?:\([^()]*\)|（[^（）]*）|\[[^\[\]]*\]|【[^【】]*】)\s*");
@@ -148,7 +148,8 @@ internal static class Matcher
         {
             var m = FeatInTitle.Match(current);
             if (!m.Success) break;
-            feats.AddRange(RawArtists(m.Groups[1].Value));
+            var rawFeat = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
+            feats.AddRange(RawArtists(rawFeat));
             current = current[..m.Index].Trim();
         }
         return (feats.ToArray(), current);
@@ -384,7 +385,10 @@ internal static class Matcher
         if (delta > 5000) return 0;
         rejection = "artist";
         // Explicit featured artists must appear on the other recording (either as feat or in artist credits).
-        if (featA.Count > 0 && !featA.IsSubsetOf(allB) || featB.Count > 0 && !featB.IsSubsetOf(allA)) return 0;
+        // When the target has no feat tag (e.g. a localized title dropped it), allow a hit with feat on the
+        // exact same album within 1s so solo vs collab mismatches on other releases still stay blocked.
+        if (featA.Count > 0 && !featA.IsSubsetOf(allB)
+            || featB.Count > 0 && !featB.IsSubsetOf(allA) && !(featA.Count == 0 && sameAlbum && delta <= 1000)) return 0;
         int primaryCommon = primaryA.Intersect(primaryB).Count();
         int common = allA.Intersect(allB).Count();
         bool exact = primaryCommon > 0 && allA.SetEquals(allB);

@@ -102,4 +102,48 @@ public class SelectionTests
         }
         finally { folder.Delete(true); }
     }
+
+    [Fact]
+    public void CreditsOnlyAndInstrumentalPlaceholdersAreRejected()
+    {
+        var provider = new NetEaseProvider();
+        var creditsOnly = provider.Parse("[00:00.00] 作词 : 刘家昌\n[00:01.00] 作曲 : 刘家昌",
+            Lyricify.Lyrics.Models.LyricsRawTypes.Lrc);
+        Assert.Equal(Status.Missing, creditsOnly.Status);
+
+        var instrumental = provider.Parse("[00:00.00] 作曲 : Andrew Laffey\n[00:01.00] 纯音乐，请欣赏",
+            Lyricify.Lyrics.Models.LyricsRawTypes.Lrc);
+        Assert.Equal(Status.Instrumental, instrumental.Status);
+
+        var staleCached = new Lyrics(Status.Synced, "网易云音乐", [new(0, "作词 : 刘家昌"), new(1000, "作曲 : 刘家昌")]);
+        Assert.False(LyricsSession.Valid(staleCached));
+
+        var real = provider.Parse("[00:00.00] 作词 : 刘家昌\n[00:17.43] 温暖的秋天",
+            Lyricify.Lyrics.Models.LyricsRawTypes.Lrc);
+        Assert.Equal(Status.Synced, real.Status);
+        Assert.True(LyricsSession.Valid(real));
+    }
+
+    [Fact]
+    public async Task FallsThroughToNextCandidateWhenFirstReturnsCreditsOnlyOrMissing()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var song = new Track("温暖的秋天", "凤飞飞", "凤飞飞经典辑, Vol. 4", 201000);
+            var bad = new Candidate("fixture", "2158336267", song with { Album = "温暖在秋天", DurationMs = 201213 },
+                _ => Task.FromResult(new Lyrics(Status.Synced, "fixture", [new(0, "作词 : 刘家昌"), new(1000, "作曲 : 刘家昌")])));
+            var good = new Candidate("fixture", "33579346", song with { Album = "凤飞飞金赏辑05", DurationMs = 201926 },
+                _ => Task.FromResult(new Lyrics(Status.Synced, "fixture", [new(0, "作词 : 刘家昌"), new(17430, "温暖的秋天")])));
+            var session = new LyricsSession([new Provider(bad, good)], folder.FullName);
+            var task = session.ChangeAsync(song);
+            var choice = await WaitForChoice(session);
+            Assert.True(choice.Select(choice.Options[0]));
+            await task.WaitAsync(TimeSpan.FromSeconds(2));
+            Assert.Equal(Status.Synced, session.Current?.Status);
+            Assert.StartsWith("33579346 ", session.Current?.Match);
+            Assert.Equal("温暖的秋天", session.Current?.Lines?[^1].Text);
+        }
+        finally { folder.Delete(true); }
+    }
 }

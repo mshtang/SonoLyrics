@@ -101,11 +101,16 @@ public abstract class CatalogProvider : SearchProvider
                 var text = (l as IFullLineInfo)?.ChineseTranslation ?? translated.GetValueOrDefault(ms);
                 return new Line(ms, l.Text, text == l.Text ? null : text, Timings(l), l.EndTime);
             }).ToArray();
-        if (lines?.Length > 0) return new(Status.Synced, Name, lines, Match: match);
+        if (lines?.Length > 0)
+        {
+            var synced = new Lyrics(Status.Synced, Name, lines, Match: match);
+            return OriginalCredits.NonLyricStatus(synced) is { } nonLyric ? new(nonLyric, Name) : synced;
+        }
         var plain = format == LyricsRawTypes.Ttml
             ? string.Join("\n", parsed?.Select(l => l.Text) ?? []) : raw.Trim();
-        return string.IsNullOrWhiteSpace(plain) ? new(Status.Missing, Name) :
-            new(Status.Plain, Name, Text: plain, Match: match);
+        if (string.IsNullOrWhiteSpace(plain)) return new(Status.Missing, Name);
+        var plainLyrics = new Lyrics(Status.Plain, Name, Text: plain, Match: match);
+        return OriginalCredits.NonLyricStatus(plainLyrics) is { } plainNonLyric ? new(plainNonLyric, Name) : plainLyrics;
     }
 }
 

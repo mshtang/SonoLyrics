@@ -201,10 +201,11 @@ public sealed partial class LyricsSession(IEnumerable<IProvider> providers, stri
 
     internal static bool Valid(Lyrics result) => result.Status switch
     {
-        Status.Plain => !string.IsNullOrWhiteSpace(result.Text),
+        Status.Plain => !string.IsNullOrWhiteSpace(result.Text) && OriginalCredits.NonLyricStatus(result) == null,
         Status.Synced => result.Lines is { Length: > 0 } lines
             && lines.All(l => l is { StartMs: >= 0, Text: not null })
-            && lines.SequenceEqual(lines.OrderBy(l => l.StartMs)),
+            && lines.SequenceEqual(lines.OrderBy(l => l.StartMs))
+            && OriginalCredits.NonLyricStatus(result) == null,
         _ => false
     };
 }
